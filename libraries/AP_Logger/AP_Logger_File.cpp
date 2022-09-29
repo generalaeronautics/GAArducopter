@@ -802,6 +802,21 @@ void AP_Logger_File::start_new_log(void)
         _write_filename = nullptr;        
     }
     _write_filename = _log_file_name(log_num);
+
+    char *lname_mod;
+    if (false) {
+        char lname_orig[50] = "av_test"; // Log filename
+
+        if (asprintf(&lname_mod, "%04u_%s", log_num, lname_orig) == -1) {
+            return;
+        }
+        if (asprintf(&_write_filename, "%s/%s.BIN", _log_directory, lname_mod) == -1) {
+            return;
+        }
+        //memcpy(_write_filename, logpathname, sizeof logpathname);
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO,"_write_filename = %s (%u)",_write_filename, log_num); //AV??!!
+    }
+
     if (_write_filename == nullptr) {
         write_fd_semaphore.give();
         return;
@@ -849,7 +864,7 @@ void AP_Logger_File::start_new_log(void)
     }
 
     char buf[30];
-    snprintf(buf, sizeof(buf), "%u\r\n", (unsigned)log_num);
+    snprintf(buf, sizeof(buf), "%u\r\n\n%s\r\n", (unsigned)log_num, lname_mod);
     const ssize_t to_write = strlen(buf);
     const ssize_t written = AP::FS().write(fd, buf, to_write);
     AP::FS().close(fd);
@@ -1005,6 +1020,7 @@ void AP_Logger_File::io_timer(void)
 #endif
     }
 
+    GCS_SEND_TEXT(MAV_SEVERITY_INFO,"filename = %s",_write_filename); //AV??!!
     write_fd_semaphore.give();
 }
 
