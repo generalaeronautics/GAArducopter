@@ -286,6 +286,13 @@ bool AP_GPS_NMEA::_have_new_message()
             }
             //return false;
         }
+
+        if ((_add_pos_delta == true) && (gps_status_timeout_dur_ms > 0) && (now - _last_gps_status_as_five_ms > gps_status_timeout_dur_ms)) {
+        // GPS status reduced from 5 to 4 and therefore, timeout check is being performed
+            gps_fs_trigger = true;
+        } else {
+            gps_fs_trigger = false;
+        }
     }
 
     // GPS data checks (status updated every 1second)
@@ -349,6 +356,7 @@ bool AP_GPS_NMEA::_term_complete()
                     _last_pos_lat = state.location.lat;
                     _last_pos_lng = state.location.lng;
                     _last_pos_alt = state.location.alt;
+                    _last_gps_status = state.status;
                     // updating
                     state.location.alt  = _new_altitude;
                     state.location.lat  = _new_latitude;
@@ -383,8 +391,24 @@ bool AP_GPS_NMEA::_term_complete()
                         break;
                     }
                     if (!is_equal(state.location.lat,_last_pos_lat) || !is_equal(state.location.lng,_last_pos_lng) || !is_equal(state.location.alt,_last_pos_alt)) {
-                        // velocity has changed since last VEL message
+                        // Position has changed since last GGA message
                         _last_pos_changed_ms = now;
+                    }
+                    if (state.status == 5) {
+                        // GPS status has changed since last GGA message
+                        _last_gps_status_as_five_ms = now;
+                    }
+                    // To prevent GPS status/accuracy change (5 to 4) from causing sudden position jumps
+                    if ((_last_gps_status == 5) && (state.status == 4)) {
+                        _delta_lat = state.location.lat - _last_pos_lat;
+                        _delta_lng = state.location.lng - _last_pos_lng;
+                        _delta_alt = state.location.alt - _last_pos_alt;
+                        _add_pos_delta = true;
+                    } else if ((_last_gps_status == 4) && (state.status == 5)) {
+                        _delta_lat = 0;
+                        _delta_lng = 0;
+                        _delta_alt = 0;
+                        _add_pos_delta = false;
                     }
                     break;
                 case _GPS_SENTENCE_VTG:
@@ -452,6 +476,12 @@ bool AP_GPS_NMEA::_term_complete()
                         state.have_speed_accuracy = true;
                         _last_PHD_26_ms = now;
                     } */
+                }
+                // whether to add delta position-correction due to GPS's accuracy drop
+                if (_add_pos_delta) {
+                    state.location.lat += _delta_lat;
+                    state.location.lng += _delta_lng;
+                    state.location.alt += _delta_alt;
                 }
             } else {
                 switch (_sentence_type) {

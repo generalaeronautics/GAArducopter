@@ -372,7 +372,7 @@ void Copter::failsafe_gps_on_event(void)
     Failsafe_Action desired_action;
     desired_action = Failsafe_Action_Land;
 
-    // Conditions to deviate from FS_CC_ENABLE parameter setting
+    // Conditions to deviate from desired_action
     if (!motors->armed()) {
         desired_action = Failsafe_Action_None;
         gcs().send_text(MAV_SEVERITY_WARNING, "GPS Failsafe");

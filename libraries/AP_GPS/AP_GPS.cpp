@@ -393,6 +393,14 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("_MSG_TMOUT_FS", 33, AP_GPS, _fs_gps_msg_timeout_sec, 10),
 
+    // @Param: _STAT_TMOUT_FS
+    // @DisplayName: NMEA-GPS status timeout duration for failsafe (seconds)
+    // @Description: If the GPS status decreases from 5 and stays less than 5 for this duration, then Failsafe (RTL) gets triggered.
+    // @Increment: 0.1
+    // @Values: 10 to 60 seconds; 0 to disable
+    // @User: Advanced
+    AP_GROUPINFO("_STAT_TMOUT_FS", 34, AP_GPS, _fs_gps_status_timeout_sec, 30),
+
     AP_GROUPEND
 };
 
@@ -2061,9 +2069,13 @@ void AP_GPS::setup_nmea_gps_timeout(bool check_status)
                 drivers[i]->fs_timeout_dur_ms = 0;
             }
 
+            if (_fs_gps_status_timeout_sec > 0) {
+                drivers[i]->gps_status_timeout_dur_ms = constrain_float(_fs_gps_status_timeout_sec,10,60)*1000; // constraining the parameter value within 10 & 60seconds
+            }
+
             if (drivers[i]->enable_timeout_checks != check_status) {
                 drivers[i]->enable_timeout_checks = check_status;
-                drivers[i]->enable_timeout_checks ? GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Enabled NMEA msg timeout checks",i) : GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Disabled NMEA msg timeout checks",i);
+                drivers[i]->enable_timeout_checks ? GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Enabled status/NMEA-msg timeout checks",i) : GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Disabled status/NMEA-msg timeout checks",i);
             }
         }
     }
