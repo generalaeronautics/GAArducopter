@@ -253,6 +253,9 @@ bool AP_GPS_NMEA::_have_new_message()
     //                                              so that the GPS would get proper values before performing our timeout checks.
     // Logic: Assuming it is practically impossible to send a constant GPS (position, velocity or Heading) value continuously, even if the vehicle is static.  
     if (enable_timeout_checks && (now > 10000)) {
+        bool yaw_fs_trigger = false;
+        bool gps_status_fs_trigger = false;
+
         if (now - _last_pos_changed_ms > timeout_dur_ms) {
         // we have lost GPS position (value did not update for past timeout_dur_ms second)
             //state.have_xyz_position = false;
@@ -278,20 +281,25 @@ bool AP_GPS_NMEA::_have_new_message()
             if ((is_equal(fmod(now - _last_yaw_changed_ms,5000),(double)0)) || (now - _last_yaw_changed_ms <= timeout_dur_ms+80)) {
                 GCS_SEND_TEXT(MAV_SEVERITY_ALERT,"Switch to AltHold: GPSyaw timeout");
             }
-            
-            if ((fs_timeout_dur_ms > 0) && (now - _last_yaw_changed_ms > fs_timeout_dur_ms)) {
-                gps_fs_trigger = true;
-            } else {
-                gps_fs_trigger = false;
+                      
+            if ((fs_msg_timeout_dur_ms > 0) && (now - _last_yaw_changed_ms > fs_msg_timeout_dur_ms)) {
+                yaw_fs_trigger = true; // trigger Land
             }
             //return false;
         }
 
-        if ((_add_pos_delta == true) && (gps_status_timeout_dur_ms > 0) && (now - _last_gps_status_as_five_ms > gps_status_timeout_dur_ms)) {
+        if ((_add_pos_delta == true) && (fs_status_timeout_dur_ms > 0) && (now - _last_gps_status_as_five_ms > fs_status_timeout_dur_ms)) {
         // GPS status reduced from 5 to 4 and therefore, timeout check is being performed
-            gps_fs_trigger = true;
+            gps_status_fs_trigger = true; // trigger RTL
+        }
+
+        // handling Failsafe priority (therefore, prioritizes Landing over RTL mode)
+        if (yaw_fs_trigger) {
+            gps_fs_trigger = 2;
+        } else if (gps_status_fs_trigger) {
+            gps_fs_trigger = 1;
         } else {
-            gps_fs_trigger = false;
+            gps_fs_trigger = 0;
         }
     }
 
@@ -400,14 +408,14 @@ bool AP_GPS_NMEA::_term_complete()
                     }
                     // To prevent GPS status/accuracy change (5 to 4) from causing sudden position jumps
                     if ((_last_gps_status == 5) && (state.status == 4)) {
-                        _delta_lat = state.location.lat - _last_pos_lat;
-                        _delta_lng = state.location.lng - _last_pos_lng;
-                        _delta_alt = state.location.alt - _last_pos_alt;
+                        state.location.delta_lat = state.location.lat - _last_pos_lat;
+                        state.location.delta_lng = state.location.lng - _last_pos_lng;
+                        state.location.delta_alt = state.location.alt - _last_pos_alt;
                         _add_pos_delta = true;
                     } else if ((_last_gps_status == 4) && (state.status == 5)) {
-                        _delta_lat = 0;
-                        _delta_lng = 0;
-                        _delta_alt = 0;
+                        state.location.delta_lat = 0;
+                        state.location.delta_lng = 0;
+                        state.location.delta_alt = 0;
                         _add_pos_delta = false;
                     }
                     break;
@@ -479,9 +487,9 @@ bool AP_GPS_NMEA::_term_complete()
                 }
                 // whether to add delta position-correction due to GPS's accuracy drop
                 if (_add_pos_delta) {
-                    state.location.lat += _delta_lat;
-                    state.location.lng += _delta_lng;
-                    state.location.alt += _delta_alt;
+                    state.location.lat += state.location.delta_lat;
+                    state.location.lng += state.location.delta_lng;
+                    state.location.alt += state.location.delta_alt;
                 }
             } else {
                 switch (_sentence_type) {

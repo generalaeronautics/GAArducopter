@@ -101,6 +101,7 @@ public:
         bool failsafe_ekf;        // true if ekf failsafe
         bool failsafe_cc;         // true if CC failsafe
         bool failsafe_gps;        // true if GPS failsafe
+        bool failsafe_gps_status; // true if GPS status failsafe
         bool parachute_release;   // true if parachute is being released
         bool ekf_bad;             // true if ekf is reporting problems
         bool autopilot_mode;      // true if vehicle is in an autopilot flight mode (only used by OreoLEDs)

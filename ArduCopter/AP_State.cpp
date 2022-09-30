@@ -86,12 +86,26 @@ void Copter::set_failsafe_cc(bool b)
         AP_Notify::flags.failsafe_cc = b;
 }
 
-void Copter::set_failsafe_gps(bool b)
+void Copter::set_failsafe_gps(bool b, uint8_t fs_category)
 {
-    failsafe.gps = b;
+    // Reset all GPS Failsafes & its flags
+    if (!b) {
+        failsafe.gps = false;
+        failsafe.gps_status = false;
+        AP_Notify::flags.failsafe_gps = false;
+        AP_Notify::flags.failsafe_gps_status = false;
+        return;
+    }
 
-    // update AP_Notify
+    // update failsafe & AP_Notify
+    if (fs_category == 1) {
+        failsafe.gps_status = b;
+        AP_Notify::flags.failsafe_gps_status = b;
+        
+    } else if (fs_category == 2) {
+        failsafe.gps = b;
         AP_Notify::flags.failsafe_gps = b;
+    }
 }
 
 // ---------------------------------------------

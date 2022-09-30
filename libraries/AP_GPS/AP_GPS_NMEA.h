@@ -166,9 +166,6 @@ private:
     int8_t _last_gps_status = 0;
 
     bool _add_pos_delta = false;
-    int32_t _delta_lat = 0;
-    int32_t _delta_lng = 0;
-    int32_t _delta_alt = 0;
 
     uint32_t _last_yaw_changed_ms = 0;
     uint32_t _last_vel_changed_ms = 0;

@@ -21,6 +21,11 @@ public:
     int32_t lat;
     int32_t lng;
 
+    /// GPS correction/delta to be added
+    int32_t delta_lat;
+    int32_t delta_lng;
+    int32_t delta_alt;
+
     // GA waypoint prolix parameters
     int8_t prolix1;
     int8_t prolix2;

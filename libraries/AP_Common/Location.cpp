@@ -30,6 +30,9 @@ void Location::zero(void)
 Location::Location(int32_t latitude, int32_t longitude, int32_t alt_in_cm, AltFrame frame)
 {
     zero();
+    delta_lat = 0;
+    delta_lng = 0;
+    delta_alt = 0;
     prolix1 = 0;
     prolix2 = 0;
     prolix3 = 0;
@@ -362,7 +365,7 @@ bool Location::sanitize(const Location &defaultLoc)
 }
 
 // make sure we know what size the Location object is:
-assert_storage_size<Location, 20> _assert_storage_size_Location;
+assert_storage_size<Location, 32> _assert_storage_size_Location;
 
 
 // return bearing in centi-degrees from location to loc2

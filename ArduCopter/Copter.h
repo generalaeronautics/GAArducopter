@@ -403,6 +403,7 @@ private:
         uint8_t cc                  : 1; // A status flag for the companion computer failsafe
         uint8_t ekf                 : 1; // true if ekf failsafe has occurred
         uint8_t gps                 : 1; // true if gps failsafe has occurred
+        uint8_t gps_status          : 1; // true if gps status failsafe has occurred
         uint8_t terrain             : 1; // true if the missing terrain data failsafe has occurred
         uint8_t adsb                : 1; // true if an adsb related failsafe has occurred
     } failsafe;
@@ -646,7 +647,7 @@ private:
     void set_failsafe_radio(bool b);
     void set_failsafe_gcs(bool b);
     void set_failsafe_cc(bool b);
-    void set_failsafe_gps(bool b);
+    void set_failsafe_gps(bool b, uint8_t fs_category);
     void update_using_interlock();
 
     // Copter.cpp
@@ -747,7 +748,7 @@ private:
     void failsafe_cc_on_event(void);
     void failsafe_cc_off_event(void);
     void failsafe_gps_check();
-    void failsafe_gps_on_event(void);
+    void failsafe_gps_on_event(uint8_t failsafe_type);
     void failsafe_gps_off_event(void);
     void failsafe_terrain_check();
     void failsafe_terrain_set_status(bool data_ok);

@@ -334,67 +334,92 @@ void Copter::failsafe_cc_off_event(void)
 // copy/reuse of failsafe_gcs_check()
 void Copter::failsafe_gps_check()
 {
-    bool gps_fs_status = false;
+    uint8_t gps_fs_status = 0;
+    uint8_t gps_fs_status_ret = copter.gps.gps_failsafe_status();
 
     // If not in AltHold mode, then gps_failsafe_status() is used to trigger failsafe
-    if (copter.get_mode() != (uint8_t)Mode::Number::ALT_HOLD) {
-        gps_fs_status = copter.gps.gps_failsafe_status();
+    if ((gps_fs_status_ret == 2) && (copter.get_mode() != (uint8_t)Mode::Number::ALT_HOLD)) {
+        gps_fs_status = 2;
+    } else if (gps_fs_status_ret == 1) {
+        gps_fs_status = 1;
     }
 
     // Determine which event to trigger
-    if (!gps_fs_status && failsafe.gps) {
+    if (!gps_fs_status && (failsafe.gps || failsafe.gps_status)) {
         // Recovery from a GPS failsafe
-        set_failsafe_gps(false);
+        set_failsafe_gps(false, 0);
         failsafe_gps_off_event();
 
-    } else if (!gps_fs_status && !failsafe.gps) {
+    } else if (!gps_fs_status && !failsafe.gps && !failsafe.gps_status) {
         // No problem, do nothing
 
-    } else if (gps_fs_status && failsafe.gps) {
+    } else if (((gps_fs_status == 1) && failsafe.gps_status) || ((gps_fs_status == 2) && failsafe.gps)) {
         // Already in failsafe, do nothing
 
-    } else if (gps_fs_status && !failsafe.gps) {
+    } else if (((gps_fs_status == 1) && !failsafe.gps_status) || ((gps_fs_status == 2) && !failsafe.gps)) {
+        bool trigger_ON = false;
+        bool elevate_ON = false;
+        
+        if (!failsafe.gps_status && !failsafe.gps) {
         // New GPS failsafe event, trigger events
-        set_failsafe_gps(true);
-        failsafe_gps_on_event();
+            trigger_ON = true;
+        } else if (failsafe.gps_status && !failsafe.gps) {
+        // Elevate GPS failsafe event, triggers mode change from RTL -> Land
+            elevate_ON = true;
+        }
+
+        set_failsafe_gps(true, gps_fs_status);
+        if (trigger_ON || elevate_ON) {
+            failsafe_gps_on_event(gps_fs_status);
+        }
     }
 }
 
 
 // failsafe_gps_on_event
 // copy/reuse of failsafe_gcs_on_event()
-void Copter::failsafe_gps_on_event(void)
+void Copter::failsafe_gps_on_event(uint8_t failsafe_type)
 {
     AP::logger().Write_Error(LogErrorSubsystem::FAILSAFE_GPS, LogErrorCode::FAILSAFE_OCCURRED);
     RC_Channels::clear_overrides();
 
     // convert the desired failsafe response to the Failsafe_Action enum
     Failsafe_Action desired_action;
-    desired_action = Failsafe_Action_Land;
+    char fs_category[50] = "";
+
+    desired_action = Failsafe_Action_None;
+   
+    if (failsafe_type == 1) {
+        desired_action = Failsafe_Action_RTL;
+        memcpy(fs_category, "status timeout", sizeof "status timeout");
+    } else if (failsafe_type == 2) {
+        desired_action = Failsafe_Action_Land;
+        memcpy(fs_category, "message timeout", sizeof "message timeout");
+    }
 
     // Conditions to deviate from desired_action
     if (!motors->armed()) {
         desired_action = Failsafe_Action_None;
-        gcs().send_text(MAV_SEVERITY_WARNING, "GPS Failsafe");
+        gcs().send_text(MAV_SEVERITY_WARNING, "GPS (%s) Failsafe", fs_category);
 
     } else if (should_disarm_on_failsafe()) {
         // should immediately disarm when we're on the ground
         arming.disarm(AP_Arming::Method::GPSFAILSAFE);
         desired_action = Failsafe_Action_None;
-        gcs().send_text(MAV_SEVERITY_WARNING, "GPS Failsafe -> Disarming");
+        gcs().send_text(MAV_SEVERITY_WARNING, "GPS (%s) Failsafe -> Disarming", fs_category);
 
     } else if (flightmode->is_landing() && ((battery.has_failsafed() && battery.get_highest_failsafe_priority() <= FAILSAFE_LAND_PRIORITY))) {
         // Allow landing to continue when battery failsafe requires it (not a user option)
-        gcs().send_text(MAV_SEVERITY_WARNING, "GPS + Battery Failsafe -> Continuing Landing");
+        gcs().send_text(MAV_SEVERITY_WARNING, "GPS (%s) + Battery Failsafe -> Continuing Landing", fs_category);
         desired_action = Failsafe_Action_Land;
 
     } else if (flightmode->is_landing() && failsafe_option(FailsafeOption::CONTINUE_IF_LANDING)) {
         // Allow landing to continue when FS_OPTIONS is set to continue landing
-        gcs().send_text(MAV_SEVERITY_WARNING, "GPS Failsafe -> Continuing Landing");
+        gcs().send_text(MAV_SEVERITY_WARNING, "GPS (%s) Failsafe -> Continuing Landing", fs_category);
         desired_action = Failsafe_Action_Land;
 
     } else {
-        gcs().send_text(MAV_SEVERITY_WARNING, "GPS Failsafe");
+        gcs().send_text(MAV_SEVERITY_WARNING, "GPS (%s) Failsafe", fs_category);
     }
 
     // Call the failsafe action handler
