@@ -366,9 +366,9 @@ bool AP_GPS_NMEA::_term_complete()
                     _last_pos_alt = state.location.alt;
                     _last_gps_status = state.status;
                     // updating
-                    state.location.alt  = _new_altitude;
-                    state.location.lat  = _new_latitude;
-                    state.location.lng  = _new_longitude;
+                    // state.location.alt  = _new_altitude;
+                    // state.location.lat  = _new_latitude;
+                    // state.location.lng  = _new_longitude;
                     state.num_sats      = _new_satellite_count;
                     state.hdop          = _new_hdop;
                     state.have_xyz_position = true;
@@ -408,9 +408,9 @@ bool AP_GPS_NMEA::_term_complete()
                     }
                     // To prevent GPS status/accuracy change (5 to 4) from causing sudden position jumps
                     if ((_last_gps_status >= 5) && (state.status == 4 || state.status == 3)) {
-                        state.location.delta_lat = state.location.lat - _last_pos_lat;
-                        state.location.delta_lng = state.location.lng - _last_pos_lng;
-                        state.location.delta_alt = state.location.alt - _last_pos_alt;
+                        state.location.delta_lat = _new_latitude  - _last_pos_lat;
+                        state.location.delta_lng = _new_longitude - _last_pos_lng;
+                        state.location.delta_alt = _new_altitude  - _last_pos_alt;
                         _add_pos_delta = true;
                     } else if (state.status >= 5) {
                         state.location.delta_lat = 0;
@@ -418,6 +418,9 @@ bool AP_GPS_NMEA::_term_complete()
                         state.location.delta_alt = 0;
                         _add_pos_delta = false;
                     }
+                    state.location.lat = _new_latitude  - state.location.delta_lat;
+                    state.location.lng = _new_longitude - state.location.delta_lng;
+                    state.location.alt = _new_altitude  - state.location.delta_alt;                    
                     break;
                 case _GPS_SENTENCE_VTG:
                     _last_VTG_ms = now;
@@ -484,12 +487,6 @@ bool AP_GPS_NMEA::_term_complete()
                         state.have_speed_accuracy = true;
                         _last_PHD_26_ms = now;
                     } */
-                }
-                // whether to add delta position-correction due to GPS's accuracy drop
-                if (_add_pos_delta) {
-                    state.location.lat -= state.location.delta_lat;
-                    state.location.lng -= state.location.delta_lng;
-                    state.location.alt -= state.location.delta_alt;
                 }
             } else {
                 switch (_sentence_type) {
