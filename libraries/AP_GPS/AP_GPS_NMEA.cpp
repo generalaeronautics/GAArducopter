@@ -348,16 +348,16 @@ bool AP_GPS_NMEA::_term_complete()
                     _last_RMC_ms = now;
                     //time                        = _new_time;
                     //date                        = _new_date;
-                    state.location.lat     = _new_latitude;
-                    state.location.lng     = _new_longitude;
-                    state.ground_speed     = _new_speed*0.01f;
-                    state.ground_course    = wrap_360(_new_course*0.01f);
+                    // state.location.lat     = _new_latitude;
+                    // state.location.lng     = _new_longitude;
+                    // state.ground_speed     = _new_speed*0.01f;
+                    // state.ground_course    = wrap_360(_new_course*0.01f);
                     make_gps_time(_new_date, _new_time * 10);
                     set_uart_timestamp(_sentence_length);
                     state.last_gps_time_ms = now;
-                    if (!_have_gps_vel) {
-                        fill_3d_velocity();
-                    }
+                    // if (!_have_gps_vel) {
+                    //     fill_3d_velocity();
+                    // }
                     break;
                 case _GPS_SENTENCE_GGA:
                     _last_GGA_ms = now;
@@ -402,17 +402,17 @@ bool AP_GPS_NMEA::_term_complete()
                         // Position has changed since last GGA message
                         _last_pos_changed_ms = now;
                     }
-                    if (state.status == 5) {
+                    if (state.status >= 5) {
                         // GPS status has changed since last GGA message
                         _last_gps_status_as_five_ms = now;
                     }
                     // To prevent GPS status/accuracy change (5 to 4) from causing sudden position jumps
-                    if ((_last_gps_status == 5) && (state.status == 4)) {
+                    if ((_last_gps_status >= 5) && (state.status == 4 || state.status == 3)) {
                         state.location.delta_lat = state.location.lat - _last_pos_lat;
                         state.location.delta_lng = state.location.lng - _last_pos_lng;
                         state.location.delta_alt = state.location.alt - _last_pos_alt;
                         _add_pos_delta = true;
-                    } else if ((_last_gps_status == 4) && (state.status == 5)) {
+                    } else if (state.status >= 5) {
                         state.location.delta_lat = 0;
                         state.location.delta_lng = 0;
                         state.location.delta_alt = 0;
@@ -487,9 +487,9 @@ bool AP_GPS_NMEA::_term_complete()
                 }
                 // whether to add delta position-correction due to GPS's accuracy drop
                 if (_add_pos_delta) {
-                    state.location.lat += state.location.delta_lat;
-                    state.location.lng += state.location.delta_lng;
-                    state.location.alt += state.location.delta_alt;
+                    state.location.lat -= state.location.delta_lat;
+                    state.location.lng -= state.location.delta_lng;
+                    state.location.alt -= state.location.delta_alt;
                 }
             } else {
                 switch (_sentence_type) {
