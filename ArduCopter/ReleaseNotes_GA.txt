@@ -8,6 +8,18 @@ This document includes highlights of custom changes done over and above 4.1.1 fo
 
 ============================================================================================================
 
+GA Copter 4.1.1 v8
+------------------------------------------------------------------------------------------------------------
+Functionality:
+1. GPS status switch from 5->4 will be made smooth by storing delta jump value.
+2. If GPS status stays 4 for GPS_STA_TMOUT_FS, RTL will be triggered
+3. Parameter changes
+GPS_STA_TMOUT_FS -> 30
+GPS_AUTO_CONFIG -> 0
+GPS_MSG_TIMEOUT -> 1
+GPS_MSG_TMOUT_FS -> 10
+
+
 GA Copter 4.1.1 v7
 ------------------------------------------------------------------------------------------------------------
 Functionality:
