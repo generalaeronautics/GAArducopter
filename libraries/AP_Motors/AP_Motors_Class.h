@@ -72,9 +72,11 @@ public:
         MOTOR_FRAME_TYPE_CA02 = 19, // GA CA02 frame
         MOTOR_FRAME_TYPE_CA04 = 20,                // GA CA04 (cg corrected) frame
         MOTOR_FRAME_TYPE_CA04_CGMOD = 21,          // GA CA04 (cg correction removed) frame
-        MOTOR_FRAME_TYPE_CA04_CGMOD_YAWRED75 = 22, // GA CA04 (cg correction removed) frame & Yaw reduction of Mot1,2 to 75%
-        MOTOR_FRAME_TYPE_CA04_CGMOD_YAWRED50 = 23, // GA CA04 (cg correction removed) frame & Yaw reduction of Mot1,2 to 50%
-        MOTOR_FRAME_TYPE_CA04_CGMOD_YAWRED00 = 24  // GA CA04 (cg correction removed) frame & Yaw reduction of Mot1,2 to 00%
+        MOTOR_FRAME_TYPE_CA04_CGMOD_YAWRED75 = 22, // GA CA04 (cg correction removed) frame & Yaw reduction of Mot1,2 to 75% (testing) 
+        MOTOR_FRAME_TYPE_CA04_CGMOD_YAWRED50 = 23, // GA CA04 (cg correction removed) frame & Yaw reduction of Mot1,2 to 50% (testing) 
+        MOTOR_FRAME_TYPE_CA04_CGMOD_YAWRED00 = 24,  // GA CA04 (cg correction removed) frame & Yaw reduction of Mot1,2 to 00% (testing) 
+        MOTOR_FRAME_TYPE_CA04_DJI_TYPE01 = 25, // GA CA04 test-frame-01 similar to DJI config (testing) 
+        MOTOR_FRAME_TYPE_CA04_DJI_TYPE02 = 26 // GA CA04 test-frame-02 similar to DJI config (testing) 
     };
 
     // return string corresponding to frame_type
