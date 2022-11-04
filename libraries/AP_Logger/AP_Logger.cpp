@@ -1381,6 +1381,10 @@ bool AP_Logger::log_while_disarmed(void) const
     return false;
 }
 
+char* AP_Logger::get_log_directory(int8_t instance) const {
+    return backends[instance]->get_log_directory();
+}
+
 namespace AP {
 
 AP_Logger &logger()

@@ -132,6 +132,8 @@ public:
 
     virtual void io_timer(void) {}
 
+    char* get_log_directory(void) const { return nullptr; }
+
 protected:
 
     AP_Logger &_front;

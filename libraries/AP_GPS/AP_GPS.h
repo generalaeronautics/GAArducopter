@@ -557,6 +557,7 @@ protected:
     AP_Float _gps_msg_timeout_sec;           // No NMEA GPS messages timeout duration
     AP_Float _fs_gps_msg_timeout_sec;        // No NMEA GPS messages timeout duration to trigger failsafe
     AP_Float _fs_gps_status_timeout_sec;     // GPS status (<5) timeout duration to trigger failsafe
+    AP_Int8 log_raw_gps_msg;                 // Log the raw GPS stream onto a file
 #if GPS_MAX_RECEIVERS > 1 && HAL_ENABLE_LIBUAVCAN_DRIVERS
     AP_Int32 _node_id[GPS_MAX_RECEIVERS];
     AP_Int32 _override_node_id[GPS_MAX_RECEIVERS];

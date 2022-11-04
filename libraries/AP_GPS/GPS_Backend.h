@@ -22,6 +22,16 @@
 #include <AP_RTC/JitterCorrection.h>
 #include "AP_GPS.h"
 
+#ifndef AP_GPS_DEBUG_LOGGING_ENABLED
+// enable this to log all bytes from the GPS. Also needs a call to
+// log_data() in each backend
+#define AP_GPS_DEBUG_LOGGING_ENABLED 1 // enabled
+#endif
+
+#if AP_GPS_DEBUG_LOGGING_ENABLED
+#include <AP_HAL/utility/RingBuffer.h>
+#endif
+
 class AP_GPS_Backend
 {
 public:
@@ -99,6 +109,8 @@ public:
 
     // GPS data check status
     bool gps_data_is_good = true;
+    // Is raw GPS stream data logging enabled
+    bool raw_logging_enabled = false;
 
 protected:
     AP_HAL::UARTDriver *port;           ///< UART we are attached to
@@ -148,6 +160,11 @@ protected:
         return gps.get_type(state.instance);
     }
 
+#if AP_GPS_DEBUG_LOGGING_ENABLED
+    // log some data for debugging
+    void log_data(const uint8_t *data, uint16_t length);
+#endif
+
 private:
     // itow from previous message
     uint32_t _last_itow;
@@ -158,4 +175,15 @@ private:
     uint16_t _rate_counter;
 
     JitterCorrection jitter_correction;
+
+#if AP_GPS_DEBUG_LOGGING_ENABLED
+    // support raw GPS logging
+    static struct loginfo {
+        int fd = -1;
+        ByteBuffer buf{16000};
+    } logging[2];
+    static bool log_thread_created;
+    static void logging_loop(void);
+    void logging_start(void);
+#endif
 };

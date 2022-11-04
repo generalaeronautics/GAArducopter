@@ -56,6 +56,7 @@ public:
 
     bool logging_started(void) const override { return _write_fd != -1; }
     void io_timer(void) override;
+    char* get_log_directory(void) const { return (char*)_log_directory; }
 
 protected:
 

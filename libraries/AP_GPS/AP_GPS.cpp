@@ -401,6 +401,13 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("_STA_TMOUT_FS", 34, AP_GPS, _fs_gps_status_timeout_sec, 30),
 
+    // @Param: _RAW_LOGS_EN
+    // @DisplayName: Enable logging GPS raw messages to file
+    // @Description: When set, GPS raw messages are logged to a txt/log file
+    // @Values: 0:Disabled,1:Enabled
+    // @User: Advanced
+    AP_GROUPINFO("_RAW_LOGS_EN", 35, AP_GPS, log_raw_gps_msg, 0),
+
     AP_GROUPEND
 };
 
@@ -2062,30 +2069,34 @@ AP_GPS &gps()
 void AP_GPS::setup_nmea_gps_timeout(bool check_status)
 {
     for (uint8_t i=0; i<num_instances; i++) {
-        if (drivers[i] != nullptr && (_type[i] == GPS_TYPE_NMEA ||
-                                      _type[i] == GPS_TYPE_HEMI ||
-                                      _type[i] == GPS_TYPE_ALLYSTAR)) {
-            drivers[i]->timeout_dur_ms = constrain_float(_gps_msg_timeout_sec,0.5,10)*1000; // constraining the parameter value within 0.5 & 10seconds
+        if (drivers[i] != nullptr) {
+            drivers[i]->raw_logging_enabled = log_raw_gps_msg > 0 ? true : false;
+        
+            if (_type[i] == GPS_TYPE_NMEA ||
+                _type[i] == GPS_TYPE_HEMI ||
+                _type[i] == GPS_TYPE_ALLYSTAR) {
+                drivers[i]->timeout_dur_ms = constrain_float(_gps_msg_timeout_sec,0.5,10)*1000; // constraining the parameter value within 0.5 & 10seconds
 
-            if (_fs_gps_msg_timeout_sec > 0) {
-                drivers[i]->fs_msg_timeout_dur_ms = constrain_float(_fs_gps_msg_timeout_sec,5,20)*1000; // constraining the parameter value within 5 & 20seconds
+                if (_fs_gps_msg_timeout_sec > 0) {
+                    drivers[i]->fs_msg_timeout_dur_ms = constrain_float(_fs_gps_msg_timeout_sec,5,20)*1000; // constraining the parameter value within 5 & 20seconds
 
-                if (drivers[i]->timeout_dur_ms >= drivers[i]->fs_msg_timeout_dur_ms) {
-                    drivers[i]->timeout_dur_ms = constrain_float(drivers[i]->fs_msg_timeout_dur_ms/1000-10,0.5,10)*1000;
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO,"param: GPS_MSG_TIMEOUT >= GPS_MSG_TMOUT_FS, constrained GPS_MSG_TIMEOUT = %ums",(uint16_t)drivers[i]->timeout_dur_ms);
+                    if (drivers[i]->timeout_dur_ms >= drivers[i]->fs_msg_timeout_dur_ms) {
+                        drivers[i]->timeout_dur_ms = constrain_float(drivers[i]->fs_msg_timeout_dur_ms/1000-10,0.5,10)*1000;
+                        GCS_SEND_TEXT(MAV_SEVERITY_INFO,"param: GPS_MSG_TIMEOUT >= GPS_MSG_TMOUT_FS, constrained GPS_MSG_TIMEOUT = %ums",(uint16_t)drivers[i]->timeout_dur_ms);
+                    }
+                } else {
+                    // If GPS_MSG_TMOUT_FS = 0, then disabling GPS-message-timeout failsafe
+                    drivers[i]->fs_msg_timeout_dur_ms = 0;
                 }
-            } else {
-                // If GPS_MSG_TMOUT_FS = 0, then disabling GPS-message-timeout failsafe
-                drivers[i]->fs_msg_timeout_dur_ms = 0;
-            }
 
-            if (_fs_gps_status_timeout_sec > 0) {
-                drivers[i]->fs_status_timeout_dur_ms = constrain_float(_fs_gps_status_timeout_sec,10,60)*1000; // constraining the parameter value within 10 & 60seconds
-            }
+                if (_fs_gps_status_timeout_sec > 0) {
+                    drivers[i]->fs_status_timeout_dur_ms = constrain_float(_fs_gps_status_timeout_sec,10,60)*1000; // constraining the parameter value within 10 & 60seconds
+                }
 
-            if (drivers[i]->enable_timeout_checks != check_status) {
-                drivers[i]->enable_timeout_checks = check_status;
-                drivers[i]->enable_timeout_checks ? GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Enabled status/NMEA-msg timeout checks",i) : GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Disabled status/NMEA-msg timeout checks",i);
+                if (drivers[i]->enable_timeout_checks != check_status) {
+                    drivers[i]->enable_timeout_checks = check_status;
+                    drivers[i]->enable_timeout_checks ? GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Enabled status/NMEA-msg timeout checks",i) : GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Disabled status/NMEA-msg timeout checks",i);
+                }
             }
         }
     }
