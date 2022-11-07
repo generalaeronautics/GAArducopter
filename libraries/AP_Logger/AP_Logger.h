@@ -448,6 +448,8 @@ public:
         return _log_start_count;
     }
 
+    char* get_log_directory(uint8_t instance);
+
 protected:
 
     const struct LogStructure *_structures;

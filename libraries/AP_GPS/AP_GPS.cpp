@@ -406,7 +406,7 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @Description: When set, GPS raw messages are logged to a txt/log file
     // @Values: 0:Disabled,1:Enabled
     // @User: Advanced
-    AP_GROUPINFO("_RAW_LOGS_EN", 35, AP_GPS, log_raw_gps_msg, 0),
+    AP_GROUPINFO("_RAW_LOGS_EN", 35, AP_GPS, _log_raw_gps_msg, 0),
 
     AP_GROUPEND
 };
@@ -2070,7 +2070,7 @@ void AP_GPS::setup_nmea_gps_timeout(bool check_status)
 {
     for (uint8_t i=0; i<num_instances; i++) {
         if (drivers[i] != nullptr) {
-            drivers[i]->raw_logging_enabled = log_raw_gps_msg > 0 ? true : false;
+            drivers[i]->raw_logging_enabled = _log_raw_gps_msg > 0 ? true : false;
         
             if (_type[i] == GPS_TYPE_NMEA ||
                 _type[i] == GPS_TYPE_HEMI ||
@@ -2095,7 +2095,7 @@ void AP_GPS::setup_nmea_gps_timeout(bool check_status)
 
                 if (drivers[i]->enable_timeout_checks != check_status) {
                     drivers[i]->enable_timeout_checks = check_status;
-                    drivers[i]->enable_timeout_checks ? GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Enabled status/NMEA-msg timeout checks",i) : GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Disabled status/NMEA-msg timeout checks",i);
+                    drivers[i]->enable_timeout_checks ? GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Enabled status/NMEA-msg timeout checks",i+1) : GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Disabled status/NMEA-msg timeout checks",i+1);
                 }
             }
         }

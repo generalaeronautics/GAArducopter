@@ -185,5 +185,11 @@ private:
     static bool log_thread_created;
     static void logging_loop(void);
     void logging_start(void);
+    // raw logger file setup parameters
+    static struct logparams {
+        uint8_t num_instances;
+        bool enable_logging[2];
+        char *raw_log_directory = nullptr;
+    } log_param;
 #endif
 };

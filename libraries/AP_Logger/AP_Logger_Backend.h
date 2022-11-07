@@ -132,7 +132,7 @@ public:
 
     virtual void io_timer(void) {}
 
-    char* get_log_directory(void) const { return nullptr; }
+    char* _logging_directory = nullptr;
 
 protected:
 

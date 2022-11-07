@@ -159,6 +159,7 @@ void AP_Logger::Init(const struct LogStructure *structures, uint8_t num_types)
             backends[_next_backend] = new AP_Logger_File(*this,
                                                          message_writer,
                                                          HAL_BOARD_LOG_DIRECTORY);
+            backends[_next_backend]->_logging_directory = (char*)HAL_BOARD_LOG_DIRECTORY;
         }
         if (backends[_next_backend] == nullptr) {
             hal.console->printf("Unable to open AP_Logger_File");
@@ -1381,8 +1382,8 @@ bool AP_Logger::log_while_disarmed(void) const
     return false;
 }
 
-char* AP_Logger::get_log_directory(int8_t instance) const {
-    return backends[instance]->get_log_directory();
+char* AP_Logger::get_log_directory(uint8_t instance) {
+    return backends[instance]->_logging_directory;
 }
 
 namespace AP {
