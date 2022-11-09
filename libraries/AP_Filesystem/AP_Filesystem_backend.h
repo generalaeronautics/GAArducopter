@@ -45,6 +45,7 @@ public:
         return -1;
     }
     virtual int close(int fd) { return -1; }
+    virtual int rename(const char *f_oldname, const char *f_newname) { return -1; }
     virtual int32_t read(int fd, void *buf, uint32_t count) { return -1; }
     virtual int32_t write(int fd, const void *buf, uint32_t count) { return -1; }
     virtual int fsync(int fd) { return 0; }

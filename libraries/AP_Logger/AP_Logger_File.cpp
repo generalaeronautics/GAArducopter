@@ -749,108 +749,135 @@ void AP_Logger_File::PrepForArming_start_logging()
  */
 void AP_Logger_File::start_new_log(void)
 {
-    if (recent_open_error()) {
-        // we have previously failed to open a file - don't try again
-        // to prevent us trying to open files while in flight
-        return;
-    }
-
-    if (erase.log_num != 0) {
-        // don't start a new log while erasing, but record that we
-        // want to start logging when erase finished
-        erase.was_logging = true;
-        return;
-    }
+    static uint16_t _latest_log_num;
 
     const bool open_error_ms_was_zero = (_open_error_ms == 0);
+    uint16_t log_num = _latest_log_num;
 
-    // set _open_error here to avoid infinite recursion.  Simply
-    // writing a prioritised block may try to open a log - which means
-    // if anything in the start_new_log path does a gcs().send_text()
-    // (for example), you will end up recursing if we don't take
-    // precautions.  We will reset _open_error if we actually manage
-    // to open the log...
-    _open_error_ms = AP_HAL::millis();
+    char *logname_fullpath = nullptr;
+    char* logname = nullptr;
 
-    stop_logging();
-
-    start_new_log_reset_variables();
-
-    if (_read_fd != -1) {
-        AP::FS().close(_read_fd);
-        _read_fd = -1;
-    }
-
-    if (disk_space_avail() < _free_space_min_avail && disk_space() > 0) {
-        hal.console->printf("Out of space for logging\n");
-        return;
-    }
-
-    uint16_t log_num = find_last_log();
-    // re-use empty logs if possible
-    if (_get_log_size(log_num) > 0 || log_num == 0) {
-        log_num++;
-    }
-    if (log_num > MAX_LOG_FILES) {
-        log_num = 1;
-    }
-    if (!write_fd_semaphore.take(1)) {
-        return;
-    }
-    if (_write_filename) {
-        free(_write_filename);
-        _write_filename = nullptr;        
-    }
-    _write_filename = _log_file_name(log_num);
-
-    char *lname_mod;
-    if (false) {
-        char lname_orig[50] = "av_test"; // Log filename
-
-        if (asprintf(&lname_mod, "%04u_%s", log_num, lname_orig) == -1) {
+    if (_file_rename_status == 1) { // Renaming the log file
+        if (custom_log_name == nullptr) {
             return;
         }
-        if (asprintf(&_write_filename, "%s/%s.BIN", _log_directory, lname_mod) == -1) {
+
+        static int sortienum;
+        if (sortienum == 0) {
+            for (sortienum=1; sortienum<100; sortienum++) {
+                struct stat st;
+                if (asprintf(&logname, "%s_S%02u", custom_log_name, sortienum) == -1) {
+                    return;
+                }
+                if (asprintf(&logname_fullpath, "%s/%s.BIN", _log_directory, logname) == -1) {
+                    return;
+                }
+                if (AP::FS().stat(logname_fullpath, &st) != 0) {
+                    break;
+                }
+            }
+        }
+        _old_write_fd = _write_fd;
+        _old_filename = _write_filename;
+        _write_filename = logname_fullpath;
+
+        AP::FS().rename(_old_filename, _write_filename);
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "log renamed: %u -> %s", _latest_log_num, logname);
+
+    } else { // Creating a new log file
+        log_num = find_last_log();
+
+        if (recent_open_error()) {
+            // we have previously failed to open a file - don't try again
+            // to prevent us trying to open files while in flight
             return;
         }
-        //memcpy(_write_filename, logpathname, sizeof logpathname);
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO,"_write_filename = %s (%u)",_write_filename, log_num); //AV??!!
-    }
 
-    if (_write_filename == nullptr) {
-        write_fd_semaphore.give();
-        return;
-    }
+        if (erase.log_num != 0) {
+            // don't start a new log while erasing, but record that we
+            // want to start logging when erase finished
+            erase.was_logging = true;
+            return;
+        }
+        
+        // set _open_error here to avoid infinite recursion.  Simply
+        // writing a prioritised block may try to open a log - which means
+        // if anything in the start_new_log path does a gcs().send_text()
+        // (for example), you will end up recursing if we don't take
+        // precautions.  We will reset _open_error if we actually manage
+        // to open the log...
+        _open_error_ms = AP_HAL::millis();
+
+        stop_logging();
+
+        start_new_log_reset_variables();
+
+        if (_read_fd != -1) {
+            AP::FS().close(_read_fd);
+            _read_fd = -1;
+        }
+
+        if (disk_space_avail() < _free_space_min_avail && disk_space() > 0) {
+            hal.console->printf("Out of space for logging\n");
+            return;
+        }
+     
+        // re-use empty logs if possible
+        if (_get_log_size(log_num) > 0 || log_num == 0) {
+            log_num++;
+        }
+        if (log_num > MAX_LOG_FILES) {
+            log_num = 1;
+        }
+        if (!write_fd_semaphore.take(1)) {
+            return;
+        }
+        if (_write_filename) {
+            free(_write_filename);
+            _write_filename = nullptr;        
+        }
+        _write_filename = _log_file_name(log_num);
+
+        if (_write_filename == nullptr) {
+            write_fd_semaphore.give();
+            return;
+        }
 
 #if CONFIG_HAL_BOARD == HAL_BOARD_CHIBIOS
-    // remember if we had utc time when we opened the file
-    uint64_t utc_usec;
-    _need_rtc_update = !AP::rtc().get_utc_usec(utc_usec);
+        // remember if we had utc time when we opened the file
+        uint64_t utc_usec;
+        _need_rtc_update = !AP::rtc().get_utc_usec(utc_usec);
 #endif
 
-    // create the log directory if need be
-    ensure_log_directory_exists();
+        // create the log directory if need be
+        ensure_log_directory_exists();
 
-    EXPECT_DELAY_MS(3000);
-    _write_fd = AP::FS().open(_write_filename, O_WRONLY|O_CREAT|O_TRUNC);
-    _cached_oldest_log = 0;
+        EXPECT_DELAY_MS(3000);
+        _write_fd = AP::FS().open(_write_filename, O_WRONLY|O_CREAT|O_TRUNC);
+        _cached_oldest_log = 0;
+        _latest_log_num = log_num;
 
+        _open_error_ms = 0;
+        _write_offset = 0;
+        _writebuf.clear();
+
+        write_fd_semaphore.give();
+    }
+   
     if (_write_fd == -1) {
         write_fd_semaphore.give();
         int saved_errno = errno;
         if (open_error_ms_was_zero) {
             ::printf("Log open fail for %s - %s\n",
-                     _write_filename, strerror(saved_errno));
+                    _write_filename, strerror(saved_errno));
             hal.console->printf("Log open fail for %s - %s\n",
                                 _write_filename, strerror(saved_errno));
         }
         return;
     }
+
+    _file_rename_status = _file_rename_status == 1 ? 2 : 0;
     _last_write_ms = AP_HAL::millis();
-    _open_error_ms = 0;
-    _write_offset = 0;
-    _writebuf.clear();
-    write_fd_semaphore.give();
 
     // now update lastlog.txt with the new log number
     char *fname = _lastlog_file_name();
@@ -864,7 +891,7 @@ void AP_Logger_File::start_new_log(void)
     }
 
     char buf[30];
-    snprintf(buf, sizeof(buf), "%u\r\n\n%s\r\n", (unsigned)log_num, lname_mod);
+    _file_rename_status == 2 ? snprintf(buf, sizeof(buf), "%u\r\n%s <- %u\r\n", (unsigned)_latest_log_num-1, (char*)logname, (unsigned)_latest_log_num) : snprintf(buf, sizeof(buf), "%u\r\n", (unsigned)log_num);
     const ssize_t to_write = strlen(buf);
     const ssize_t written = AP::FS().write(fd, buf, to_write);
     AP::FS().close(fd);
@@ -872,6 +899,11 @@ void AP_Logger_File::start_new_log(void)
     if (written < to_write) {
         _open_error_ms = AP_HAL::millis();
         return;
+    }
+
+    if (_file_rename_status == 2) {
+        gcs().instruct_cc_that((char*)"FCS_LOG_NAME", logname);
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Instruct CC: FCS_LOG_NAME : %s", logname);
     }
 
     return;
@@ -1020,8 +1052,12 @@ void AP_Logger_File::io_timer(void)
 #endif
     }
 
-    GCS_SEND_TEXT(MAV_SEVERITY_INFO,"filename = %s",_write_filename); //AV??!!
     write_fd_semaphore.give();
+
+    if (custom_log_name != nullptr && _file_rename_status == 0) {
+        _file_rename_status = 1;
+        start_new_log(); // renaming the log
+    }
 }
 
 bool AP_Logger_File::io_thread_alive() const

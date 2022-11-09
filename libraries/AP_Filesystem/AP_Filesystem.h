@@ -62,6 +62,7 @@ public:
     // functions that closely match the equivalent posix calls
     int open(const char *fname, int flags);
     int close(int fd);
+    int rename(const char *f_oldname, const char *f_newname);
     int32_t read(int fd, void *buf, uint32_t count);
     int32_t write(int fd, const void *buf, uint32_t count);
     int fsync(int fd);

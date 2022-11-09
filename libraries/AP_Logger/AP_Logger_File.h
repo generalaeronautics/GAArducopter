@@ -65,6 +65,9 @@ protected:
 
 private:
     int _write_fd = -1;
+    int _old_write_fd = -1;
+    int _file_rename_status = 0; // 0 - dont rename; 1 - needs renaming; 2 - renaming done
+    char *_old_filename = nullptr;
     char *_write_filename;
     uint32_t _last_write_ms;
 #if CONFIG_HAL_BOARD == HAL_BOARD_CHIBIOS

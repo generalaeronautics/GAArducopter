@@ -123,6 +123,24 @@ int AP_Filesystem::close(int fd)
     return backend.fs.close(fd);
 }
 
+int AP_Filesystem::rename(const char *f_oldname, const char *f_newname)
+{
+    const Backend &backend = backend_by_path(f_newname);
+    int fd = backend.fs.rename(f_oldname, f_newname);
+    if (fd < 0) {
+        return -1;
+    }
+    if (uint32_t(fd) >= MAX_FD_PER_BACKEND) {
+        backend.fs.close(fd);
+        errno = ERANGE;
+        return -1;
+    }
+    // offset fd so we can recognise the backend
+    const uint8_t idx = (&backend - &backends[0]);
+    fd += idx * MAX_FD_PER_BACKEND;
+    return fd;
+}
+
 int32_t AP_Filesystem::read(int fd, void *buf, uint32_t count)
 {
     const Backend &backend = backend_by_fd(fd);

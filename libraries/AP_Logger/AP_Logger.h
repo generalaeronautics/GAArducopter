@@ -446,6 +446,8 @@ public:
         return _log_start_count;
     }
 
+    void setup_custom_log_name(char* name);
+
 protected:
 
     const struct LogStructure *_structures;
