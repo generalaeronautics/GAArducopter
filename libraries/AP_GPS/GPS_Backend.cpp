@@ -492,6 +492,12 @@ void AP_GPS_Backend::logging_start(void)
         if (AP::logger().get_log_directory(0) != nullptr) {
             log_param.raw_log_directory = AP::logger().get_log_directory(0);
         }
+        if (log_param.enable_logging[instance]) {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %01u: raw logging enabled", instance+1);
+            if (log_param.raw_log_directory != nullptr) {
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS raw logging directory = %s", log_param.raw_log_directory);
+            }
+        }
     }
    
     logging_loop();
