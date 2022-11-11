@@ -387,9 +387,6 @@ int AP_Filesystem_FATFS::close(int fileno)
 
 int AP_Filesystem_FATFS::rename(const char *old_pathname, const char *new_pathname)
 {
-    int fileno;
-    FAT_FILE *stream;
-    FIL *fh;
     int res;
 
     FS_CHECK_ALLOWED(-1);
@@ -397,25 +394,8 @@ int AP_Filesystem_FATFS::rename(const char *old_pathname, const char *new_pathna
 
     CHECK_REMOUNT();
 
-    errno = 0;
     debug("Rename %s -> %s", old_pathname, new_pathname);
 
-    fileno = new_file_descriptor(new_pathname);
-
-    // checks if fileno out of bounds
-    stream = fileno_to_stream(fileno);
-    if (stream == NULL) {
-        free_file_descriptor(fileno);
-        return -1;
-    }
-
-    // fileno_to_fatfs checks for fileno out of bounds
-    fh = fileno_to_fatfs(fileno);
-    if (fh == NULL) {
-        free_file_descriptor(fileno);
-        errno = EBADF;
-        return -1;
-    }
     res = f_rename(old_pathname, new_pathname);
     if (res == FR_DISK_ERR && RETRY_ALLOWED()) {
         // one retry on disk error
@@ -424,15 +404,14 @@ int AP_Filesystem_FATFS::rename(const char *old_pathname, const char *new_pathna
             res = f_rename(old_pathname, new_pathname);
         }
     }
+
+    debug("Rename %s -> %d", new_pathname, res);
+
     if (res != FR_OK) {
-        errno = fatfs_to_errno((FRESULT)res);
-        free_file_descriptor(fileno);
         return -1;
     }
 
-    debug("Rename %s -> %d", new_pathname, fileno);
-
-    return fileno;
+    return 0;
 }
 
 int32_t AP_Filesystem_FATFS::read(int fd, void *buf, uint32_t count)

@@ -781,8 +781,13 @@ void AP_Logger_File::start_new_log(void)
         _old_filename = _write_filename;
         _write_filename = logname_fullpath;
 
-        AP::FS().rename(_old_filename, _write_filename);
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "log renamed: %u -> %s", _latest_log_num, logname);
+        if (AP::FS().rename(_old_filename, _write_filename) == -1) {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "log rename errored");
+            return;
+        } else {
+            _write_fd = AP::FS().open(_write_filename, O_WRONLY|O_APPEND);
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "log renamed: %u -> %s", _latest_log_num, logname);
+        }
 
     } else { // Creating a new log file
         log_num = find_last_log();
@@ -1056,7 +1061,7 @@ void AP_Logger_File::io_timer(void)
 
     if (custom_log_name != nullptr && _file_rename_status == 0) {
         _file_rename_status = 1;
-        start_new_log(); // renaming the log
+        start_new_log(); // calling the renaming section of start_new_log()
     }
 }
 
