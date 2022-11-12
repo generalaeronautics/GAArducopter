@@ -63,6 +63,12 @@ int AP_Filesystem_Posix::close(int fd)
     return ::close(fd);
 }
 
+int AP_Filesystem_Posix::rename(const char *f_oldname, const char *f_newname)
+{
+    FS_CHECK_ALLOWED(-1);
+    return ::rename(f_oldname, f_newname);
+}
+
 int32_t AP_Filesystem_Posix::read(int fd, void *buf, uint32_t count)
 {
     FS_CHECK_ALLOWED(-1);

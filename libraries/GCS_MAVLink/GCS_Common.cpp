@@ -1659,6 +1659,16 @@ bool GCS_MAVLINK::sending_mavlink1() const
     return ((status->flags & MAVLINK_STATUS_FLAG_OUT_MAVLINK1) != 0);
 }
 
+void GCS_MAVLINK::request_cc_for(char* request_id)
+{
+    mavlink_msg_ga_get_param_send(chan, CC_SYS_ID, CC_COMP_ID, request_id);
+}
+
+void GCS_MAVLINK::instruct_cc_that(char* instruct_id, char* instruct_val)
+{
+    mavlink_msg_ga_set_param_send(chan, CC_SYS_ID, CC_COMP_ID, instruct_id, instruct_val);
+}
+
 void GCS_MAVLINK::send_rc_channels_raw() const
 {
     // for mavlink1 send RC_CHANNELS_RAW, for compatibility with OSD
@@ -3607,7 +3617,11 @@ void GCS_MAVLINK::handle_ga_set_param(const mavlink_message_t &msg)
 
     GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_SET_PARAM of : %s",packet.param_id);
 
-    // not yet handling the param_id set request
+    if(strcmp(packet.param_id,"MISSION_FNAME")==0) {
+        AP::logger().setup_custom_log_name((char*)packet.param_val);
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO,"MISSION_FNAME = %s",packet.param_val);
+        return;
+    }
 }
 
 // NPNT

@@ -385,6 +385,35 @@ int AP_Filesystem_FATFS::close(int fileno)
     return 0;
 }
 
+int AP_Filesystem_FATFS::rename(const char *old_pathname, const char *new_pathname)
+{
+    int res;
+
+    FS_CHECK_ALLOWED(-1);
+    WITH_SEMAPHORE(sem);
+
+    CHECK_REMOUNT();
+
+    debug("Rename %s -> %s", old_pathname, new_pathname);
+
+    res = f_rename(old_pathname, new_pathname);
+    if (res == FR_DISK_ERR && RETRY_ALLOWED()) {
+        // one retry on disk error
+        hal.scheduler->delay(100);
+        if (remount_file_system()) {
+            res = f_rename(old_pathname, new_pathname);
+        }
+    }
+
+    debug("Rename %s -> %d", new_pathname, res);
+
+    if (res != FR_OK) {
+        return -1;
+    }
+
+    return 0;
+}
+
 int32_t AP_Filesystem_FATFS::read(int fd, void *buf, uint32_t count)
 {
     UINT bytes = count;

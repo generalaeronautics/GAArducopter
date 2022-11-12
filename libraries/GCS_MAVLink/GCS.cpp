@@ -284,3 +284,33 @@ void gcs_out_of_space_to_send_count(mavlink_channel_t chan)
 {
     gcs().chan(chan)->out_of_space_to_send();
 }
+
+// send GA_GET message to CC
+void GCS::request_cc_for(char* request_id)
+{
+    for (uint8_t i=0; i<num_gcs(); i++) {
+        GCS_MAVLINK &c = *chan(i);
+        if (c.is_private()) {
+            continue;
+        }
+        if (!c.is_active()) {
+            continue;
+        }
+        c.request_cc_for(request_id);
+    }
+}
+
+// send GA_SET message to CC
+void GCS::instruct_cc_that(char* instruct_id, char* instruct_val)
+{
+    for (uint8_t i=0; i<num_gcs(); i++) {
+        GCS_MAVLINK &c = *chan(i);
+        if (c.is_private()) {
+            continue;
+        }
+        if (!c.is_active()) {
+            continue;
+        }
+        c.instruct_cc_that(instruct_id, instruct_val);
+    }
+}

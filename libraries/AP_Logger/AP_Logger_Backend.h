@@ -132,6 +132,8 @@ public:
 
     virtual void io_timer(void) {}
 
+    char* custom_log_name = nullptr;
+
 protected:
 
     AP_Logger &_front;
