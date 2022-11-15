@@ -43,6 +43,7 @@ void Copter::read_rangefinder(void)
     } rngfnd[2] = {{rangefinder_state, ROTATION_PITCH_270}, {rangefinder_up_state, ROTATION_PITCH_90}};
 
     for (uint8_t i=0; i < ARRAY_SIZE(rngfnd); i++) {
+        uint32_t now = AP_HAL::millis();
         // local variables to make accessing simpler
         RangeFinderState &rf_state = rngfnd[i].state;
         enum Rotation rf_orient = rngfnd[i].orientation;
@@ -51,11 +52,66 @@ void Copter::read_rangefinder(void)
         rf_state.alt_healthy = ((rangefinder.status_orient(rf_orient) == RangeFinder::Status::Good) &&
                                 (rangefinder.range_valid_count_orient(rf_orient) >= RANGEFINDER_HEALTH_MAX));
 
+        if (rf_state.alt_healthy || !copter.motors->armed()) {
+            last_good_rfnd_status_ms = now;
+        }
+
         // tilt corrected but unfiltered, not glitch protected alt
         rf_state.alt_cm = tilt_correction * rangefinder.distance_cm_orient(rf_orient);
 
         // remember inertial alt to allow us to interpolate rangefinder
         rf_state.inertial_alt_cm = inertial_nav.get_altitude();
+        
+        bool rangefinder_alt_invalid = false;
+        if (rf_orient == ROTATION_PITCH_270) {
+            int16_t rfnd_min = rangefinder.min_distance_cm_orient(rf_orient);
+
+            if (ap.land_complete || ap.land_complete_maybe) {
+                rfnd_epoch.time = now;
+                rfnd_epoch.spd = inertial_nav.get_speed_xy();
+                rfnd_epoch.vel = inertial_nav.get_velocity();
+                rfnd_epoch.pos = inertial_nav.get_position();
+                rfnd_epoch.alt = inertial_nav.get_altitude();
+                rfnd_epoch.rfnd_alt = rf_state.alt_cm;
+            } else {
+                delta.time = now - rfnd_epoch.time;
+                delta.spd = abs(inertial_nav.get_speed_xy() - rfnd_epoch.spd); 
+                delta.vel = inertial_nav.get_velocity() - rfnd_epoch.vel;
+                delta.pos = inertial_nav.get_position() - rfnd_epoch.pos;
+                delta.alt = inertial_nav.get_altitude() - rfnd_epoch.alt;
+                delta.rfnd_alt = rf_state.alt_cm - rfnd_epoch.rfnd_alt;
+
+                if (abs(delta.pos.x) <= 50 && abs(delta.pos.y) <= 50 && delta.alt >= rfnd_min+10 && delta.time <= 15000) {
+                    if (abs(delta.alt - delta.rfnd_alt) >= 20) {
+                        rangefinder_alt_invalid = true;
+                    }
+                }
+            }
+        }
+
+        if (rangefinder_alt_invalid) {
+            rf_state.alt_healthy = false;
+        } else {
+            last_valid_rfnd_meas_ms = now;
+        }
+
+        uint32_t rfnd_bad_tmout_ms = 3*RANGEFINDER_TIMEOUT_MS; // bad rangefinder status timeout in ms
+
+        if ((now - last_good_rfnd_status_ms >= rfnd_bad_tmout_ms) &&
+            ((now - last_good_rfnd_status_ms <= rfnd_bad_tmout_ms+80) || is_equal(fmod(now - last_good_rfnd_status_ms, rfnd_bad_tmout_ms),(double)0))) {
+            if (rangefinder.status_orient(rf_orient) <= RangeFinder::Status::Good) {
+                if (rangefinder.status_orient(rf_orient) <= RangeFinder::Status::NoData) {
+                    GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: No data", i+1);
+                } else {
+                    GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: Out of range data", i+1);
+                }
+            }
+        }
+
+        if ((now - last_valid_rfnd_meas_ms >= rfnd_bad_tmout_ms) &&
+            ((now - last_valid_rfnd_meas_ms <= rfnd_bad_tmout_ms+80) || is_equal(fmod(now - last_valid_rfnd_meas_ms, rfnd_bad_tmout_ms),(double)0))) {
+            GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: Check measurements!", i+1);
+        }
 
         // glitch handling.  rangefinder readings more than RANGEFINDER_GLITCH_ALT_CM from the last good reading
         // are considered a glitch and glitch_count becomes non-zero
@@ -78,7 +134,6 @@ void Copter::read_rangefinder(void)
         }
 
         // filter rangefinder altitude
-        uint32_t now = AP_HAL::millis();
         const bool timed_out = now - rf_state.last_healthy_ms > RANGEFINDER_TIMEOUT_MS;
         if (rf_state.alt_healthy) {
             if (timed_out) {
