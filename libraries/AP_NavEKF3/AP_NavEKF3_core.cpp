@@ -512,10 +512,11 @@ bool NavEKF3_core::InitialiseFilterBootstrap(void)
         // checking whether GPSyaw is available
         AllowInitialisation = GPSyawAvailable;
         if (GPSyawAvailable) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "EKF3 core %u : GPS yaw available",(unsigned)core_index);
+            if (is_equal(fmod((uint32_t)(AP_HAL::millis()/5)*5, 1000),(double)0)) {  // every 1 second
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "EKF3 core %u : GPS yaw available",(unsigned)core_index);
+            }
         } else {
-            bool isTimeModOf5s = (((unsigned)(float)(std::fmod((float)AP_HAL::millis()/1000,5)*1000)) == 0);  // is current-time a multiple of 5 seconds
-            if (isTimeModOf5s) {
+            if (is_equal(fmod((uint32_t)(AP_HAL::millis()/5)*5, 5000),(double)0)) {  // every 5 seconds
                 GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "EKF3 core %u : Waiting for GPS yaw",(unsigned)core_index);
             }
         }

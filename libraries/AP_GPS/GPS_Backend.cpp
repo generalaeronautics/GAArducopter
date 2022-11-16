@@ -431,8 +431,18 @@ void AP_GPS_Backend::logging_loop(void)
     while (true) {
         hal.scheduler->delay(10);
         static uint16_t lognum;
+        static bool printed[2] = {false, false};
 
         for (uint8_t instance=0; instance<log_param.num_instances; instance++) {
+            if (AP_HAL::millis() >= 20000 && !printed[instance]) {
+                if (logging[instance].fd != -1) {
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %01u: raw messages logged in %s", instance+1, log_param.raw_log_names[instance]);
+                } else {
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %01u: raw logging disabled", instance+1);
+                }
+                printed[instance] = true;
+            }
+            
             if (!log_param.enable_logging[instance]) { continue; }
 
             if (logging[instance].fd == -1) {
@@ -451,13 +461,14 @@ void AP_GPS_Backend::logging_loop(void)
                         }
                         fnamepath = append_ok ? fnamepath : fname;
                         if (AP::FS().stat(fnamepath, &st) != 0) {
+                            char *tmp = nullptr;
+                            log_param.raw_log_names[instance] = (asprintf(&tmp, "%s", fname) != -1) ? (char*)tmp : (char*)"--";
                             break;
                         }
                     }
                 }
 
                 logging[instance].fd = AP::FS().open(fnamepath, O_WRONLY|O_CREAT|O_APPEND);
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %01u: raw logs in file %s", instance+1, fnamepath);
             }
             if (logging[instance].fd != -1) {
                 uint32_t n = 0;
@@ -484,19 +495,13 @@ void AP_GPS_Backend::logging_loop(void)
 // logging thread start, needs to be non-static for thread_create
 void AP_GPS_Backend::logging_start(void)
 {
-    hal.scheduler->delay(5000);
+    hal.scheduler->delay(500);
 
     log_param.num_instances = gps.num_instances;
     for (uint8_t instance=0; instance<log_param.num_instances; instance++) {
         log_param.enable_logging[instance] = gps.drivers[instance]->raw_logging_enabled;
         if (AP::logger().get_log_directory(0) != nullptr) {
             log_param.raw_log_directory = AP::logger().get_log_directory(0);
-        }
-        if (log_param.enable_logging[instance]) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %01u: raw logging enabled", instance+1);
-            if (log_param.raw_log_directory != nullptr) {
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS raw logging directory = %s", log_param.raw_log_directory);
-            }
         }
     }
    

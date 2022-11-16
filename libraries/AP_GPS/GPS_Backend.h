@@ -190,6 +190,7 @@ private:
         uint8_t num_instances;
         bool enable_logging[2];
         char *raw_log_directory = nullptr;
+        char *raw_log_names[2];
     } log_param;
 #endif
 };
