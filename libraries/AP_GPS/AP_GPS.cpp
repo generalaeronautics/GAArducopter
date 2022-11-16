@@ -2065,8 +2065,8 @@ AP_GPS &gps()
 
 };
 
-// whether to enable the "No GPS messages" timeout checks & also setting up timeout value (only for NMEA GPS)
-void AP_GPS::setup_nmea_gps_timeout(bool check_status)
+// whether to enable the timeout checks & also setting up other GPS parameters
+void AP_GPS::setup_gps_timeout(bool check_status)
 {
     for (uint8_t i=0; i<num_instances; i++) {
         if (drivers[i] != nullptr) {
