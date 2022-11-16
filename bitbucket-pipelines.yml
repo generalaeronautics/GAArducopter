@@ -5,7 +5,7 @@
 # The build files for all the boards get archived as zip in "Downloads" section of the Copter_GA repository
 
 # These build files (.bin & .apj) are also available as artifacts (i.e. saved as temporary files, in case of error)
-# This pipeline can be extended to deploy these .bin/.apj files 
+# This pipeline is extended to deploy these .bin/.apj files & also the parameter(JSON) file
 
 
 image: ubuntu:focal
@@ -18,7 +18,8 @@ definitions:
           - echo "Setting up release name..."
           - export RELEASE_NAME=""
           - export FILE_NAME="arducopter_${BITBUCKET_COMMIT:0:8}"
-          - if [[ ! -z $BITBUCKET_TAG && -z $RELEASE_NAME ]]; then export RELEASE_NAME=$BITBUCKET_TAG; export FILE_NAME="${RELEASE_NAME//ga_/ardu}"; fi
+          - export PARAM_FNAME=param_"${FILE_NAME//arducopter/ac}"
+          - if [[ ! -z $BITBUCKET_TAG && -z $RELEASE_NAME ]]; then export RELEASE_NAME=$BITBUCKET_TAG; export FILE_NAME="${RELEASE_NAME//ga_/ardu}"; export PARAM_FNAME=param_"${TAGNAME//arducopter/ac}"; fi
           - if [[ ! -z $BITBUCKET_BRANCH && -z $RELEASE_NAME ]]; then export RELEASE_NAME=${BITBUCKET_BRANCH}_\(${BITBUCKET_COMMIT:0:8}\); fi
           - if [[ ! -z $BITBUCKET_COMMIT && -z $RELEASE_NAME ]]; then export RELEASE_NAME=$BITBUCKET_COMMIT; fi
           - echo "Build release name = $RELEASE_NAME"
@@ -46,6 +47,9 @@ definitions:
           - python3 ./waf copter
           - mkdir -p Ardupilot_$RELEASE_NAME/Pixhawk4
           - cp -R build/Pixhawk4/bin/* Ardupilot_$RELEASE_NAME/Pixhawk4
+          - echo "Creating parameter's JSON file from 'param_file.param'"
+          - python3 ap_param_json_converter.py
+          - mv ${PARAM_FNAME}.json Ardupilot_$RELEASE_NAME
           - echo "Adding Release notes & extra info..."
           - cat ArduCopter/ReleaseNotes_GA.txt >> Ardupilot_$RELEASE_NAME/ReleaseNotes.txt
           - echo -e "\n\n\n\n\n\nArdupilot-Copter original repository [Release Note] goes here >>\n" >> Ardupilot_$RELEASE_NAME/ReleaseNotes.txt
