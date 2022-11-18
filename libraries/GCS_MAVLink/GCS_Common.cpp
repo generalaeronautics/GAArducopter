@@ -3582,31 +3582,34 @@ void GCS_MAVLINK::handle_ga_get_param(const mavlink_message_t &msg)
     mavlink_ga_get_param_t packetin;
     mavlink_msg_ga_get_param_decode(&msg, &packetin);
 
-    mavlink_ga_set_param_t packetout;
-    char invid_param_value[50] = "Exception:InvalidParamID";
-    char no_param_value[50] = "Exception:ValueNotAvailable";
+    if ((packetin.target_system == mavlink_system.sysid && packetin.target_component == mavlink_system.compid) ||
+        (packetin.target_system == 0 && packetin.target_component == 0)) {
+        mavlink_ga_set_param_t packetout;
+        char invid_param_value[50] = "AP Exception:InvalidParamID";
+        char no_param_value[50] = "AP Exception:ValueNotAvailable";
 
-    packetout.target_system = 0;
-    packetout.target_component = 0;
-    memcpy(packetout.param_id, packetin.param_id, sizeof packetin.param_id);
-    GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_GET_PARAM request : %s",packetin.param_id);
+        packetout.target_system = msg.sysid;
+        packetout.target_component = msg.compid;
+        memcpy(packetout.param_id, packetin.param_id, sizeof packetin.param_id);
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_GET_PARAM request : %s",packetin.param_id);
 
-    // asssigning the default param_value as "Exception:InvalidParamID"
-    memcpy(packetout.param_val, invid_param_value, sizeof invid_param_value);
+        // asssigning the default param_value as "Exception:InvalidParamID"
+        memcpy(packetout.param_val, invid_param_value, sizeof invid_param_value);
 
-    // execution based on param_id requested
-    if(strcmp(packetin.param_id,"PXHWK_ID")==0) {
-        char hwsysid[50] = {};
-        if (!hal.util->get_system_id(hwsysid)) {
-            // when not possible to obtain a value, assign param_value as "Exception:ValueNotAvailable"
-            memcpy(packetout.param_val, no_param_value, sizeof no_param_value);
-        } else {
-            memcpy(packetout.param_val, hwsysid, sizeof hwsysid);
+        // execution based on param_id requested
+        if(strcmp(packetin.param_id,"PXHWK_ID")==0) {
+            char hwsysid[50] = {};
+            if (!hal.util->get_system_id(hwsysid)) {
+                // when not possible to obtain a value, assign param_value as "Exception:ValueNotAvailable"
+                memcpy(packetout.param_val, no_param_value, sizeof no_param_value);
+            } else {
+                memcpy(packetout.param_val, hwsysid, sizeof hwsysid);
+            }
         }
-    }
 
-    // send ga_set_param message
-    mavlink_msg_ga_set_param_send(chan, 0, 0, packetout.param_id, packetout.param_val);
+        // send ga_set_param message
+        mavlink_msg_ga_set_param_send(chan, packetout.target_system, packetout.target_component, packetout.param_id, packetout.param_val);
+    }
 }
 
 // Handle ga_set_param
