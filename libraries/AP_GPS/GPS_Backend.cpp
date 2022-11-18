@@ -19,6 +19,7 @@
 #include <time.h>
 #include <AP_RTC/AP_RTC.h>
 #include <AP_InternalError/AP_InternalError.h>
+#include <stdio.h>
 
 #define GPS_BACKEND_DEBUGGING 0
 
@@ -26,6 +27,10 @@
  # define Debug(fmt, args ...)  do {hal.console->printf("%s:%d: " fmt "\n", __FUNCTION__, __LINE__, ## args); hal.scheduler->delay(1); } while(0)
 #else
  # define Debug(fmt, args ...)
+#endif
+
+#if AP_GPS_DEBUG_LOGGING_ENABLED
+#include <AP_Filesystem/AP_Filesystem.h>
 #endif
 
 #include <GCS_MAVLink/GCS.h>
@@ -395,3 +400,131 @@ bad_yaw:
     return false;
 }
 #endif // GPS_MOVING_BASELINE
+
+#if AP_GPS_DEBUG_LOGGING_ENABLED
+/*
+  log some data for debugging
+
+  the logging format matches that used by SITL with SIM_GPS_TYPE=7,
+  allowing for development of GPS drivers based on logged data
+*/
+void AP_GPS_Backend::log_data(const uint8_t *data, uint16_t length)
+{
+    if (state.instance < 2) {
+        logging[state.instance].buf.write(data, length);
+    }
+    if (!log_thread_created) {
+        log_thread_created = true;
+        hal.scheduler->thread_create(FUNCTOR_BIND_MEMBER(&AP_GPS_Backend::logging_start, void), "gps_log", 4096, AP_HAL::Scheduler::PRIORITY_IO, 0);
+    }
+}
+
+AP_GPS_Backend::loginfo AP_GPS_Backend::logging[2];
+AP_GPS_Backend::logparams AP_GPS_Backend::log_param;
+bool AP_GPS_Backend::log_thread_created;
+
+// logging loop, needs to be static to allow for re-alloc of GPS backends
+void AP_GPS_Backend::logging_loop(void)
+{
+    char* _log_dir = log_param.raw_log_directory;
+
+    while (true) {
+        hal.scheduler->delay(20);
+        static uint16_t lognum;
+        static bool printed[2] = {false, false};
+
+        for (uint8_t instance=0; instance<log_param.num_instances; instance++) {
+            if (AP_HAL::millis() >= 20000 && !printed[instance]) {
+                if (logging[instance].fd != -1) {
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %01u: raw messages logged in %s", instance+1, log_param.raw_log_names[instance]);
+                } else {
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %01u: raw logging disabled", instance+1);
+                }
+                printed[instance] = true;
+            }
+            
+            if (!log_param.enable_logging[instance]) { continue; }
+
+            if (logging[instance].fd == -1) {
+                char fname[] = "gpsN_XXX_raw.log";
+                char *fnamepath = {};
+                bool append_ok = false;
+                fname[3] = '1' + instance;
+                if (lognum == 0) {
+                    for (lognum=1; lognum<1000; lognum++) {
+                        struct stat st;
+                        hal.util->snprintf(&fname[5], 12, "%03u_raw.log", lognum);
+                        if (_log_dir != nullptr) {
+                            append_ok = asprintf(&fnamepath, "%s/%s", _log_dir, fname) == -1 ? false : true;
+                        } else {
+                            append_ok = false;
+                        }
+                        fnamepath = append_ok ? fnamepath : fname;
+                        if (AP::FS().stat(fnamepath, &st) != 0) {
+                            char *tmp = nullptr;
+                            log_param.raw_log_names[instance] = (asprintf(&tmp, "%s", fname) != -1) ? (char*)tmp : (char*)"--";
+                            break;
+                        }
+                    }
+                }
+
+                logging[instance].fd = AP::FS().open(fnamepath, O_WRONLY|O_CREAT|O_APPEND);
+            }
+            if (logging[instance].fd != -1) {
+                uint32_t n = 0;
+                const uint8_t *p;
+
+                struct {
+                    uint32_t start = 0x00007b00U;       // '  { '
+                    uint32_t time_sec;                  // time (seconds part)
+                    uint32_t time_millisec;             // time (milliseconds part)
+                    uint32_t separator = 0x003a3a00U;   // ' :: '
+                    uint32_t n;                         // no. of characters
+                    uint32_t end = 0x0a0d7d00U;         // ' } \n'
+                } header;
+                uint32_t time_now = AP_HAL::millis();
+
+                header.time_sec = (uint32_t)(time_now/1000);
+                header.time_millisec = (uint8_t)((time_now - header.time_sec*1000)/10);
+
+                header.time_sec = logging->buf_convert(logging->num_to_char(header.time_sec));
+                header.time_millisec = logging->buf_convert(0x2e000030U | ((logging->num_to_char(header.time_millisec) << 16) >> 8));
+                header.n = logging->buf_convert(logging->num_to_char(n));
+
+                if ((p = logging[instance].buf.readptr(n)) != nullptr && n != 0) {
+                    header.n = logging->buf_convert(logging->num_to_char(n));
+
+                    // short writes are unlikely and are ignored (only FS full errors)
+                    AP::FS().write(logging[instance].fd, (const uint8_t *)&header, sizeof(header));
+                    AP::FS().write(logging[instance].fd, p, n);
+                    logging[instance].buf.advance(n);
+                    AP::FS().fsync(logging[instance].fd);
+                    logging[instance].last_written_time_ms = time_now;
+
+                } else if (time_now - logging[instance].last_written_time_ms >= 100) {
+                    // short writes are unlikely and are ignored (only FS full errors)
+                    AP::FS().write(logging[instance].fd, (const uint8_t *)&header, sizeof(header));
+                    AP::FS().fsync(logging[instance].fd);
+                    logging[instance].last_written_time_ms = time_now;
+                }
+            }
+        }
+    }
+}
+
+// logging thread start, needs to be non-static for thread_create
+void AP_GPS_Backend::logging_start(void)
+{
+    hal.scheduler->delay(500);
+
+    log_param.num_instances = gps.num_instances;
+    for (uint8_t instance=0; instance<log_param.num_instances; instance++) {
+        log_param.enable_logging[instance] = gps.drivers[instance]->raw_logging_enabled;
+        if (AP::logger().get_log_directory(0) != nullptr) {
+            log_param.raw_log_directory = AP::logger().get_log_directory(0);
+        }
+    }
+   
+    logging_loop();
+}
+#endif // AP_GPS_DEBUG_LOGGING_ENABLED

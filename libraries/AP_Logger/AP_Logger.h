@@ -447,6 +447,7 @@ public:
     }
 
     void setup_custom_log_name(char* name);
+    char* get_log_directory(uint8_t instance);
 
 protected:
 

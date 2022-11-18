@@ -22,6 +22,16 @@
 #include <AP_RTC/JitterCorrection.h>
 #include "AP_GPS.h"
 
+#ifndef AP_GPS_DEBUG_LOGGING_ENABLED
+// enable this to log all bytes from the GPS. Also needs a call to
+// log_data() in each backend
+#define AP_GPS_DEBUG_LOGGING_ENABLED 1 // enabled
+#endif
+
+#if AP_GPS_DEBUG_LOGGING_ENABLED
+#include <AP_HAL/utility/RingBuffer.h>
+#endif
+
 class AP_GPS_Backend
 {
 public:
@@ -99,6 +109,8 @@ public:
 
     // GPS data check status
     bool gps_data_is_good = true;
+    // Is raw GPS stream data logging enabled
+    bool raw_logging_enabled = false;
 
 protected:
     AP_HAL::UARTDriver *port;           ///< UART we are attached to
@@ -148,6 +160,11 @@ protected:
         return gps.get_type(state.instance);
     }
 
+#if AP_GPS_DEBUG_LOGGING_ENABLED
+    // log some data for debugging
+    void log_data(const uint8_t *data, uint16_t length);
+#endif
+
 private:
     // itow from previous message
     uint32_t _last_itow;
@@ -158,4 +175,53 @@ private:
     uint16_t _rate_counter;
 
     JitterCorrection jitter_correction;
+
+#if AP_GPS_DEBUG_LOGGING_ENABLED
+    // support raw GPS logging
+    static struct loginfo {
+        int fd = -1;
+        ByteBuffer buf{16000};
+        uint32_t last_written_time_ms;
+        // convert to buffer write format
+        uint32_t buf_convert(uint32_t data) {
+            uint32_t ret_val = 0;
+            uint32_t m = 0;
+            for(uint32_t i=8; i<=32; i=i+8) {
+                uint32_t tmp = (powf(2, i) - powf(2, i-8));
+                tmp = data & tmp;
+                int32_t comp = -(32-i)+(8*m);
+                ret_val |= (comp <= 0) ? (tmp << abs(comp)) : (tmp >> abs(comp));
+                m++;
+            }
+            return ret_val;
+        }
+        // convert number to ASCII character
+        uint32_t num_to_char(uint32_t data) {
+            uint32_t ret_val = 0;
+            uint32_t m = 0;
+            if (data < 9999) {
+                for(uint32_t i=0; i<4; i++) {
+                    uint32_t tmp = (uint32_t)(data/10);
+                    tmp = (uint32_t)(data - tmp*10);
+                    tmp = 0x00000030U | tmp;
+                    ret_val |= (tmp << (8*m));
+
+                    data = (uint32_t)(data/10);
+                    m++;
+                }
+            }
+            return ret_val;
+        }
+    } logging[2];
+    static bool log_thread_created;
+    static void logging_loop(void);
+    void logging_start(void);
+    // raw logger file setup parameters
+    static struct logparams {
+        uint8_t num_instances;
+        bool enable_logging[2];
+        char *raw_log_directory = nullptr;
+        char *raw_log_names[2];
+    } log_param;
+#endif
 };
