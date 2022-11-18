@@ -429,7 +429,7 @@ void AP_GPS_Backend::logging_loop(void)
     char* _log_dir = log_param.raw_log_directory;
 
     while (true) {
-        hal.scheduler->delay(10);
+        hal.scheduler->delay(20);
         static uint16_t lognum;
         static bool printed[2] = {false, false};
 
@@ -473,19 +473,39 @@ void AP_GPS_Backend::logging_loop(void)
             if (logging[instance].fd != -1) {
                 uint32_t n = 0;
                 const uint8_t *p;
-                while ((p = logging[instance].buf.readptr(n)) != nullptr && n != 0) {
-                    struct {
-                        uint32_t magic = 0x7fe53b04U;
-                        uint32_t time_ms;
-                        uint32_t n;
-                    } header;
-                    header.n = n;
-                    header.time_ms = AP_HAL::millis();
+
+                struct {
+                    uint32_t start = 0x00007b00U;       // '  { '
+                    uint32_t time_sec;                  // time (seconds part)
+                    uint32_t time_millisec;             // time (milliseconds part)
+                    uint32_t separator = 0x003a3a00U;   // ' :: '
+                    uint32_t n;                         // no. of characters
+                    uint32_t end = 0x0a0d7d00U;         // ' } \n'
+                } header;
+                uint32_t time_now = AP_HAL::millis();
+
+                header.time_sec = (uint32_t)(time_now/1000);
+                header.time_millisec = (uint8_t)((time_now - header.time_sec*1000)/10);
+
+                header.time_sec = logging->buf_convert(logging->num_to_char(header.time_sec));
+                header.time_millisec = logging->buf_convert(0x2e000030U | ((logging->num_to_char(header.time_millisec) << 16) >> 8));
+                header.n = logging->buf_convert(logging->num_to_char(n));
+
+                if ((p = logging[instance].buf.readptr(n)) != nullptr && n != 0) {
+                    header.n = logging->buf_convert(logging->num_to_char(n));
+
                     // short writes are unlikely and are ignored (only FS full errors)
                     AP::FS().write(logging[instance].fd, (const uint8_t *)&header, sizeof(header));
                     AP::FS().write(logging[instance].fd, p, n);
                     logging[instance].buf.advance(n);
                     AP::FS().fsync(logging[instance].fd);
+                    logging[instance].last_written_time_ms = time_now;
+
+                } else if (time_now - logging[instance].last_written_time_ms >= 100) {
+                    // short writes are unlikely and are ignored (only FS full errors)
+                    AP::FS().write(logging[instance].fd, (const uint8_t *)&header, sizeof(header));
+                    AP::FS().fsync(logging[instance].fd);
+                    logging[instance].last_written_time_ms = time_now;
                 }
             }
         }

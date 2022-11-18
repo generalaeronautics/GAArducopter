@@ -181,6 +181,37 @@ private:
     static struct loginfo {
         int fd = -1;
         ByteBuffer buf{16000};
+        uint32_t last_written_time_ms;
+        // convert to buffer write format
+        uint32_t buf_convert(uint32_t data) {
+            uint32_t ret_val = 0;
+            uint32_t m = 0;
+            for(uint32_t i=8; i<=32; i=i+8) {
+                uint32_t tmp = (powf(2, i) - powf(2, i-8));
+                tmp = data & tmp;
+                int32_t comp = -(32-i)+(8*m);
+                ret_val |= (comp <= 0) ? (tmp << abs(comp)) : (tmp >> abs(comp));
+                m++;
+            }
+            return ret_val;
+        }
+        // convert number to ASCII character
+        uint32_t num_to_char(uint32_t data) {
+            uint32_t ret_val = 0;
+            uint32_t m = 0;
+            if (data < 9999) {
+                for(uint32_t i=0; i<4; i++) {
+                    uint32_t tmp = (uint32_t)(data/10);
+                    tmp = (uint32_t)(data - tmp*10);
+                    tmp = 0x00000030U | tmp;
+                    ret_val |= (tmp << (8*m));
+
+                    data = (uint32_t)(data/10);
+                    m++;
+                }
+            }
+            return ret_val;
+        }
     } logging[2];
     static bool log_thread_created;
     static void logging_loop(void);
