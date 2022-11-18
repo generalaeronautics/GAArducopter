@@ -63,8 +63,8 @@ void Copter::read_rangefinder(void)
         rf_state.inertial_alt_cm = inertial_nav.get_altitude();
         
         bool rangefinder_alt_invalid = false;
+        int16_t rfnd_min = rangefinder.min_distance_cm_orient(rf_orient);
         if (rf_orient == ROTATION_PITCH_270) {
-            int16_t rfnd_min = rangefinder.min_distance_cm_orient(rf_orient);
 
             if (ap.land_complete || ap.land_complete_maybe) {
                 rfnd_epoch.time = now;
@@ -81,8 +81,8 @@ void Copter::read_rangefinder(void)
                 delta.alt = inertial_nav.get_altitude() - rfnd_epoch.alt;
                 delta.rfnd_alt = rf_state.alt_cm - rfnd_epoch.rfnd_alt;
 
-                if (abs(delta.pos.x) <= 50 && abs(delta.pos.y) <= 50 && delta.alt >= rfnd_min+10 && delta.time <= 15000) {
-                    if (abs(delta.alt - delta.rfnd_alt) >= 20) {
+                if (abs(delta.pos.x) <= 200 && abs(delta.pos.y) <= 200 && delta.alt >= rfnd_min+50 && delta.time <= 120000) { // checks are done and validated only in the first 2min after take-off
+                    if (abs(delta.alt - delta.rfnd_alt) >= 50) {
                         rangefinder_alt_invalid = true;
                     }
                 }
@@ -97,8 +97,10 @@ void Copter::read_rangefinder(void)
 
         uint32_t rfnd_bad_tmout_ms = 3*RANGEFINDER_TIMEOUT_MS; // bad rangefinder status timeout in ms
 
-        if ((now - last_good_rfnd_status_ms >= rfnd_bad_tmout_ms) &&
-            ((now - last_good_rfnd_status_ms <= rfnd_bad_tmout_ms+80) || is_equal(fmod(now - last_good_rfnd_status_ms, rfnd_bad_tmout_ms),(double)0))) {
+        if (rf_state.enabled &&
+            (now - last_good_rfnd_status_ms >= rfnd_bad_tmout_ms) &&
+            (inertial_nav.get_altitude() >= rfnd_min+30) &&
+            ((now - last_good_rfnd_status_ms <= rfnd_bad_tmout_ms+40) || is_equal(fmod(now - last_good_rfnd_status_ms, rfnd_bad_tmout_ms),(double)0))) {
             if (rangefinder.status_orient(rf_orient) <= RangeFinder::Status::Good) {
                 if (rangefinder.status_orient(rf_orient) <= RangeFinder::Status::NoData) {
                     GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: No data", i+1);
@@ -108,7 +110,8 @@ void Copter::read_rangefinder(void)
             }
         }
 
-        if ((now - last_valid_rfnd_meas_ms >= rfnd_bad_tmout_ms) &&
+        if (rf_state.enabled &&
+            (now - last_valid_rfnd_meas_ms >= rfnd_bad_tmout_ms) &&
             ((now - last_valid_rfnd_meas_ms <= rfnd_bad_tmout_ms+80) || is_equal(fmod(now - last_valid_rfnd_meas_ms, rfnd_bad_tmout_ms),(double)0))) {
             GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: Check measurements!", i+1);
         }
