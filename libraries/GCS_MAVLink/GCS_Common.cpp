@@ -3615,11 +3615,17 @@ void GCS_MAVLINK::handle_ga_set_param(const mavlink_message_t &msg)
     mavlink_ga_set_param_t packet;
     mavlink_msg_ga_set_param_decode(&msg, &packet);
 
-    GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_SET_PARAM of : %s",packet.param_id);
+    char *set_value;
+    if (asprintf(&set_value, "%s", packet.param_val) == -1) {
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_SET_PARAM : %s failed", packet.param_id);
+        return;
+    } else {
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_SET_PARAM : %s", packet.param_id);
+    }
 
     if(strcmp(packet.param_id,"MISSION_FNAME")==0) {
-        AP::logger().setup_custom_log_name((char*)packet.param_val);
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO,"MISSION_FNAME = %s",packet.param_val);
+        AP::logger().setup_custom_log_name(set_value);
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO,"MISSION_FNAME = %s",set_value);
         return;
     }
 }
