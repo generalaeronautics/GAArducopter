@@ -14,17 +14,21 @@ GA Copter 4.1.1 v9
 Functionality:
 1. Added raw messages logging for both NMEA & Ublox GPS. It is enabled using parameter,
     "GPS_RAW_LOGS_EN" : =0 disables functionality; =1 enables functionality
-2. ArduPilot logs can be renamed as required using the "GA_SET_PARAM" mavlink message from CC.
-	After successful renaming by AP, an acknowledgement with the set filename will be sentback to CC
-	again by using "GA_SET_PARAM" mavlink message.
-	Note: The Param_ID used in "GA_SET_PARAM" mavlink message by CC, for setting up filename, is "MISSION_FNAME"
-		  The Param_ID used in "GA_SET_PARAM" mavlink message in the acknowledment sentback to CC by AP, along 
-		  with the set filename, is "FCS_LOG_NAME"
-3. Added basic Rangefinder measurements checks just after take-off (for 2 minutes) to validate whether the 
+2. Added basic Rangefinder measurements checks just after take-off (for 2 minutes) to validate whether the 
 	sensor values are proper and correct.
-4. Communications with "GA_GET_PARAM" message sender is made exclusive,
+3. Communications with "GA_GET_PARAM" message sender is made exclusive,
 	i.e. the reply message is sent only	to the sender (earlier, it was broadcasted) and also, 
 		 ArduPilot checks whether itself is the receipient before processing and replying to it.
+
+4. << Disabled / Idle functionality : 
+   <<	-  ArduPilot logs can be renamed as required using the "GA_SET_PARAM" mavlink message from CC.
+   <<	- 	   After successful renaming by AP, an acknowledgement with the set filename will be sent back to CC
+   <<	- 	   again by using "GA_SET_PARAM" mavlink message.
+   <<	- 	   Note: The Param_ID used in "GA_SET_PARAM" mavlink message by CC, for setting up filename, is "MISSION_FNAME"
+   <<	- 		     The Param_ID used in "GA_SET_PARAM" mavlink message in the acknowledgement sent back to CC by AP, along 
+   <<	- 		         with the set filename, is "FCS_LOG_NAME"
+   << As of this release, there is no means to download such renamed files by CC because,
+   << MAVFtp is not implemented nor any plans to implement in the future
 
 Parameter:
 new: GPS_RAW_LOGS_EN -> 1
