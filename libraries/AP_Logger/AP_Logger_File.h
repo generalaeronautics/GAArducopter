@@ -44,6 +44,7 @@ public:
     uint16_t get_num_logs() override;
     void start_new_log(void) override;
     uint16_t find_oldest_log() override;
+    void write_mission_id_info_to_file(void);
 
 #if CONFIG_HAL_BOARD == HAL_BOARD_SITL || CONFIG_HAL_BOARD == HAL_BOARD_LINUX
     void flush(void) override;
@@ -70,6 +71,7 @@ private:
     char *_old_filename = nullptr;
     char *_write_filename;
     uint32_t _last_write_ms;
+    uint16_t _latest_log_num;
 #if CONFIG_HAL_BOARD == HAL_BOARD_CHIBIOS
     bool _need_rtc_update;
 #endif

@@ -1382,9 +1382,10 @@ bool AP_Logger::log_while_disarmed(void) const
     return false;
 }
 
-void AP_Logger::setup_custom_log_name(char* name) {
+void AP_Logger::setup_mission_id(char* name, bool file_rename) {
     for (uint8_t i=0; i<_next_backend; i++) {
         backends[i]->custom_log_name = name;
+        backends[i]->rename_logfile = file_rename;
     }
 }
 

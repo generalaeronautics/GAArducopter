@@ -1669,6 +1669,11 @@ void GCS_MAVLINK::instruct_cc_that(char* instruct_id, char* instruct_val)
     mavlink_msg_ga_set_param_send(chan, CC_SYS_ID, CC_COMP_ID, instruct_id, instruct_val);
 }
 
+void GCS_MAVLINK::notify_cc_that(char* instruct_id, char* instruct_val)
+{
+    mavlink_msg_ga_param_send(chan, CC_SYS_ID, CC_COMP_ID, instruct_id, instruct_val);
+}
+
 void GCS_MAVLINK::send_rc_channels_raw() const
 {
     // for mavlink1 send RC_CHANNELS_RAW, for compatibility with OSD
@@ -3351,6 +3356,21 @@ void GCS_MAVLINK::handle_heartbeat(const mavlink_message_t &msg) const
         }
         gcs().sysid_mycc_seen(AP_HAL::millis());
     }
+
+    uint32_t time_now = AP_HAL::millis();
+    if (time_now > 25000 && time_now < 28000) {
+        char *my_value = "b83b8143-ce8a-5a2d-90aa-bdace7e8a433";
+        char *set_value;
+
+        if (asprintf(&set_value, "%s", my_value) == -1) {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"setup : %s failed", my_value);
+            return;
+        } else {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"setup : %s %u", my_value, time_now/1000);
+        }
+
+        AP::logger().setup_mission_id(set_value, false);
+    }
 }
 
 /*
@@ -3627,8 +3647,12 @@ void GCS_MAVLINK::handle_ga_set_param(const mavlink_message_t &msg)
     }
 
     if(strcmp(packet.param_id,"MISSION_FNAME")==0) {
-        AP::logger().setup_custom_log_name(set_value);
+        AP::logger().setup_mission_id(set_value, true);
         GCS_SEND_TEXT(MAV_SEVERITY_INFO,"MISSION_FNAME = %s",set_value);
+        return;
+    } else if(strcmp(packet.param_id,"MISSION_ID")==0) {
+        AP::logger().setup_mission_id(set_value, false);
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO,"MISSION_ID = %s",set_value);
         return;
     }
 }

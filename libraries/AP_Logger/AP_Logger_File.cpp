@@ -749,8 +749,6 @@ void AP_Logger_File::PrepForArming_start_logging()
  */
 void AP_Logger_File::start_new_log(void)
 {
-    static uint16_t _latest_log_num;
-
     const bool open_error_ms_was_zero = (_open_error_ms == 0);
     uint16_t log_num = _latest_log_num;
 
@@ -907,13 +905,52 @@ void AP_Logger_File::start_new_log(void)
     }
 
     if (_file_rename_status == 2) {
-        gcs().instruct_cc_that((char*)"FCS_LOG_NAME", logname);
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Instruct CC: FCS_LOG_NAME : %s", logname);
+        gcs().notify_cc_that((char*)"FCS_LOG_NAME", logname);
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Notify CC: FCS_LOG_NAME : %s", logname);
     }
 
     return;
 }
 
+/*
+  Storing the (Mission ID) info of "current_log_file.BIN" in the "current_log_file.TXT" file
+ */
+void AP_Logger_File::write_mission_id_info_to_file(void)
+{
+    char *loginfo_file_fullpath = nullptr;
+    if (asprintf(&loginfo_file_fullpath, "%s/%08u.TXT", _log_directory, (unsigned)_latest_log_num) == -1) {
+        return;
+    }
+
+    EXPECT_DELAY_MS(1000);
+    int fd = AP::FS().open(loginfo_file_fullpath, O_WRONLY|O_CREAT);
+    free(loginfo_file_fullpath);
+    if (fd == -1) {
+        _open_error_ms = AP_HAL::millis();
+        return;
+    }
+
+    char buf[100];
+    snprintf(buf, sizeof(buf), "%s_aptime%u\r\n", custom_log_name, AP_HAL::millis()/1000);
+    const ssize_t to_write = strlen(buf);
+    const ssize_t written = AP::FS().write(fd, buf, to_write);
+    AP::FS().close(fd);
+
+    if (written < to_write) {
+        _open_error_ms = AP_HAL::millis();
+        return;
+    }
+    _file_rename_status = 3;
+
+    char *log_map_info = nullptr;
+    if (asprintf(&log_map_info, "%u -> %s", (unsigned)_latest_log_num, custom_log_name) == -1) {
+        return;
+    }
+    gcs().notify_cc_that((char*)"FCS_LOG_MAP", log_map_info);
+    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Notify CC: FCS_LOG_MAP : %s", log_map_info);
+
+    return;
+}
 
 #if CONFIG_HAL_BOARD == HAL_BOARD_SITL || CONFIG_HAL_BOARD == HAL_BOARD_LINUX
 void AP_Logger_File::flush(void)
@@ -1059,9 +1096,14 @@ void AP_Logger_File::io_timer(void)
 
     write_fd_semaphore.give();
 
+    bool enable_renaming_logfile = false; // =false - Renaming logfile funtionality disabled as of now
     if (custom_log_name != nullptr && _file_rename_status == 0) {
-        _file_rename_status = 1;
-        start_new_log(); // calling the renaming section of start_new_log()
+        if (rename_logfile && enable_renaming_logfile) {
+            _file_rename_status = 1;
+            start_new_log(); // calling the renaming section of start_new_log()
+        } else {
+            write_mission_id_info_to_file();
+        }
     }
 }
 

@@ -446,7 +446,7 @@ public:
         return _log_start_count;
     }
 
-    void setup_custom_log_name(char* name);
+    void setup_mission_id(char* name, bool file_rename);
     char* get_log_directory(uint8_t instance);
 
 protected:
