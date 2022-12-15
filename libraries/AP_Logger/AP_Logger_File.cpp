@@ -857,6 +857,17 @@ void AP_Logger_File::start_new_log(void)
 
         EXPECT_DELAY_MS(3000);
         _write_fd = AP::FS().open(_write_filename, O_WRONLY|O_CREAT|O_TRUNC);
+
+        // delete the TXT file once the BIN file is created
+        char* _txtfilename = _write_filename;
+        _txtfilename[strlen(_txtfilename)-3] = 'T';
+        _txtfilename[strlen(_txtfilename)-2] = 'X';
+        _txtfilename[strlen(_txtfilename)-1] = 'T';
+        if (file_exists(_txtfilename)) {
+            AP::FS().unlink(_txtfilename);
+            free(_txtfilename);
+        }
+
         _cached_oldest_log = 0;
         _latest_log_num = log_num;
 
