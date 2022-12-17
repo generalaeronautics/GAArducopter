@@ -671,6 +671,88 @@ void AP_Logger_File::get_log_info(const uint16_t list_entry, uint32_t &size, uin
 }
 
 
+/*
+  find mission_id, size and date_time of a log and then, notify CC
+ */
+void AP_Logger_File::ga_send_log_info(const uint16_t list_entry, uint8_t info_type)
+{
+    uint16_t log_num = log_num_from_list_entry(list_entry);
+    if (log_num == 0) {
+        // that failed - probably no logs
+        return;
+    }
+
+    char *fname = nullptr;
+    char *info_string = nullptr;
+    char *info_type_string = nullptr;
+
+    if (asprintf(&fname, "%s/%08u.TXT", _log_directory, (unsigned)log_num) == -1) {
+        return; 
+    }
+    if (fname == nullptr) {
+        return;
+    }
+
+    switch (info_type) 
+    {
+        case 1: {// mission_id
+            if (asprintf(&info_type_string, "%s", "FCS_LOG_INFO_MIS_ID") == -1) {
+                return;
+            }
+            EXPECT_DELAY_MS(3000);
+            FileData *fd = AP::FS().load_file(fname);
+            free(fname);
+            if (fd != nullptr) {
+                if (asprintf(&info_string, "%03u -> %s", list_entry, (const char *)fd->data) == -1) {
+                    delete fd;
+                    return;
+                }
+                delete fd;
+            } else {
+                return;
+            }
+            break;
+        }
+        case 2: // log_size
+            if (asprintf(&info_type_string, "%s", "FCS_LOG_INFO_SIZE") == -1) {
+                return;
+            }
+            if (asprintf(&info_string, "%03u -> %0.3fMB", list_entry, (float)(_get_log_size(log_num)/1024/1024)) == -1) {
+                return;
+            }
+            break;
+
+        case 3: {// log_time
+            if (asprintf(&info_type_string, "%s", "FCS_LOG_INFO_TIME") == -1) {
+                return;
+            }
+
+            const time_t time_sec = _get_log_time(log_num);
+            struct tm* tm = gmtime(&time_sec);
+
+            // format time string
+            char tstring[7];
+            snprintf(tstring, sizeof(tstring), "%02u%02u%02u", tm->tm_hour, tm->tm_min, tm->tm_sec);
+
+            // format date string
+            char dstring[9];
+            snprintf(dstring, sizeof(dstring), "%04u%02u%02u", tm->tm_year % 100, tm->tm_mon+1, tm->tm_mday);
+
+            if (asprintf(&info_string, "%03u -> %s_%s", list_entry, dstring, tstring) == -1) {
+                return;
+            }
+            break;
+        }
+        default:
+            break;
+    }
+
+    if (info_type_string != nullptr && info_string != nullptr) {
+        gcs().notify_cc_that((char*)info_type_string, info_string);
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Notify CC: %s : %s", info_type_string, info_string);
+    }
+}
+
 
 /*
   get the number of logs - note that the log numbers must be consecutive
@@ -962,6 +1044,27 @@ void AP_Logger_File::write_mission_id_info_to_file(void)
 
     return;
 }
+
+/*
+  read file content
+
+uint16_t AP_Logger_File::read_log()
+{
+    unsigned ret = 0;
+    char *fname = _lastlog_file_name();
+    if (fname == nullptr) {
+        return ret;
+    }
+    EXPECT_DELAY_MS(3000);
+    FileData *fd = AP::FS().load_file(fname);
+    free(fname);
+    if (fd != nullptr) {
+        ret = strtol((const char *)fd->data, NULL, 10);
+        delete fd;
+    }
+    return ret;
+}
+*/
 
 #if CONFIG_HAL_BOARD == HAL_BOARD_SITL || CONFIG_HAL_BOARD == HAL_BOARD_LINUX
 void AP_Logger_File::flush(void)

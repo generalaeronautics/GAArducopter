@@ -61,8 +61,45 @@ void AP_Logger::handle_log_message(GCS_MAVLINK &link, const mavlink_message_t &m
     case MAVLINK_MSG_ID_LOG_REQUEST_END:
         handle_log_request_end(link, msg);
         break;
+    case MAVLINK_MSG_ID_GA_GET_PARAM_EXT:
+        handle_log_info_ga_get_param_ext(link, msg);
+        break;
     }
 }
+
+
+/*
+  handle mission_id, size and date_time request of a log
+ */
+void AP_Logger::handle_log_info_ga_get_param_ext(const GCS_MAVLINK &link, const mavlink_message_t &msg)
+{
+    mavlink_ga_get_param_ext_t packet;
+    mavlink_msg_ga_get_param_ext_decode(&msg, &packet);
+
+    char log_info_str_chk[13];
+    memcpy(log_info_str_chk, packet.param_id, 13);
+
+    GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_GET_PARAM_EXT request : %s",packet.param_id);
+
+    if ((packet.target_system == mavlink_system.sysid && packet.target_component == mavlink_system.compid) ||
+        (packet.target_system == 0 && packet.target_component == 0)) {
+
+        if (strcmp(log_info_str_chk,"FCS_LOG_INFO_")==0) {
+            uint32_t log_id = 0;
+            log_id = strtol((const char *)packet.param_aux_id1, NULL, 10);
+
+            // execution based on param_id requested
+            if(strcmp(packet.param_id,"FCS_LOG_INFO_MIS_ID")==0) {
+                ga_send_log_info(log_id, 1);
+            } else if(strcmp(packet.param_id,"FCS_LOG_INFO_SIZE")==0) {
+                ga_send_log_info(log_id, 2);
+            } else if(strcmp(packet.param_id,"FCS_LOG_INFO_TIME")==0) {
+                ga_send_log_info(log_id, 3);
+            }
+        }
+    }
+}
+
 
 /**
    handle all types of log download requests from the GCS

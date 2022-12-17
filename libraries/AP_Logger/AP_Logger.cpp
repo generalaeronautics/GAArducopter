@@ -793,6 +793,12 @@ void AP_Logger::get_log_info(uint16_t log_num, uint32_t &size, uint32_t &time_ut
     }
     backends[0]->get_log_info(log_num, size, time_utc);
 }
+void AP_Logger::ga_send_log_info(const uint16_t list_entry, uint8_t info_type) {
+    if (_next_backend == 0) {
+        return;
+    }
+    backends[0]->ga_send_log_info(list_entry, info_type);
+}
 int16_t AP_Logger::get_log_data(uint16_t log_num, uint16_t page, uint32_t offset, uint16_t len, uint8_t *data) {
     if (_next_backend == 0) {
         return 0;
@@ -822,6 +828,8 @@ void AP_Logger::handle_mavlink_msg(GCS_MAVLINK &link, const mavlink_message_t &m
     case MAVLINK_MSG_ID_REMOTE_LOG_BLOCK_STATUS:
         FOR_EACH_BACKEND(remote_log_block_status_msg(link, msg));
         break;
+    case MAVLINK_MSG_ID_GA_GET_PARAM_EXT:
+        FALLTHROUGH;
     case MAVLINK_MSG_ID_LOG_REQUEST_LIST:
         FALLTHROUGH;
     case MAVLINK_MSG_ID_LOG_REQUEST_DATA:
