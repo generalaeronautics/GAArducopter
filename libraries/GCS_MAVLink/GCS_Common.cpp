@@ -3358,18 +3358,13 @@ void GCS_MAVLINK::handle_heartbeat(const mavlink_message_t &msg) const
     }
 
     uint32_t time_now = AP_HAL::millis();
-    if (time_now > 25000 && time_now < 28000) {
-        char *my_value = "b83b8143-ce8a-5a2d-90aa-bdace7e8a433";
+    if (time_now > 15000 && time_now < 18000) {
+        char *my_value = "d71a8f08-7fcb-5c4d-8fd1-64f5b1958580";
         char *set_value;
 
-        if (asprintf(&set_value, "%s", my_value) == -1) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"setup : %s failed", my_value);
-            return;
-        } else {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"setup : %s %u", my_value, time_now/1000);
+        if (asprintf(&set_value, "%s", my_value) != -1) {
+            AP::logger().setup_mission_id(set_value, false);
         }
-
-        AP::logger().setup_mission_id(set_value, false);
     }
 }
 

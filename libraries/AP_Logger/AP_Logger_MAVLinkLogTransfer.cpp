@@ -76,15 +76,12 @@ void AP_Logger::handle_log_info_ga_get_param_ext(const GCS_MAVLINK &link, const 
     mavlink_ga_get_param_ext_t packet;
     mavlink_msg_ga_get_param_ext_decode(&msg, &packet);
 
-    char log_info_str_chk[13];
-    memcpy(log_info_str_chk, packet.param_id, 13);
-
     GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_GET_PARAM_EXT request : %s",packet.param_id);
 
     if ((packet.target_system == mavlink_system.sysid && packet.target_component == mavlink_system.compid) ||
         (packet.target_system == 0 && packet.target_component == 0)) {
 
-        if (strcmp(log_info_str_chk,"FCS_LOG_INFO_")==0) {
+        if (strncmp(packet.param_id,"FCS_LOG_INFO_", 13)==0) {
             uint32_t log_id = 0;
             log_id = strtol((const char *)packet.param_aux_id1, NULL, 10);
 

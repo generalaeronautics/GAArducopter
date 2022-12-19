@@ -17,6 +17,10 @@
 #define HAL_LOGGER_WRITE_CHUNK_SIZE 4096
 #endif
 
+#define MISSION_ID_LENGTH 36
+#define MISSION_ID_INDEX_LENGTH 5
+#define MISSION_ID_INFO_LENGTH 4+MISSION_ID_LENGTH+MISSION_ID_INDEX_LENGTH // +4 to include [_, S, \t, \n] in the mission info string
+
 class AP_Logger_File : public AP_Logger_Backend
 {
 public:
@@ -46,6 +50,7 @@ public:
     void start_new_log(void) override;
     uint16_t find_oldest_log() override;
     void write_mission_id_info_to_file(void);
+    uint16_t set_recurrent_mission_id_index(char *mission_id);
 
 #if CONFIG_HAL_BOARD == HAL_BOARD_SITL || CONFIG_HAL_BOARD == HAL_BOARD_LINUX
     void flush(void) override;

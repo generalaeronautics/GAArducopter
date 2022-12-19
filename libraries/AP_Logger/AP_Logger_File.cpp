@@ -1006,65 +1006,109 @@ void AP_Logger_File::start_new_log(void)
 }
 
 /*
-  Storing the (Mission ID) info of "current_log_file.BIN" in the "current_log_file.TXT" file
+  Storing the [Mission ID] info of "current_log_file.BIN" in the "current_log_file.TXT" file
  */
 void AP_Logger_File::write_mission_id_info_to_file(void)
 {
     char *loginfo_file_fullpath = nullptr;
+    bool _failed_process = false;
+    
     if (asprintf(&loginfo_file_fullpath, "%s/%08u.TXT", _log_directory, (unsigned)_latest_log_num) == -1) {
-        return;
+        _failed_process = true;
     }
 
     EXPECT_DELAY_MS(1000);
     int fd = AP::FS().open(loginfo_file_fullpath, O_WRONLY|O_CREAT);
     free(loginfo_file_fullpath);
     if (fd == -1) {
-        _open_error_ms = AP_HAL::millis();
-        return;
+        _failed_process = true;
     }
 
     char buf[100];
-    snprintf(buf, sizeof(buf), "%s_aptime%u\r\n", custom_log_name, AP_HAL::millis()/1000);
-    const ssize_t to_write = strlen(buf);
-    const ssize_t written = AP::FS().write(fd, buf, to_write);
-    AP::FS().close(fd);
-
-    if (written < to_write) {
-        _open_error_ms = AP_HAL::millis();
-        return;
+    uint16_t recurrent_index = set_recurrent_mission_id_index(custom_log_name);
+    if (recurrent_index == 0) {
+        _failed_process = true;
     }
-    _file_rename_status = 3;
+    
+    if (!_failed_process) {
+        // custom_log_name is the mission_id
+        snprintf(buf, sizeof(buf), "%s_S%05u\r\n", custom_log_name, recurrent_index);
+        const ssize_t to_write = strlen(buf);
+        const ssize_t written = AP::FS().write(fd, buf, to_write);
+        AP::FS().close(fd);
 
-    char *log_map_info = nullptr;
-    if (asprintf(&log_map_info, "%u -> %s", (unsigned)_latest_log_num, custom_log_name) == -1) {
-        return;
+        if (written < to_write) {
+            _open_error_ms = AP_HAL::millis();
+            _failed_process = true;
+        }
+
+        if (!_failed_process) {
+            _file_rename_status = 3;
+            
+            char *log_map_info = nullptr;
+            if (asprintf(&log_map_info, "%u -> %s", (unsigned)_latest_log_num, custom_log_name) == -1) {
+                _failed_process = true;
+            }
+
+            gcs().notify_cc_that((char*)"FCS_LOG_MAP", log_map_info);
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Notify CC: FCS_LOG_MAP : %s", log_map_info);
+        }
     }
-    gcs().notify_cc_that((char*)"FCS_LOG_MAP", log_map_info);
-    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Notify CC: FCS_LOG_MAP : %s", log_map_info);
-
+    
+    if (_failed_process) {
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Failed writing mission_ID to TXT file");
+    }
     return;
 }
 
 /*
-  read file content
-
-uint16_t AP_Logger_File::read_log()
-{
-    unsigned ret = 0;
-    char *fname = _lastlog_file_name();
-    if (fname == nullptr) {
-        return ret;
-    }
-    EXPECT_DELAY_MS(3000);
-    FileData *fd = AP::FS().load_file(fname);
-    free(fname);
-    if (fd != nullptr) {
-        ret = strtol((const char *)fd->data, NULL, 10);
-        delete fd;
-    }
-    return ret;
-}
+  read all TXT file contents to check for recurrency of requested mission_id
 */
+uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
+{
+    if (mission_id == nullptr) {
+        return 0;
+    }
+
+    uint32_t index_no = 0;
+    uint16_t log_no = _latest_log_num-1;
+    while (log_no > 0) {
+        char *fname = nullptr;
+        if (asprintf(&fname, "%s/%08u.TXT", _log_directory, log_no) == -1) {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Error: TXT file path");
+            continue;
+        }
+
+        if (fname != nullptr) {
+            if (file_exists(fname)) {
+                EXPECT_DELAY_MS(50);
+                FileData *fd = AP::FS().load_file(fname);
+                if (fd != nullptr) {
+                    const char *contents = (const char *)fd->data;
+                    if (strlen(contents) == MISSION_ID_INFO_LENGTH) {
+                        char sub_content[5];
+                        if (strncmp(contents, mission_id, MISSION_ID_LENGTH)==0) {
+                            memcpy(sub_content, &contents[MISSION_ID_LENGTH+2], MISSION_ID_INDEX_LENGTH);
+                            if (sub_content != nullptr) {
+                                uint32_t index_no_in_file = (uint32_t)strtol(sub_content, NULL, 10);
+                                if (index_no_in_file != 0) {
+                                    if (index_no_in_file > index_no) {
+                                        index_no = index_no_in_file;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    delete fd;
+                }
+                free(fname);
+            }
+        }
+        log_no--;
+    }
+    return index_no+1;
+}
+
 
 #if CONFIG_HAL_BOARD == HAL_BOARD_SITL || CONFIG_HAL_BOARD == HAL_BOARD_LINUX
 void AP_Logger_File::flush(void)
