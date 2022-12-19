@@ -3356,16 +3356,6 @@ void GCS_MAVLINK::handle_heartbeat(const mavlink_message_t &msg) const
         }
         gcs().sysid_mycc_seen(AP_HAL::millis());
     }
-
-    uint32_t time_now = AP_HAL::millis();
-    if (time_now > 15000 && time_now < 18000) {
-        char *my_value = "d71a8f08-7fcb-5c4d-8fd1-64f5b1958580";
-        char *set_value;
-
-        if (asprintf(&set_value, "%s", my_value) != -1) {
-            AP::logger().setup_mission_id(set_value, false);
-        }
-    }
 }
 
 /*
