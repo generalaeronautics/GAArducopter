@@ -527,6 +527,7 @@ uint16_t AP_Logger_Backend::log_num_from_list_entry(const uint16_t list_entry)
     if (log_num > MAX_LOG_FILES) {
         log_num -= MAX_LOG_FILES;
     }
+    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LOG_ENTRY_FILE_MAP: %u -> %u.BIN", (uint16_t)list_entry, (uint16_t)log_num);
     return (uint16_t)log_num;
 }
 

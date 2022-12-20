@@ -682,10 +682,18 @@ void AP_Logger_File::ga_send_log_info(const uint16_t list_entry, uint8_t info_ty
         return;
     }
 
-    char *fname = nullptr;
     char *info_string = nullptr;
     char *info_type_string = nullptr;
 
+    bool no_log_file = false;
+    if (!log_exists(log_num)) {
+        no_log_file = true;
+        if (asprintf(&info_string, "ERROR:log_id=%u is invalid",  list_entry) == -1) {
+            //
+        }
+    }
+
+    char *fname = nullptr;
     if (asprintf(&fname, "%s/%08u.TXT", _log_directory, (unsigned)log_num) == -1) {
         return; 
     }
@@ -699,17 +707,27 @@ void AP_Logger_File::ga_send_log_info(const uint16_t list_entry, uint8_t info_ty
             if (asprintf(&info_type_string, "%s", "FCS_LOG_INFO_MIS_ID") == -1) {
                 return;
             }
+            if (no_log_file) {
+                break;
+            }
             EXPECT_DELAY_MS(3000);
             FileData *fd = AP::FS().load_file(fname);
             free(fname);
             if (fd != nullptr) {
-                if (asprintf(&info_string, "%03u -> %s", list_entry, (const char *)fd->data) == -1) {
+                char file_content[MISSION_ID_INFO_LENGTH-1];
+                file_content[MISSION_ID_INFO_LENGTH-2] = '\0';
+                memcpy(file_content, (const char *)fd->data, MISSION_ID_INFO_LENGTH-2);
+
+                if (asprintf(&info_string, "%03u:%s", list_entry, file_content) == -1) {
                     delete fd;
                     return;
                 }
                 delete fd;
             } else {
-                return;
+                if (asprintf(&info_string, "%03u:%08u", list_entry, (unsigned)log_num) == -1) {
+                    delete fd;
+                    return;
+                }
             }
             break;
         }
@@ -717,7 +735,10 @@ void AP_Logger_File::ga_send_log_info(const uint16_t list_entry, uint8_t info_ty
             if (asprintf(&info_type_string, "%s", "FCS_LOG_INFO_SIZE") == -1) {
                 return;
             }
-            if (asprintf(&info_string, "%03u -> %0.3fMB", list_entry, (float)(_get_log_size(log_num)/1024/1024)) == -1) {
+            if (no_log_file) {
+                break;
+            }
+            if (asprintf(&info_string, "%03u:%0.3f_MB", list_entry, (float)(_get_log_size(log_num)/1024/1024)) == -1) {
                 return;
             }
             break;
@@ -726,19 +747,25 @@ void AP_Logger_File::ga_send_log_info(const uint16_t list_entry, uint8_t info_ty
             if (asprintf(&info_type_string, "%s", "FCS_LOG_INFO_TIME") == -1) {
                 return;
             }
+            if (no_log_file) {
+                break;
+            }
 
-            const time_t time_sec = _get_log_time(log_num);
+            // Indian Standard Time (GMT+5:30) offset
+            const time_t ist_offset_time_sec = (5*60+30)*60;
+
+            const time_t time_sec = _get_log_time(log_num)+ist_offset_time_sec;
             struct tm* tm = gmtime(&time_sec);
-
+            
             // format time string
             char tstring[7];
             snprintf(tstring, sizeof(tstring), "%02u%02u%02u", tm->tm_hour, tm->tm_min, tm->tm_sec);
 
             // format date string
             char dstring[9];
-            snprintf(dstring, sizeof(dstring), "%04u%02u%02u", tm->tm_year % 100, tm->tm_mon+1, tm->tm_mday);
+            snprintf(dstring, sizeof(dstring), "%04u%02u%02u", (tm->tm_year % 100)+2000, tm->tm_mon+1, tm->tm_mday);
 
-            if (asprintf(&info_string, "%03u -> %s_%s", list_entry, dstring, tstring) == -1) {
+            if (asprintf(&info_string, "%03u:%s_%s_IST", list_entry, dstring, tstring) == -1) {
                 return;
             }
             break;
@@ -1046,7 +1073,7 @@ void AP_Logger_File::write_mission_id_info_to_file(void)
             _file_rename_status = 3;
             
             char *log_map_info = nullptr;
-            if (asprintf(&log_map_info, "%u -> %s", (unsigned)_latest_log_num, custom_log_name) == -1) {
+            if (asprintf(&log_map_info, "%u:%s", (unsigned)_latest_log_num, custom_log_name) == -1) {
                 _failed_process = true;
             }
 
