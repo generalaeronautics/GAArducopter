@@ -1,7 +1,7 @@
 #include "AP_Logger_Backend.h"
 
 #include "LoggerMessageWriter.h"
-
+#include <GCS_MAVLink/GCS.h>
 #include <AP_InternalError/AP_InternalError.h>
 
 extern const AP_HAL::HAL& hal;
