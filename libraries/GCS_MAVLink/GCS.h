@@ -107,6 +107,7 @@ public:
     void        send_text(MAV_SEVERITY severity, const char *fmt, ...) const FMT_PRINTF(3, 4);
     void        request_cc_for(char* request_id);
     void        instruct_cc_that(char* instruct_id, char* instruct_val);
+    void        notify_cc_that(char* instruct_id, char* instruct_val);
     void        queued_param_send();
     void        queued_mission_request_send();
 
@@ -972,6 +973,7 @@ public:
 
     void request_cc_for(char* request_id);
     void instruct_cc_that(char* instruct_id, char* instruct_val);
+    void notify_cc_that(char* instruct_id, char* instruct_val);
 
     static MissionItemProtocol_Waypoints *_missionitemprotocol_waypoints;
     static MissionItemProtocol_Rally *_missionitemprotocol_rally;

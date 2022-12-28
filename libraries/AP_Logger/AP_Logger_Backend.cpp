@@ -1,7 +1,7 @@
 #include "AP_Logger_Backend.h"
 
 #include "LoggerMessageWriter.h"
-
+#include <GCS_MAVLink/GCS.h>
 #include <AP_InternalError/AP_InternalError.h>
 
 extern const AP_HAL::HAL& hal;
@@ -518,7 +518,7 @@ bool AP_Logger_Backend::Write_Rally()
 */
 uint16_t AP_Logger_Backend::log_num_from_list_entry(const uint16_t list_entry)
 {
-    uint16_t oldest_log = find_oldest_log();
+    uint16_t oldest_log = find_last_log() - get_num_logs() + 1;
     if (oldest_log == 0) {
         return 0;
     }
@@ -527,6 +527,7 @@ uint16_t AP_Logger_Backend::log_num_from_list_entry(const uint16_t list_entry)
     if (log_num > MAX_LOG_FILES) {
         log_num -= MAX_LOG_FILES;
     }
+    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LOG_ENTRY_FILE_MAP: %u -> %u.BIN", (uint16_t)list_entry, (uint16_t)log_num);
     return (uint16_t)log_num;
 }
 

@@ -17,6 +17,10 @@
 #define HAL_LOGGER_WRITE_CHUNK_SIZE 4096
 #endif
 
+#define MISSION_ID_LENGTH 36
+#define MISSION_ID_INDEX_LENGTH 5
+#define MISSION_ID_INFO_LENGTH 4+MISSION_ID_LENGTH+MISSION_ID_INDEX_LENGTH // +4 to include [_, S, \t, \n] in the mission info string
+
 class AP_Logger_File : public AP_Logger_Backend
 {
 public:
@@ -40,10 +44,13 @@ public:
     uint16_t find_last_log() override;
     void get_log_boundaries(uint16_t log_num, uint32_t & start_page, uint32_t & end_page) override;
     void get_log_info(uint16_t log_num, uint32_t &size, uint32_t &time_utc) override;
+    void ga_send_log_info(const uint16_t list_entry, uint8_t info_type) override;
     int16_t get_log_data(uint16_t log_num, uint16_t page, uint32_t offset, uint16_t len, uint8_t *data) override;
     uint16_t get_num_logs() override;
     void start_new_log(void) override;
     uint16_t find_oldest_log() override;
+    void write_mission_id_info_to_file(void);
+    uint16_t set_recurrent_mission_id_index(char *mission_id);
 
 #if CONFIG_HAL_BOARD == HAL_BOARD_SITL || CONFIG_HAL_BOARD == HAL_BOARD_LINUX
     void flush(void) override;
@@ -70,6 +77,7 @@ private:
     char *_old_filename = nullptr;
     char *_write_filename;
     uint32_t _last_write_ms;
+    uint16_t _latest_log_num;
 #if CONFIG_HAL_BOARD == HAL_BOARD_CHIBIOS
     bool _need_rtc_update;
 #endif

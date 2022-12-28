@@ -1669,6 +1669,11 @@ void GCS_MAVLINK::instruct_cc_that(char* instruct_id, char* instruct_val)
     mavlink_msg_ga_set_param_send(chan, CC_SYS_ID, CC_COMP_ID, instruct_id, instruct_val);
 }
 
+void GCS_MAVLINK::notify_cc_that(char* instruct_id, char* instruct_val)
+{
+    mavlink_msg_ga_param_send(chan, CC_SYS_ID, CC_COMP_ID, instruct_id, instruct_val);
+}
+
 void GCS_MAVLINK::send_rc_channels_raw() const
 {
     // for mavlink1 send RC_CHANNELS_RAW, for compatibility with OSD
@@ -3393,6 +3398,7 @@ void GCS_MAVLINK::handle_common_message(const mavlink_message_t &msg)
     case MAVLINK_MSG_ID_TIMESYNC:
         handle_timesync(msg);
         break;
+    case MAVLINK_MSG_ID_GA_GET_PARAM_EXT:
     case MAVLINK_MSG_ID_LOG_REQUEST_LIST:
     case MAVLINK_MSG_ID_LOG_REQUEST_DATA:
     case MAVLINK_MSG_ID_LOG_ERASE:
@@ -3627,8 +3633,12 @@ void GCS_MAVLINK::handle_ga_set_param(const mavlink_message_t &msg)
     }
 
     if(strcmp(packet.param_id,"MISSION_FNAME")==0) {
-        AP::logger().setup_custom_log_name(set_value);
+        AP::logger().setup_mission_id(set_value, true);
         GCS_SEND_TEXT(MAV_SEVERITY_INFO,"MISSION_FNAME = %s",set_value);
+        return;
+    } else if(strcmp(packet.param_id,"MISSION_ID")==0) {
+        AP::logger().setup_mission_id(set_value, false);
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO,"MISSION_ID = %s",set_value);
         return;
     }
 }

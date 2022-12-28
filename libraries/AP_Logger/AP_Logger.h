@@ -446,7 +446,7 @@ public:
         return _log_start_count;
     }
 
-    void setup_custom_log_name(char* name);
+    void setup_mission_id(char* name, bool file_rename);
     char* get_log_directory(uint8_t instance);
 
 protected:
@@ -591,6 +591,10 @@ private:
     bool handle_log_send_data(); // send data chunk to client
 
     void get_log_info(uint16_t log_num, uint32_t &size, uint32_t &time_utc);
+
+    // handling log info request (through GA_GET_PARAM_EXT) from CC
+    void handle_log_info_ga_get_param_ext(const GCS_MAVLINK &link, const mavlink_message_t &msg);
+    void ga_send_log_info(const uint16_t list_entry, uint8_t info_type);
 
     int16_t get_log_data(uint16_t log_num, uint16_t page, uint32_t offset, uint16_t len, uint8_t *data);
 

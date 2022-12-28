@@ -61,8 +61,42 @@ void AP_Logger::handle_log_message(GCS_MAVLINK &link, const mavlink_message_t &m
     case MAVLINK_MSG_ID_LOG_REQUEST_END:
         handle_log_request_end(link, msg);
         break;
+    case MAVLINK_MSG_ID_GA_GET_PARAM_EXT:
+        handle_log_info_ga_get_param_ext(link, msg);
+        break;
     }
 }
+
+
+/*
+  handle mission_id, size and date_time request of a log
+ */
+void AP_Logger::handle_log_info_ga_get_param_ext(const GCS_MAVLINK &link, const mavlink_message_t &msg)
+{
+    mavlink_ga_get_param_ext_t packet;
+    mavlink_msg_ga_get_param_ext_decode(&msg, &packet);
+
+    GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_GET_PARAM_EXT request : %s",packet.param_id);
+
+    if ((packet.target_system == mavlink_system.sysid && packet.target_component == mavlink_system.compid) ||
+        (packet.target_system == 0 && packet.target_component == 0)) {
+
+        if (strncmp(packet.param_id,"FCS_LOG_INFO_", 13)==0) {
+            uint32_t log_id = 0;
+            log_id = strtol((const char *)packet.param_aux_id1, NULL, 10);
+
+            // execution based on param_id requested
+            if(strcmp(packet.param_id,"FCS_LOG_INFO_MIS_ID")==0) {
+                ga_send_log_info(log_id, 1);
+            } else if(strcmp(packet.param_id,"FCS_LOG_INFO_SIZE")==0) {
+                ga_send_log_info(log_id, 2);
+            } else if(strcmp(packet.param_id,"FCS_LOG_INFO_TIME")==0) {
+                ga_send_log_info(log_id, 3);
+            }
+        }
+    }
+}
+
 
 /**
    handle all types of log download requests from the GCS
@@ -128,7 +162,8 @@ void AP_Logger::handle_log_request_data(GCS_MAVLINK &link, const mavlink_message
     if (transfer_activity != TransferActivity::SENDING || _log_num_data != packet.id) {
 
         uint16_t num_logs = get_num_logs();
-        if (packet.id > num_logs || packet.id < 1) {
+        uint16_t highest_log = _log_next_list_entry + num_logs - 1;
+        if (packet.id > highest_log || packet.id < 1) {
             // request for an invalid log; cancel any current download
             transfer_activity = TransferActivity::IDLE;
             return;
