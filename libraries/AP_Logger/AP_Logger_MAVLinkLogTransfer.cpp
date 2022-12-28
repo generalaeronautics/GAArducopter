@@ -162,7 +162,8 @@ void AP_Logger::handle_log_request_data(GCS_MAVLINK &link, const mavlink_message
     if (transfer_activity != TransferActivity::SENDING || _log_num_data != packet.id) {
 
         uint16_t num_logs = get_num_logs();
-        if (packet.id > num_logs || packet.id < 1) {
+        uint16_t highest_log = _log_next_list_entry + num_logs - 1;
+        if (packet.id > highest_log || packet.id < 1) {
             // request for an invalid log; cancel any current download
             transfer_activity = TransferActivity::IDLE;
             return;

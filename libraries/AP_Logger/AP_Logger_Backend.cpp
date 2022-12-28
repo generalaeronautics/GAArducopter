@@ -518,7 +518,7 @@ bool AP_Logger_Backend::Write_Rally()
 */
 uint16_t AP_Logger_Backend::log_num_from_list_entry(const uint16_t list_entry)
 {
-    uint16_t oldest_log = find_oldest_log();
+    uint16_t oldest_log = find_last_log() - get_num_logs() + 1;
     if (oldest_log == 0) {
         return 0;
     }
