@@ -1,5 +1,7 @@
 #include "Copter.h"
 
+# define DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM 150 // acceptable error between del_EKFAlt & del_RFNDAlt in cm
+
 // return barometric altitude in centimeters
 void Copter::read_barometer(void)
 {
@@ -81,8 +83,8 @@ void Copter::read_rangefinder(void)
                 delta.alt = inertial_nav.get_altitude() - rfnd_epoch.alt;
                 delta.rfnd_alt = rf_state.alt_cm - rfnd_epoch.rfnd_alt;
 
-                if (abs(delta.pos.x) <= 200 && abs(delta.pos.y) <= 200 && delta.alt >= rfnd_min+50 && delta.time <= 120000) { // checks are done and validated only in the first 2min after take-off
-                    if (abs(delta.alt - delta.rfnd_alt) > 120) {
+                if (abs(delta.pos.xy().length()) <= 200 && delta.alt >= rfnd_min+50 && delta.time <= 120000) { // checks are done and validated only in the first 2min after take-off
+                    if (abs(delta.alt - delta.rfnd_alt) > DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM) {
                         rangefinder_alt_invalid = true;
                     }
                 }
