@@ -174,7 +174,7 @@ protected:
     // must be called when a new log is being started:
     virtual void start_new_log_reset_variables();
     // convert between log numbering in storage and normalized numbering
-    uint16_t log_num_from_list_entry(const uint16_t list_entry);
+    uint16_t log_num_from_list_entry(const uint16_t list_entry, bool print_entry_map=false);
 
     uint32_t critical_message_reserved_space(uint32_t bufsize) const {
         // possibly make this a proportional to buffer size?
