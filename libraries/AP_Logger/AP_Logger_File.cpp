@@ -279,6 +279,24 @@ uint16_t AP_Logger_File::find_oldest_log()
     return current_oldest_log;
 }
 
+// find_oldest_log - find oldest log
+// returns 0 if no log was found
+uint16_t AP_Logger_File::consecutive_oldest_log(bool update_list)
+{
+    if (_cached_consecutive_oldest_log != 0 && !update_list) {
+        return _cached_consecutive_oldest_log;
+    }
+
+    uint16_t last_log_num = find_last_log();
+    if (last_log_num == 0) {
+        return 0;
+    }
+
+    _cached_consecutive_oldest_log = last_log_num - get_num_logs() + 1;
+
+    return _cached_consecutive_oldest_log;
+}
+
 void AP_Logger_File::Prep_MinSpace()
 {
     if (hal.util->was_watchdog_reset()) {
@@ -658,7 +676,7 @@ int16_t AP_Logger_File::get_log_data(const uint16_t list_entry, const uint16_t p
  */
 void AP_Logger_File::get_log_info(const uint16_t list_entry, uint32_t &size, uint32_t &time_utc)
 {
-    uint16_t log_num = log_num_from_list_entry(list_entry);
+    uint16_t log_num = log_num_from_list_entry(list_entry, true);
     if (log_num == 0) {
         // that failed - probably no logs
         size = 0;
@@ -676,7 +694,7 @@ void AP_Logger_File::get_log_info(const uint16_t list_entry, uint32_t &size, uin
  */
 void AP_Logger_File::ga_send_log_info(const uint16_t list_entry, uint8_t info_type)
 {
-    uint16_t log_num = log_num_from_list_entry(list_entry);
+    uint16_t log_num = log_num_from_list_entry(list_entry, true);
     if (log_num == 0) {
         // that failed - probably no logs
         return;

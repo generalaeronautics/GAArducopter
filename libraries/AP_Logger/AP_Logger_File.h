@@ -49,6 +49,7 @@ public:
     uint16_t get_num_logs() override;
     void start_new_log(void) override;
     uint16_t find_oldest_log() override;
+    uint16_t consecutive_oldest_log(bool update_list) override;
     void write_mission_id_info_to_file(void);
     uint16_t set_recurrent_mission_id_index(char *mission_id);
 

@@ -516,18 +516,21 @@ bool AP_Logger_Backend::Write_Rally()
   and so on.  Thus the highest list entry number is equal to the
   number of logs.
 */
-uint16_t AP_Logger_Backend::log_num_from_list_entry(const uint16_t list_entry)
+uint16_t AP_Logger_Backend::log_num_from_list_entry(const uint16_t list_entry, bool print_entry_map)
 {
-    uint16_t oldest_log = find_last_log() - get_num_logs() + 1;
-    if (oldest_log == 0) {
+    uint16_t _consecutive_oldest_log = consecutive_oldest_log(log_list_req_update);
+    if (_consecutive_oldest_log == 0) {
         return 0;
     }
 
-    uint32_t log_num = oldest_log + list_entry - 1;
+    uint32_t log_num = _consecutive_oldest_log + list_entry - 1;
     if (log_num > MAX_LOG_FILES) {
         log_num -= MAX_LOG_FILES;
     }
-    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LOG_ENTRY_FILE_MAP: %u -> %u.BIN", (uint16_t)list_entry, (uint16_t)log_num);
+    
+    if (print_entry_map) { GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LOG_ENTRY_FILE_MAP: %u -> %u.BIN", (uint16_t)list_entry, (uint16_t)log_num); }
+    log_list_req_update = false;
+    
     return (uint16_t)log_num;
 }
 
@@ -551,6 +554,7 @@ uint16_t AP_Logger_Backend::find_oldest_log()
 
 void AP_Logger_Backend::vehicle_was_disarmed()
 {
+    log_list_req_update = true;
     if (_front._params.file_disarm_rot) {
         // rotate our log.  Closing the current one and letting the
         // logging restart naturally based on log_disarmed should do
