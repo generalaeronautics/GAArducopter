@@ -41,6 +41,7 @@ public:
     virtual int16_t get_log_data(uint16_t list_entry, uint16_t page, uint32_t offset, uint16_t len, uint8_t *data) = 0;
     virtual uint16_t get_num_logs() = 0;
     virtual uint16_t find_oldest_log();
+    virtual uint16_t consecutive_oldest_log(bool update_list) { return 0; };
 
     virtual bool logging_started(void) const = 0;
 
@@ -165,6 +166,8 @@ protected:
     bool _writing_startup_messages;
 
     uint16_t _cached_oldest_log;
+    uint16_t _cached_consecutive_oldest_log;
+    bool log_list_req_update = true;
 
     uint32_t _dropped;
     uint32_t _log_file_size_bytes;
