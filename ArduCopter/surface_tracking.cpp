@@ -35,6 +35,7 @@ void Copter::SurfaceTracking::update_surface_offset()
     copter.pos_control->set_pos_offset_z_cm(offset_cm);
 #endif
     copter.pos_control->set_pos_offset_target_z_cm(offset_cm);
+    _surf_tracking_offset = offset_cm * 0.01f;
 }
 
 
@@ -79,6 +80,25 @@ bool Copter::SurfaceTracking::get_target_dist_for_logging(float &target_dist) co
 float Copter::SurfaceTracking::get_dist_for_logging() const
 {
     return ((surface == Surface::CEILING) ? copter.rangefinder_up_state.alt_cm : copter.rangefinder_state.alt_cm) * 0.01f;
+}
+
+void Copter::SurfaceTracking::log_surface_tracking() 
+{
+    // log surface tracking related info
+    if (copter.rangefinder_state.enabled && copter.rangefinder.has_orientation(ROTATION_PITCH_270)) {
+            RangeFinderState &rf_state = copter.rangefinder_state;
+            AP::logger().Write( "SURF", "TimeUS,SurfType,S_RFhlth,S_RFglt,S_RFalt,SurfOff",
+                "s---mm",
+                "F-----",
+                "Qiiiff",
+                AP_HAL::micros64(),
+                (int32_t)surface,
+                (int32_t)rf_state.alt_healthy,
+                (int32_t)rf_state.glitch_count,
+                (rf_state.alt_cm * 0.01f),
+                _surf_tracking_offset
+                );
+    }
 }
 
 // set direction

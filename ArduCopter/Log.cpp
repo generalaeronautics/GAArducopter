@@ -62,6 +62,8 @@ void Copter::Log_Write_Control_Tuning()
         climb_rate          : int16_t(inertial_nav.get_velocity_z()) // float -> int16_t
     };
     logger.WriteBlock(&pkt, sizeof(pkt));
+
+    surface_tracking.log_surface_tracking();
 }
 
 // Write an attitude packet
