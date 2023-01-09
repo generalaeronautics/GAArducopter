@@ -123,6 +123,8 @@ void AP_AHRS_NavEKF::update(bool skip_ins_update)
 {
     // support locked access functions to AHRS data
     WITH_SEMAPHORE(_rsem);
+
+    _active_ahrs_source_type = -1;
     
     // drop back to normal priority if we were boosted by the INS
     // calling delay_microseconds_boost()
@@ -179,6 +181,8 @@ void AP_AHRS_NavEKF::update(bool skip_ins_update)
 #endif
 
     EKFType active = active_EKF_type();
+    _active_ahrs_source_type = (int8_t)active;
+
     if (active != last_active_ekf_type) {
         last_active_ekf_type = active;
         const char *shortname = "???";
@@ -209,6 +213,11 @@ void AP_AHRS_NavEKF::update(bool skip_ins_update)
         }
         GCS_SEND_TEXT(MAV_SEVERITY_INFO, "AHRS: %s active", shortname);
     }
+
+    _compass_prim_use = use_compass_by_src_type(_active_ahrs_source_type); // primary AHRS using compass ?
+    _compass_sec_use = use_compass_by_src_type(_att_sec_ahrs_source_type); // secondary AHRS using compass ?
+    _compass_heading = _compass->calculate_heading(_dcm_matrix) / M_PI * 180; // radians to degrees
+    if (_compass_heading < 0) { _compass_heading = _compass_heading+360; }
 }
 
 void AP_AHRS_NavEKF::update_DCM(bool skip_ins_update)
@@ -760,6 +769,40 @@ bool AP_AHRS_NavEKF::use_compass(void)
     return AP_AHRS_DCM::use_compass();
 }
 
+
+// true if compass is being used selected AHRS source
+bool AP_AHRS_NavEKF::use_compass_by_src_type(int8_t ekf_type)
+{
+    switch ((EKFType)ekf_type) {
+    case EKFType::NONE:
+        break;
+#if HAL_NAVEKF2_AVAILABLE
+    case EKFType::TWO:
+        return EKF2.use_compass();
+#endif
+
+#if HAL_NAVEKF3_AVAILABLE
+    case EKFType::THREE:
+        return EKF3.use_compass();
+#endif
+
+#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
+    case EKFType::SITL:
+        return true;
+#endif
+
+#if HAL_EXTERNAL_AHRS_ENABLED
+    case EKFType::EXTERNAL:
+        // fall through
+        break;
+#endif
+    default:
+        return false;
+    }
+    return AP_AHRS_DCM::use_compass();
+}
+
+
 // return the quaternion defining the rotation from NED to XYZ (body) axes
 bool AP_AHRS_NavEKF::get_quaternion(Quaternion &quat) const
 {
@@ -798,10 +841,12 @@ bool AP_AHRS_NavEKF::get_quaternion(Quaternion &quat) const
 // return secondary attitude solution if available, as eulers in radians
 bool AP_AHRS_NavEKF::get_secondary_attitude(Vector3f &eulers) const
 {
+    _att_sec_ahrs_source_type = -1;
     EKFType secondary_ekf_type;
     if (!get_secondary_EKF_type(secondary_ekf_type)) {
         return false;
     }
+    _att_sec_ahrs_source_type = (int8_t)secondary_ekf_type;
 
     switch (secondary_ekf_type) {
 
@@ -845,6 +890,24 @@ bool AP_AHRS_NavEKF::get_secondary_attitude(Vector3f &eulers) const
 
     // since there is no default case above, this is unreachable
     return false;
+}
+
+
+// return secondary attitude solution if available, as eulers in radians
+void AP_AHRS_NavEKF::log_secondary_ahrs_info() const
+{   
+    AP::logger().Write( "AH2I", "TimeUS,ActiveAHRS,CmpUsePrim,AttSrcS,LocSrcS,CmpUseS,CmpRawHead",
+                        "s-----h",
+                        "F------",
+                        "Qiiiiif",
+                        AP_HAL::micros64(),
+                        (int32_t)_active_ahrs_source_type,
+                        (int32_t)_compass_prim_use,
+                        (int32_t)_att_sec_ahrs_source_type,
+                        (int32_t)_loc_sec_ahrs_source_type,
+                        (int32_t)_compass_sec_use,
+                        _compass_heading
+                        );
 }
 
 
@@ -897,10 +960,12 @@ bool AP_AHRS_NavEKF::get_secondary_quaternion(Quaternion &quat) const
 // return secondary position solution if available
 bool AP_AHRS_NavEKF::get_secondary_position(struct Location &loc) const
 {
+    _loc_sec_ahrs_source_type = -1;
     EKFType secondary_ekf_type;
     if (!get_secondary_EKF_type(secondary_ekf_type)) {
         return false;
     }
+    _loc_sec_ahrs_source_type = (int8_t)secondary_ekf_type;
 
     switch (secondary_ekf_type) {
 

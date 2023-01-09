@@ -420,6 +420,10 @@ public:
         return false;
     }
 
+    virtual void log_secondary_ahrs_info() const {
+        return;
+    }
+
     // return secondary attitude solution if available, as quaternion
     virtual bool get_secondary_quaternion(Quaternion &quat) const WARN_IF_UNUSED {
         return false;

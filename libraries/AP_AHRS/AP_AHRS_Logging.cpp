@@ -29,6 +29,8 @@ void AP_AHRS::Write_AHRS2() const
         q4    : quat.q4,
     };
     AP::logger().WriteBlock(&pkt, sizeof(pkt));
+
+    log_secondary_ahrs_info();
 }
 
 // Write AOA and SSA

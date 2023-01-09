@@ -101,6 +101,7 @@ public:
 
     // true if compass is being used
     bool use_compass() override;
+    bool use_compass_by_src_type(int8_t ekf_type);
 
     // we will need to remove these to fully hide which EKF we are using
 #if HAL_NAVEKF2_AVAILABLE
@@ -132,6 +133,14 @@ public:
 
     // return secondary position solution if available
     bool get_secondary_position(struct Location &loc) const override;
+
+    void log_secondary_ahrs_info() const override;
+    int8_t _active_ahrs_source_type;
+    mutable int8_t _att_sec_ahrs_source_type;
+    mutable int8_t _loc_sec_ahrs_source_type;
+    bool _compass_prim_use;
+    bool _compass_sec_use;
+    float _compass_heading;
 
     // EKF has a better ground speed vector estimate
     Vector2f groundspeed_vector() override;
