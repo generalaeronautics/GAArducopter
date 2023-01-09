@@ -479,6 +479,9 @@ public:
     bool is_healthy(uint8_t instance) const;
     bool is_healthy(void) const { return is_healthy(primary_instance); }
 
+    bool is_yaw_valid(uint8_t instance) const;
+    bool is_yaw_valid(void) const { return is_yaw_valid(primary_instance); }
+    
     // returns true if all GPS instances have passed all final arming checks/state changes
     bool prepare_for_arming(void);
 
@@ -558,6 +561,7 @@ protected:
     AP_Float _fs_gps_msg_timeout_sec;        // No NMEA GPS messages timeout duration to trigger failsafe
     AP_Float _fs_gps_status_timeout_sec;     // GPS status (<5) timeout duration to trigger failsafe
     AP_Int8 _log_raw_gps_msg;                 // Log the raw GPS stream onto a file
+    AP_Int8 _prearm_yaw_bias;                 // Allowed yaw bias between compass & GPS heading values (+/- 120)
 #if GPS_MAX_RECEIVERS > 1 && HAL_ENABLE_LIBUAVCAN_DRIVERS
     AP_Int32 _node_id[GPS_MAX_RECEIVERS];
     AP_Int32 _override_node_id[GPS_MAX_RECEIVERS];

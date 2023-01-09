@@ -420,6 +420,16 @@ public:
         return false;
     }
 
+    // return raw compass heading (not accounting for any corrections) in degrees
+    virtual float get_raw_compass_heading() const {
+        return -1;
+    }
+
+    // return dcm heading in degrees
+    virtual float get_dcm_heading() const {
+        return -1;
+    }
+
     virtual void log_secondary_ahrs_info() const {
         return;
     }

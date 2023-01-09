@@ -128,6 +128,12 @@ public:
     // return secondary attitude solution if available, as eulers in radians
     bool get_secondary_attitude(Vector3f &eulers) const override;
 
+    // return raw compass heading (not accounting for any corrections) in degrees
+    float get_raw_compass_heading() const override;
+
+    // return dcm heading in degrees
+    float get_dcm_heading() const override;
+
     // return secondary attitude solution if available, as quaternion
     bool get_secondary_quaternion(Quaternion &quat) const override;
 
