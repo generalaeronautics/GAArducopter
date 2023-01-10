@@ -216,8 +216,11 @@ void AP_AHRS_NavEKF::update(bool skip_ins_update)
 
     _compass_prim_use = use_compass_by_src_type(_active_ahrs_source_type); // primary AHRS using compass ?
     _compass_sec_use = use_compass_by_src_type(_att_sec_ahrs_source_type); // secondary AHRS using compass ?
-    _compass_heading = _compass->calculate_heading(_dcm_matrix) / M_PI * 180; // radians to degrees
-    if (_compass_heading < 0) { _compass_heading = _compass_heading+360; }
+    _compass_heading = -1.0f;
+    if (_compass) {
+        _compass_heading = _compass->calculate_heading(_dcm_matrix) / M_PI * 180; // radians to degrees
+        if (_compass_heading < 0) { _compass_heading = _compass_heading+360; }
+    }
 }
 
 void AP_AHRS_NavEKF::update_DCM(bool skip_ins_update)
@@ -892,6 +895,20 @@ bool AP_AHRS_NavEKF::get_secondary_attitude(Vector3f &eulers) const
     return false;
 }
 
+// return raw compass heading (not accounting for any corrections) in degrees
+float AP_AHRS_NavEKF::get_raw_compass_heading() const
+{
+    return _compass_heading;
+}
+
+// return raw compass heading (not accounting for any corrections) in degrees
+float AP_AHRS_NavEKF::get_dcm_heading() const
+{
+    float dcm_heading_deg = _dcm_attitude.z / M_PI * 180; // radians to degrees
+    if (dcm_heading_deg < 0) { dcm_heading_deg = dcm_heading_deg+360; }
+
+    return dcm_heading_deg;
+}
 
 // return secondary attitude solution if available, as eulers in radians
 void AP_AHRS_NavEKF::log_secondary_ahrs_info() const

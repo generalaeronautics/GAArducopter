@@ -408,6 +408,13 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("_RAW_LOGS_EN", 35, AP_GPS, _log_raw_gps_msg, 0),
 
+    // @Param: _PREARM_YAW_BIAS
+    // @DisplayName: Heading bias allowed between the compass & GPS heading during pre-arm
+    // @Description: When set, i.e. _prearm_yaw_bias > 0, allows heading difference of set value between the compass & GPS heading during pre-arm check
+    // @Values: -1:Disabled, >= 0:Enabled
+    // @User: Advanced
+    AP_GROUPINFO("_ARM_YAW_BIAS", 36, AP_GPS, _prearm_yaw_bias, 60),
+
     AP_GROUPEND
 };
 
@@ -2054,6 +2061,44 @@ bool AP_GPS::gps_yaw_deg(uint8_t instance, float &yaw_deg, float &accuracy_deg, 
         accuracy_deg = 10;
     }
     return true;
+}
+
+// is GPS heading OK/valid ?
+bool AP_GPS::is_yaw_valid(uint8_t instance) const
+{
+    // bypass if this value is set negative
+    if (_prearm_yaw_bias < 0) {
+        return true;
+    }
+
+    // ignore, if primary GPS is not configured for yaw 
+    if (!have_gps_yaw_configured(primary_instance)) {
+        return true;
+    }
+
+    // primary GPS configured for yaw but no data (i.e. yaw = 0)
+    float yaw_deg=0, yaw_accuracy_deg=0;
+    uint32_t yaw_time_ms;
+    gps_yaw_deg(primary_instance, yaw_deg, yaw_accuracy_deg, yaw_time_ms);
+    if (is_equal(yaw_deg, 0.0f)) {
+        return false;
+    }
+
+    float raw_compass_heading = AP::ahrs().get_raw_compass_heading();
+    float heading_from_dcm = AP::ahrs().get_dcm_heading();
+    const float allowed_prearm_yaw_bias = MAX(MIN(_prearm_yaw_bias, 120), 30); // min & max yaw bias allowed is 30 & 120 deg. respectively
+    
+    float heading = raw_compass_heading;
+    if (!is_equal(raw_compass_heading, -1.0f)) {
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "(Compass vs. GPS) heading diff = %0.2f deg.", abs(yaw_deg - raw_compass_heading));
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "(Compass vs. DCM) heading diff = %0.2f deg.", abs(raw_compass_heading - heading_from_dcm));
+
+        if (abs(yaw_deg - heading) <= allowed_prearm_yaw_bias) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 namespace AP {

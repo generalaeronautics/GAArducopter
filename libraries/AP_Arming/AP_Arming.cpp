@@ -495,6 +495,12 @@ bool AP_Arming::gps_checks(bool report)
             return false;
         }
 
+        //GPS heading compared with compass heading
+        if (!gps.is_yaw_valid()) {
+            check_failed(ARMING_CHECK_GPS, report, "GPS yaw is not valid");
+            return false;
+        }
+
         // check GPSs are within 50m of each other and that blending is healthy
         float distance_m;
         if (!gps.all_consistent(distance_m)) {
