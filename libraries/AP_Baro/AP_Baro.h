@@ -53,6 +53,79 @@ public:
         BARO_TYPE_WATER
     } baro_type_t;
 
+    int32_t rfnd_alt;
+    struct Baro_data_processing {
+        int8_t this_instance = -1;
+        bool initialise_alt;
+
+        const float RATE_LIM_VAL_NORMAL     = 40;       // Pascals/second
+        const float RATE_LIM_VAL_RESTRICTED = 5;        // Pascals/second
+        const float TRANSITION_TIMEOUT      = 3*1e6;    // slew-rate transition timeout in microseconds
+        const float TRANSITION_ALT_START    = 50;       // slew-rate transition start altitude in cm
+        const float TRANSITION_ALT_END      = 200;      // slew-rate transition end altitude in cm
+
+        float prev_press;  // in Pascals
+        float pres_press;  // in Pascals
+
+        float home_altitude;
+        float altitude;
+
+        uint32_t prev_sample_time;  // in microseconds
+        uint32_t pres_sample_time;  // in microseconds
+        uint32_t last_logged_time;  // in microseconds
+        
+        bool limit_slew_rate;
+        float slew_rate_value;
+        uint32_t last_slew_rate_limited_time;  // in microseconds
+
+        void init(float value, uint32_t timenow, uint8_t baro_instance) {
+            prev_press = value;
+            prev_sample_time = timenow;
+            pres_press = value;
+            pres_sample_time = timenow;
+            this_instance = baro_instance;
+            initialise_alt = false;
+            limit_slew_rate = false;
+        }
+
+        void process(float curr_value, uint32_t timenow, float ref_alt) {           
+            pres_press = curr_value;
+            pres_sample_time = timenow;
+
+            limit_slew_rate = (ref_alt >= 0) ? (ref_alt <= TRANSITION_ALT_START) : false;
+            if (limit_slew_rate) {
+                last_slew_rate_limited_time = timenow;
+            }       
+
+            float factor1 = MIN(MAX(0,(timenow - last_slew_rate_limited_time)/TRANSITION_TIMEOUT),1); // factor based on time
+            float factor2 = 0; // based on altitude
+            if (ref_alt >= 0) {
+                factor2 = MIN(MAX(0,(ref_alt - TRANSITION_ALT_START)/(TRANSITION_ALT_END -TRANSITION_ALT_START)),1);
+            }
+
+            float factor = MAX(factor1, factor2);
+            slew_rate_value = factor*RATE_LIM_VAL_NORMAL + (1-factor)*RATE_LIM_VAL_RESTRICTED;
+            float rate_lim_val = slew_rate_value * (pres_sample_time - prev_sample_time)/1e6;           
+
+            if (pres_press > prev_press+rate_lim_val) {
+                pres_press = prev_press + rate_lim_val;
+            } else if (pres_press < prev_press-rate_lim_val) {
+                pres_press = prev_press - rate_lim_val;
+            }
+
+            prev_press = pres_press;
+            prev_sample_time = pres_sample_time;
+        }
+
+        void set_altitude(float alt) {
+            if (initialise_alt) {
+                home_altitude = alt;
+                initialise_alt = false;
+            }
+            altitude = alt - home_altitude;
+        }
+    } baro_data[2];
+
     // initialise the barometer object, loading backend drivers
     void init(void);
 

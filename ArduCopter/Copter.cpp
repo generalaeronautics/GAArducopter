@@ -452,6 +452,8 @@ void Copter::update_batt_compass(void)
     } else {
         copter.gps.setup_gps_timeout(false);
     }
+
+    copter.barometer.rfnd_alt = copter.surface_tracking.get_valid_rangefinder_alt();
 }
 
 // Full rate logging of attitude, rate and pid loops

@@ -837,6 +837,48 @@ void AP_Baro::update(void)
             }
             float altitude = sensors[i].altitude;
             float corrected_pressure = sensors[i].pressure + sensors[i].p_correction;
+
+            if (i < 2) {
+                uint32_t timenow = AP_HAL::micros64();
+                if (baro_data[i].this_instance == -1) {
+                    baro_data[i].init(corrected_pressure, timenow, i);
+                    baro_data[i].initialise_alt = true;
+                }
+                
+                baro_data[i].process(corrected_pressure, timenow, rfnd_alt);
+                baro_data[i].set_altitude(get_altitude_difference(sensors[i].ground_pressure, baro_data[i].pres_press));
+
+                if (baro_data[i].last_logged_time - timenow > (0.1f*1e6)) {
+                    if (i == 0) {
+                        AP::logger().Write( "BRI0", "TimeUS,ActualPress,ModPress,RestrEN,RLimVal,Alt",
+                                            "s----m",
+                                            "F-----",
+                                            "Qffiff",
+                                            timenow,
+                                            corrected_pressure,
+                                            baro_data[i].pres_press,
+                                            (int32_t)baro_data[i].limit_slew_rate,
+                                            baro_data[i].slew_rate_value,
+                                            baro_data[i].altitude
+                                            );
+                    } else if (i == 1) {
+                        AP::logger().Write( "BRI1", "TimeUS,ActualPress,ModPress,RestrEN,RLimVal,Alt",
+                                            "s----m",
+                                            "F-----",
+                                            "Qffiff",
+                                            timenow,
+                                            corrected_pressure,
+                                            baro_data[i].pres_press,
+                                            (int32_t)baro_data[i].limit_slew_rate,
+                                            baro_data[i].slew_rate_value,
+                                            baro_data[i].altitude
+                                            );
+                    }
+
+                    baro_data[i].last_logged_time = timenow;
+                }
+            }
+
             if (sensors[i].type == BARO_TYPE_AIR) {
 #if HAL_BARO_WIND_COMP_ENABLED
                 corrected_pressure -= wind_pressure_correction(i);
