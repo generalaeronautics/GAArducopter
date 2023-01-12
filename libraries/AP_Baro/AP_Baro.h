@@ -56,13 +56,14 @@ public:
     int32_t rfnd_alt;
     struct Baro_data_processing {
         int8_t this_instance = -1;
-        bool initialise_alt;
+        bool initialised_alt;
 
-        const float RATE_LIM_VAL_NORMAL     = 40;       // Pascals/second
+        const float RATE_LIM_VAL_NORMAL     = 100;      // Pascals/second
         const float RATE_LIM_VAL_RESTRICTED = 5;        // Pascals/second
         const float TRANSITION_TIMEOUT      = 3*1e6;    // slew-rate transition timeout in microseconds
         const float TRANSITION_ALT_START    = 50;       // slew-rate transition start altitude in cm
         const float TRANSITION_ALT_END      = 200;      // slew-rate transition end altitude in cm
+        const float ALT_HEALTH_TIMEOUT      = 3*1e6;    // timeout for altitude value is not healthy in microseconds
 
         float prev_press;  // in Pascals
         float pres_press;  // in Pascals
@@ -70,13 +71,25 @@ public:
         float home_altitude;
         float altitude;
 
-        uint32_t prev_sample_time;  // in microseconds
-        uint32_t pres_sample_time;  // in microseconds
-        uint32_t last_logged_time;  // in microseconds
+        uint32_t prev_sample_time;          // in microseconds
+        uint32_t pres_sample_time;          // in microseconds
+        uint32_t last_logged_time;          // in microseconds
+        uint32_t alt_last_updated_time;     // in microseconds
         
-        bool limit_slew_rate;
         float slew_rate_value;
         uint32_t last_slew_rate_limited_time;  // in microseconds
+
+        enum slew_rate_status {
+            INITIALISED,
+            NORMAL_RATE,
+            RATE_LIMITED
+        } limit_slew_rate;
+
+        enum alt_source_type {
+            NONE,
+            RANGEFINDER,
+            BAROMETER
+        } alt_source;
 
         void init(float value, uint32_t timenow, uint8_t baro_instance) {
             prev_press = value;
@@ -84,18 +97,33 @@ public:
             pres_press = value;
             pres_sample_time = timenow;
             this_instance = baro_instance;
-            initialise_alt = false;
-            limit_slew_rate = false;
+            initialised_alt = false;
+            limit_slew_rate = INITIALISED;
+            alt_source = NONE;
         }
 
         void process(float curr_value, uint32_t timenow, float ref_alt) {           
             pres_press = curr_value;
             pres_sample_time = timenow;
 
-            limit_slew_rate = (ref_alt >= 0) ? (ref_alt <= TRANSITION_ALT_START) : false;
-            if (limit_slew_rate) {
+            if (ref_alt < 0) {
+                // no proper rangefinder data,
+                // therefore its own computed_baro_altitude is used (if initialised)
+                if (initialised_alt && (timenow - alt_last_updated_time < ALT_HEALTH_TIMEOUT)) {
+                    alt_source = BAROMETER;
+                    ref_alt = altitude*100; // converting alitude from m to cm
+                } else { // else forcing do at medium rate limits
+                    alt_source = NONE;
+                    ref_alt = (TRANSITION_ALT_START + TRANSITION_ALT_END)/2;
+                }
+            } else {
+                alt_source = RANGEFINDER;
+            }
+
+            limit_slew_rate = (ref_alt <= TRANSITION_ALT_START) ? RATE_LIMITED : NORMAL_RATE;
+            if (limit_slew_rate == RATE_LIMITED) {
                 last_slew_rate_limited_time = timenow;
-            }       
+            }
 
             float factor1 = MIN(MAX(0,(timenow - last_slew_rate_limited_time)/TRANSITION_TIMEOUT),1); // factor based on time
             float factor2 = 0; // based on altitude
@@ -117,12 +145,13 @@ public:
             prev_sample_time = pres_sample_time;
         }
 
-        void set_altitude(float alt) {
-            if (initialise_alt) {
+        void set_altitude(float alt, uint32_t timenow) {
+            if (!initialised_alt) {
                 home_altitude = alt;
-                initialise_alt = false;
+                initialised_alt = true;
             }
             altitude = alt - home_altitude;
+            alt_last_updated_time = timenow;
         }
     } baro_data[2];
 

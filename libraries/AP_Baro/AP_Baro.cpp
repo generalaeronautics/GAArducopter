@@ -842,35 +842,37 @@ void AP_Baro::update(void)
                 uint32_t timenow = AP_HAL::micros64();
                 if (baro_data[i].this_instance == -1) {
                     baro_data[i].init(corrected_pressure, timenow, i);
-                    baro_data[i].initialise_alt = true;
                 }
                 
                 baro_data[i].process(corrected_pressure, timenow, rfnd_alt);
-                baro_data[i].set_altitude(get_altitude_difference(sensors[i].ground_pressure, baro_data[i].pres_press));
+                baro_data[i].set_altitude(get_altitude_difference(sensors[i].ground_pressure, baro_data[i].pres_press), timenow);
 
                 if (baro_data[i].last_logged_time - timenow > (0.1f*1e6)) {
+                    float home_alt_amsl = get_altitude_difference(101325, sensors[i].ground_pressure);
                     if (i == 0) {
-                        AP::logger().Write( "BRI0", "TimeUS,ActualPress,ModPress,RestrEN,RLimVal,Alt",
-                                            "s----m",
-                                            "F-----",
-                                            "Qffiff",
+                        AP::logger().Write( "BRM0", "TimeUS,Press,RLStat,RLAltSrc,RLVal,HomeAlt,Alt",
+                                            "s----mm",
+                                            "F------",
+                                            "Qfiifff",
                                             timenow,
-                                            corrected_pressure,
                                             baro_data[i].pres_press,
                                             (int32_t)baro_data[i].limit_slew_rate,
+                                            (int32_t)baro_data[i].alt_source,
                                             baro_data[i].slew_rate_value,
+                                            home_alt_amsl,
                                             baro_data[i].altitude
                                             );
                     } else if (i == 1) {
-                        AP::logger().Write( "BRI1", "TimeUS,ActualPress,ModPress,RestrEN,RLimVal,Alt",
-                                            "s----m",
-                                            "F-----",
-                                            "Qffiff",
+                        AP::logger().Write( "BRM1", "TimeUS,Press,RLStat,RLAltSrc,RLVal,HomeAlt,Alt",
+                                            "s----mm",
+                                            "F------",
+                                            "Qfiifff",
                                             timenow,
-                                            corrected_pressure,
                                             baro_data[i].pres_press,
                                             (int32_t)baro_data[i].limit_slew_rate,
+                                            (int32_t)baro_data[i].alt_source,
                                             baro_data[i].slew_rate_value,
+                                            home_alt_amsl,
                                             baro_data[i].altitude
                                             );
                     }
