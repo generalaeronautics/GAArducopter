@@ -431,16 +431,24 @@ void AP_GPS_Backend::logging_loop(void)
     while (true) {
         hal.scheduler->delay(20);
         static uint16_t lognum;
-        static bool printed[2] = {false, false};
+        static uint8_t printed[2] = {0, 0};
+        AP_Motors *motors = AP_Motors::get_singleton();
 
         for (uint8_t instance=0; instance<log_param.num_instances; instance++) {
-            if (AP_HAL::millis() >= 20000 && !printed[instance]) {
+            bool clear_armed_print = printed[instance] == 2 && !motors->armed();
+            bool armed_print = (printed[instance] == 0 || printed[instance] == 1) && motors->armed();
+
+            if (clear_armed_print) {
+                printed[instance] = 1; 
+            }
+
+            if ((AP_HAL::millis() >= 20000 && printed[instance] == 0) || armed_print) { // print once 20s after boot-up and later, print every time the vehicle is armed
                 if (logging[instance].fd != -1) {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %01u: raw messages logged in %s", instance+1, log_param.raw_log_names[instance]);
                 } else {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %01u: raw logging disabled", instance+1);
                 }
-                printed[instance] = true;
+                printed[instance] = armed_print ? 2 : 1;
             }
             
             if (!log_param.enable_logging[instance]) { continue; }
