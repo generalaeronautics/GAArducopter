@@ -161,6 +161,8 @@ protected:
 
     virtual bool gps_checks(bool report);
 
+    bool gps_yaw_check(bool report);
+
     bool battery_checks(bool report);
 
     bool hardware_safety_check(bool report);

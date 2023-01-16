@@ -658,6 +658,11 @@ bool AP_Arming_Copter::arm_checks(AP_Arming::Method method)
         return false;
     }
 
+    // check if GPS heading is valid (compare with compass heading)
+    if (!AP_Arming::gps_yaw_check(true)) {
+        return false;
+    }
+
     // do not let the vehicle arm if [CC failsafe is turned ON] and [CC is not detected]
     if (!cc_failsafe_check(false)) {
         check_failed(true, "CC not detected");

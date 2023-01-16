@@ -481,6 +481,17 @@ public:
 
     bool is_yaw_valid(uint8_t instance) const;
     bool is_yaw_valid(void) const { return is_yaw_valid(primary_instance); }
+
+    // compute the heading value difference
+    float heading_diff(float ref_value, float cmp_value) const {
+        int32_t ref = ref_value*1000; // millideg.
+        int32_t cmp = cmp_value*1000; // millideg.
+
+        // heading difference value = (cmp - ref + 540) % 360 - 180
+        int32_t heading_diff = (cmp - ref + 540000) % 360000 - 180000; // millideg.
+
+        return ((float)heading_diff)/1000.0f; 
+    }
     
     // returns true if all GPS instances have passed all final arming checks/state changes
     bool prepare_for_arming(void);
