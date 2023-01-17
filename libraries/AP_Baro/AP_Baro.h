@@ -61,7 +61,7 @@ public:
         const float RATE_LIM_VAL_NORMAL     = 100;      // Pascals/second
         const float RATE_LIM_VAL_RESTRICTED = 5;        // Pascals/second
         const float TRANSITION_TIMEOUT      = 3*1e6;    // slew-rate transition timeout in microseconds
-        const float TRANSITION_ALT_START    = 50;       // slew-rate transition start altitude in cm
+        const float TRANSITION_ALT_START    = 75;       // slew-rate transition start altitude in cm
         const float TRANSITION_ALT_END      = 200;      // slew-rate transition end altitude in cm
         const float ALT_HEALTH_TIMEOUT      = 3*1e6;    // timeout for altitude value is not healthy in microseconds
 
@@ -82,6 +82,7 @@ public:
         enum slew_rate_status {
             INITIALISED,
             NORMAL_RATE,
+            TRANSITION_RATE,
             RATE_LIMITED
         } limit_slew_rate;
 
@@ -120,8 +121,8 @@ public:
                 alt_source = RANGEFINDER;
             }
 
-            limit_slew_rate = (ref_alt <= TRANSITION_ALT_START) ? RATE_LIMITED : NORMAL_RATE;
-            if (limit_slew_rate == RATE_LIMITED) {
+            limit_slew_rate = (ref_alt < TRANSITION_ALT_START) ? RATE_LIMITED : ((ref_alt < TRANSITION_ALT_END) ? TRANSITION_RATE : NORMAL_RATE);
+            if (limit_slew_rate != TRANSITION_RATE) {
                 last_slew_rate_limited_time = timenow;
             }
 
