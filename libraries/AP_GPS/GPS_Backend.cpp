@@ -430,19 +430,27 @@ void AP_GPS_Backend::logging_loop(void)
 
     while (true) {
         hal.scheduler->delay(20);
-        static uint16_t lognum;
+        static uint32_t lognum;
         static uint8_t printed[2] = {0, 0};
+        static uint32_t armed_time = 0;
         AP_Motors *motors = AP_Motors::get_singleton();
 
         for (uint8_t instance=0; instance<log_param.num_instances; instance++) {
+            uint32_t time_now = AP_HAL::millis();
+            if (motors->armed() && armed_time == 0) {
+                armed_time = time_now;
+            }
+
             bool clear_armed_print = printed[instance] == 2 && !motors->armed();
-            bool armed_print = (printed[instance] == 0 || printed[instance] == 1) && motors->armed();
+            bool three_seconds_past_arming = (armed_time != 0) && ((time_now - armed_time)/1e3 > 3);
+            bool armed_print = (printed[instance] == 0 || printed[instance] == 1) && motors->armed() && three_seconds_past_arming;
 
             if (clear_armed_print) {
                 printed[instance] = 1; 
+                armed_time = 0;
             }
 
-            if ((AP_HAL::millis() >= 20000 && printed[instance] == 0) || armed_print) { // print once 20s after boot-up and later, print every time the vehicle is armed
+            if ((time_now >= 20000 && printed[instance] == 0) || armed_print) { // print once 20s after boot-up and later, print every time the vehicle is armed
                 if (logging[instance].fd != -1) {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %01u: raw messages logged in %s", instance+1, log_param.raw_log_names[instance]);
                 } else {
@@ -454,14 +462,14 @@ void AP_GPS_Backend::logging_loop(void)
             if (!log_param.enable_logging[instance]) { continue; }
 
             if (logging[instance].fd == -1) {
-                char fname[] = "gpsN_XXX_raw.log";
+                char fname[] = "gpsN_XXXXX_raw.log";
                 char *fnamepath = {};
                 bool append_ok = false;
                 fname[3] = '1' + instance;
                 if (lognum == 0) {
-                    for (lognum=1; lognum<1000; lognum++) {
+                    for (lognum=1; lognum<100000; lognum++) {
                         struct stat st;
-                        hal.util->snprintf(&fname[5], 12, "%03u_raw.log", lognum);
+                        hal.util->snprintf(&fname[5], 14, "%05u_raw.log", lognum);
                         if (_log_dir != nullptr) {
                             append_ok = asprintf(&fnamepath, "%s/%s", _log_dir, fname) == -1 ? false : true;
                         } else {
@@ -490,7 +498,6 @@ void AP_GPS_Backend::logging_loop(void)
                     uint32_t n;                         // no. of characters
                     uint32_t end = 0x0a0d7d00U;         // ' } \n'
                 } header;
-                uint32_t time_now = AP_HAL::millis();
 
                 header.time_sec = (uint32_t)(time_now/1000);
                 header.time_millisec = (uint8_t)((time_now - header.time_sec*1000)/10);
