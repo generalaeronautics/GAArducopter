@@ -2088,12 +2088,11 @@ bool AP_GPS::is_yaw_valid(uint8_t instance) const
     float heading_from_dcm = AP::ahrs().get_dcm_heading();
     const float allowed_prearm_yaw_bias = MAX(MIN(_prearm_yaw_bias, 120), 30); // min & max yaw bias allowed is 30 & 120 deg. respectively
     
-    float heading = raw_compass_heading;
     if (!is_equal(raw_compass_heading, -1.0f)) {
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "(Compass vs. GPS) heading diff = %0.2f deg.", abs(yaw_deg - raw_compass_heading));
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "(Compass vs. DCM) heading diff = %0.2f deg.", abs(raw_compass_heading - heading_from_dcm));
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "(Compass vs. GPS) heading diff = %0.2f deg.", heading_diff(yaw_deg, raw_compass_heading));
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "(Compass vs. DCM) heading diff = %0.2f deg.", heading_diff(heading_from_dcm, raw_compass_heading));
 
-        if (abs(yaw_deg - heading) <= allowed_prearm_yaw_bias) {
+        if (abs(heading_diff(yaw_deg, raw_compass_heading)) <= allowed_prearm_yaw_bias) {
             return true;
         }
     }
