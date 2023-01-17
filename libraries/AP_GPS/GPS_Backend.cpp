@@ -430,7 +430,7 @@ void AP_GPS_Backend::logging_loop(void)
 
     while (true) {
         hal.scheduler->delay(20);
-        static uint16_t lognum;
+        static uint32_t lognum;
         static uint8_t printed[2] = {0, 0};
         static uint32_t armed_time = 0;
         AP_Motors *motors = AP_Motors::get_singleton();
@@ -462,14 +462,14 @@ void AP_GPS_Backend::logging_loop(void)
             if (!log_param.enable_logging[instance]) { continue; }
 
             if (logging[instance].fd == -1) {
-                char fname[] = "gpsN_XXX_raw.log";
+                char fname[] = "gpsN_XXXXX_raw.log";
                 char *fnamepath = {};
                 bool append_ok = false;
                 fname[3] = '1' + instance;
                 if (lognum == 0) {
-                    for (lognum=1; lognum<1000; lognum++) {
+                    for (lognum=1; lognum<100000; lognum++) {
                         struct stat st;
-                        hal.util->snprintf(&fname[5], 12, "%03u_raw.log", lognum);
+                        hal.util->snprintf(&fname[5], 14, "%05u_raw.log", lognum);
                         if (_log_dir != nullptr) {
                             append_ok = asprintf(&fnamepath, "%s/%s", _log_dir, fname) == -1 ? false : true;
                         } else {
