@@ -47,11 +47,13 @@ definitions:
           - python3 ./waf copter
           - mkdir -p Ardupilot_$RELEASE_NAME/Pixhawk4
           - cp -R build/Pixhawk4/bin/* Ardupilot_$RELEASE_NAME/Pixhawk4
-          - echo "Creating parameter's JSON file from 'param_file.param'"
+          - cat ArduCopter/param_generic.param >> param.param
+          - cat ArduCopter/param_file.param >> param.param
+          - mv ArduCopter/param_file.param Ardupilot_$RELEASE_NAME/${PARAM_FNAME}.param
+          - echo "Creating parameter's JSON file from version-generic parameters list"
           - python3 ap_param_json_converter.py
-          - mv ${PARAM_FNAME}.json Ardupilot_$RELEASE_NAME
-          - cat ArduCopter/param_generic.param Ardupilot_$RELEASE_NAME/${PARAM_FNAME}_generic.param
-          - cat ArduCopter/param_file.param Ardupilot_$RELEASE_NAME/${PARAM_FNAME}_generic.param
+          - mv param.param Ardupilot_$RELEASE_NAME/${PARAM_FNAME}_generic.param
+          - mv ${PARAM_FNAME}.json Ardupilot_$RELEASE_NAME/${PARAM_FNAME}_generic.json
           - echo "Adding Release notes & extra info..."
           - cat ArduCopter/ReleaseNotes_GA.txt >> Ardupilot_$RELEASE_NAME/ReleaseNotes.txt
           - echo -e "\n\n\n\n\n\nArdupilot-Copter original repository [Release Note] goes here >>\n" >> Ardupilot_$RELEASE_NAME/ReleaseNotes.txt

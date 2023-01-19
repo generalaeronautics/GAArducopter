@@ -2,7 +2,7 @@ import json
 import os
 
 # Input Parameter file name
-fileName = "ArduCopter/param_file.param"
+fileName = "param.param"
 TagName  = os.environ['PARAM_FNAME']
 
 # extract param versions
