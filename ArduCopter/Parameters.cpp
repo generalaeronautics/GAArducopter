@@ -1111,6 +1111,21 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("TKOFF_IGL_ALTMAX", 51, ParametersG2, gain_reduc_alt_max_cm, 100), 
 
+    // @Param: SYS_VEH_TYPE
+    // @DisplayName: The GA Vehicle-type
+    // @Description: String in ASCII format (each ASCII character is converted into 2-digit decimal value and appended together i.e. KAS = 756583). Max. 4 characters
+    AP_GROUPINFO("SYS_VEH_TYPE", 52, ParametersG2, vehicle_type_id, 756583), 
+
+    // @Param: SYS_VEH_NUM
+    // @DisplayName: The GA Vehicle-ID specific to that Vehicle-type
+    // @Description: Vehicle-ID Number
+    AP_GROUPINFO("SYS_VEH_ID", 53, ParametersG2, vehicle_number_id, 0), 
+
+    // @Param: SYS_AVI_ID
+    // @DisplayName: The GA Avionics-Box-ID specific to that Vehicle-type
+    // @Description: Avionics-Box-ID Number
+    AP_GROUPINFO("SYS_AVI_ID", 54, ParametersG2, avionics_system_id, 0), 
+
     AP_GROUPEND
 };
 

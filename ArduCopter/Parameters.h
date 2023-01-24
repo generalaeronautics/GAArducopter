@@ -658,6 +658,10 @@ AP_Int8     fs_cc_timeout;              // companion computer failsafe timeout (
 AP_Int8 enable_tkoff_gains_reduc;
 AP_Int16 gain_reduc_alt_max_cm;
 
+AP_Int32 vehicle_type_id;
+AP_Int32 vehicle_number_id;
+AP_Int32 avionics_system_id;
+
 };
 
 extern const AP_Param::Info        var_info[];
