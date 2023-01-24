@@ -676,7 +676,17 @@ int16_t AP_Logger_File::get_log_data(const uint16_t list_entry, const uint16_t p
  */
 void AP_Logger_File::get_log_info(const uint16_t list_entry, uint32_t &size, uint32_t &time_utc)
 {
-    uint16_t log_num = log_num_from_list_entry(list_entry, true);
+    static uint16_t prev_list_entry = 0;
+    static bool print_state = true;
+
+    if (print_state && (prev_list_entry == list_entry)) {
+        print_state = false;
+    } else if (prev_list_entry != list_entry) {
+        print_state = true;
+        prev_list_entry = list_entry;
+    }
+
+    uint16_t log_num = log_num_from_list_entry(list_entry, print_state);
     if (log_num == 0) {
         // that failed - probably no logs
         size = 0;
