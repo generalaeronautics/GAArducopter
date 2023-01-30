@@ -2079,14 +2079,16 @@ bool AP_GPS::is_yaw_valid(uint8_t instance) const
     // primary GPS configured for yaw but no data (i.e. yaw = 0)
     float yaw_deg=0, yaw_accuracy_deg=0;
     uint32_t yaw_time_ms;
-    gps_yaw_deg(primary_instance, yaw_deg, yaw_accuracy_deg, yaw_time_ms);
+    if (!gps_yaw_deg(primary_instance, yaw_deg, yaw_accuracy_deg, yaw_time_ms)) {
+        return false; 
+    }
     if (is_equal(yaw_deg, 0.0f)) {
         return false;
     }
 
     float raw_compass_heading = AP::ahrs().get_raw_compass_heading();
     float heading_from_dcm = AP::ahrs().get_dcm_heading();
-    const float allowed_prearm_yaw_bias = MAX(MIN(_prearm_yaw_bias, 120), 30); // min & max yaw bias allowed is 30 & 120 deg. respectively
+    const float allowed_prearm_yaw_bias = MAX(MIN(_prearm_yaw_bias, 120), 10); // min & max yaw bias allowed is 10 & 120 deg. respectively
     
     if (!is_equal(raw_compass_heading, -1.0f)) {
         GCS_SEND_TEXT(MAV_SEVERITY_INFO, "(Compass vs. GPS) heading diff = %0.2f deg.", heading_diff(yaw_deg, raw_compass_heading));

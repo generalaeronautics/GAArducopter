@@ -216,10 +216,12 @@ void AP_AHRS_NavEKF::update(bool skip_ins_update)
 
     _compass_prim_use = use_compass_by_src_type(_active_ahrs_source_type); // primary AHRS using compass ?
     _compass_sec_use = use_compass_by_src_type(_att_sec_ahrs_source_type); // secondary AHRS using compass ?
-    _compass_heading = -1.0f;
     if (_compass) {
-        _compass_heading = _compass->calculate_heading(_dcm_matrix) / M_PI * 180; // radians to degrees
-        if (_compass_heading < 0) { _compass_heading = _compass_heading+360; }
+        float heading = _compass->calculate_heading(_dcm_matrix) * 180 / M_PI; // radians to degrees
+        if (heading < 0) { heading += 360; }
+        _compass_heading = heading;
+    } else {
+        _compass_heading = -1.0f;        
     }
 }
 
