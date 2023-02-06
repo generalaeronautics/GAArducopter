@@ -3579,6 +3579,10 @@ void GCS_MAVLINK::handle_common_message(const mavlink_message_t &msg)
     case MAVLINK_MSG_ID_GA_SET_PARAM: // GA set param
     	handle_ga_set_param(msg);
     	break;
+
+    case MAVLINK_MSG_ID_GA_PARAM: // GA set param
+    	handle_ga_param(msg);
+    	break;
     }
 }
 
@@ -3590,6 +3594,7 @@ void GCS_MAVLINK::handle_ga_get_param(const mavlink_message_t &msg)
 
     if ((packetin.target_system == mavlink_system.sysid && packetin.target_component == mavlink_system.compid) ||
         (packetin.target_system == 0 && packetin.target_component == 0)) {
+            
         mavlink_ga_set_param_t packetout;
         char invid_param_value[50] = "AP Exception:InvalidParamID";
         char no_param_value[50] = "AP Exception:ValueNotAvailable";
@@ -3624,22 +3629,50 @@ void GCS_MAVLINK::handle_ga_set_param(const mavlink_message_t &msg)
     mavlink_ga_set_param_t packet;
     mavlink_msg_ga_set_param_decode(&msg, &packet);
 
-    char *set_value;
-    if (asprintf(&set_value, "%s", packet.param_val) == -1) {
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_SET_PARAM : %s failed", packet.param_id);
-        return;
-    } else {
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_SET_PARAM : %s", packet.param_id);
-    }
+    if ((packet.target_system == mavlink_system.sysid && packet.target_component == mavlink_system.compid) ||
+        (packet.target_system == 0 && packet.target_component == 0)) {
 
-    if(strcmp(packet.param_id,"MISSION_FNAME")==0) {
-        AP::logger().setup_mission_id(set_value, true);
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO,"MISSION_FNAME = %s",set_value);
-        return;
-    } else if(strcmp(packet.param_id,"MISSION_ID")==0) {
-        AP::logger().setup_mission_id(set_value, false);
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO,"MISSION_ID = %s",set_value);
-        return;
+        char *set_value;
+        if (asprintf(&set_value, "%s", packet.param_val) == -1) {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_SET_PARAM : %s failed", packet.param_id);
+            return;
+        } else {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_SET_PARAM : %s", packet.param_id);
+        }
+
+        if(strcmp(packet.param_id,"MISSION_FNAME")==0) {
+            AP::logger().setup_mission_id(set_value, true);
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"MISSION_FNAME = %s",set_value);
+            return;
+        } else if(strcmp(packet.param_id,"MISSION_ID")==0) {
+            AP::logger().setup_mission_id(set_value, false);
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"MISSION_ID = %s",set_value);
+            return;
+        }
+    }
+}
+
+// Handle ga_param
+void GCS_MAVLINK::handle_ga_param(const mavlink_message_t &msg)
+{
+    mavlink_ga_param_t packet;
+    mavlink_msg_ga_param_decode(&msg, &packet);
+
+    if ((packet.target_system == mavlink_system.sysid && packet.target_component == mavlink_system.compid) ||
+        (packet.target_system == 0 && packet.target_component == 0)) {
+
+        char *set_value;
+        if (asprintf(&set_value, "%s", packet.param_val) == -1) {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_PARAM : %s failed", packet.param_id);
+            return;
+        } else {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_PARAM : %s", packet.param_id);
+        }
+
+        if(strcmp(packet.param_id,"CC_VERSION")==0) {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"CC_VERSION = %s",set_value);
+            return;
+        }
     }
 }
 

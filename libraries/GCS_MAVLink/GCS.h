@@ -441,6 +441,9 @@ protected:
     // Handle ga_set_param
     void handle_ga_set_param(const mavlink_message_t &msg);
 
+    // Handle ga_param
+    void handle_ga_param(const mavlink_message_t &msg);
+
     // NPNT
     void handle_npnt_status_message(const mavlink_message_t &msg);
 
