@@ -1116,15 +1116,15 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @Description: String in ASCII format (each ASCII character is converted into 2-digit decimal value and appended together i.e. KAS = 756583). Max. 4 characters
     AP_GROUPINFO("SYS_VEH_TYPE", 52, ParametersG2, vehicle_type_id, 756583), 
 
-    // @Param: SYS_VEH_NUM
-    // @DisplayName: The GA Vehicle-ID specific to that Vehicle-type
-    // @Description: Vehicle-ID Number
-    AP_GROUPINFO("SYS_VEH_ID", 53, ParametersG2, vehicle_number_id, 0), 
+    // @Param: SYS_INFO_1
+    // @DisplayName: Information-1 related to the Vehicle/System
+    // @Description: System Info 1
+    AP_GROUPINFO("SYS_INFO_1", 53, ParametersG2, sys_info_1, 0), 
 
-    // @Param: SYS_AVI_ID
-    // @DisplayName: The GA Avionics-Box-ID specific to that Vehicle-type
-    // @Description: Avionics-Box-ID Number
-    AP_GROUPINFO("SYS_AVI_ID", 54, ParametersG2, avionics_system_id, 0), 
+    // @Param: SYS_INFO_2
+    // @DisplayName: Information-2 related to the Vehicle/System
+    // @Description: System Info 2
+    AP_GROUPINFO("SYS_INFO_2", 54, ParametersG2, sys_info_2, 0), 
 
     AP_GROUPEND
 };
