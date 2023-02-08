@@ -3662,11 +3662,15 @@ void GCS_MAVLINK::handle_ga_param(const mavlink_message_t &msg)
         (packet.target_system == 0 && packet.target_component == 0)) {
 
         char *set_value;
+        // All GA_PARAM from CC are broadcasted, even if the request is not from AP, 
+        // therefore ignoring "GA_PARAM : [PARAM_VAL]" printing universally 
+        // to prevent flooding it in AP messages
+        // -- Print only if processing fails
         if (asprintf(&set_value, "%s", packet.param_val) == -1) {
             GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_PARAM : %s failed", packet.param_id);
             return;
         } else {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_PARAM : %s", packet.param_id);
+            // GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_PARAM : %s", packet.param_id);
         }
 
         if(strcmp(packet.param_id,"CC_VERSION")==0) {

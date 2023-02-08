@@ -1330,8 +1330,9 @@ void AP_Logger_File::io_timer(void)
     if (hal.util->get_soft_armed() && (tnow > (hal.util->get_last_armed_change()+5000UL))) {
         if (count < (display_n_times*display_every_n_seconds*10)) { // *10 because this function is called at 10Hz
             if (count%(display_every_n_seconds*10) == 0) {
-                if (custom_log_name != nullptr) {
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "MISSION_ID = %s", custom_log_name);
+                if (custom_log_name != nullptr && _file_rename_status == 3) {
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "MID = %s", custom_log_name);
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "MST = %s", mission_string);
                 } else {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "NO MISSION_ID");
                 }
