@@ -1337,6 +1337,10 @@ void AP_Logger_File::io_timer(void)
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "NO MISSION_ID");
                 }
                 gcs().request_cc_for((char*)"CC_VERSION");
+                hal.scheduler->delay(300);
+                gcs().request_cc_for((char*)"DRONE_ID");
+                hal.scheduler->delay(300);
+                gcs().request_cc_for((char*)"AVB_ID");
             }
             count++;
         }

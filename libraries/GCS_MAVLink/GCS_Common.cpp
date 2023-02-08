@@ -3676,6 +3676,12 @@ void GCS_MAVLINK::handle_ga_param(const mavlink_message_t &msg)
         if(strcmp(packet.param_id,"CC_VERSION")==0) {
             GCS_SEND_TEXT(MAV_SEVERITY_INFO,"CC_VERSION = %s",set_value);
             return;
+        } else if(strcmp(packet.param_id,"DRONE_ID")==0) {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"DRONE_ID = %s",set_value);
+            return;
+        } else if(strcmp(packet.param_id,"AVB_ID")==0) {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"AVB_ID = %s",set_value);
+            return;
         }
     }
 }
