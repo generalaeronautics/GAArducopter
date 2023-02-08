@@ -91,6 +91,8 @@ private:
     const char *_log_directory;
     bool _last_write_failed;
 
+    char mission_string[100];
+
     uint32_t _io_timer_heartbeat;
     bool io_thread_alive() const;
     uint8_t io_thread_warning_decimation_counter;

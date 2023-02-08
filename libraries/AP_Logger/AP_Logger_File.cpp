@@ -1080,7 +1080,7 @@ void AP_Logger_File::write_mission_id_info_to_file(void)
     }
 
     char buf[100];
-    uint16_t recurrent_index = set_recurrent_mission_id_index(custom_log_name);
+    uint32_t recurrent_index = set_recurrent_mission_id_index(custom_log_name);
     if (recurrent_index == 0) {
         _failed_process = true;
     }
@@ -1092,6 +1092,7 @@ void AP_Logger_File::write_mission_id_info_to_file(void)
         const ssize_t written = AP::FS().write(fd, buf, to_write);
         AP::FS().close(fd);
 
+        snprintf(mission_string, sizeof(mission_string), "%s_S%05u", custom_log_name, recurrent_index);
         if (written < to_write) {
             _open_error_ms = AP_HAL::millis();
             _failed_process = true;
@@ -1316,6 +1317,27 @@ void AP_Logger_File::io_timer(void)
             start_new_log(); // calling the renaming section of start_new_log()
         } else {
             write_mission_id_info_to_file();
+        }
+    }
+
+    // Display both the MISSION_ID & CC_VERSION, 5 seconds after arming the vehicle
+    //  - custom_log_name is the mission_id
+    //  - request for CC_VERSION, the reply message/value will automatically be displayed
+    const uint8_t  display_every_n_seconds = 10;
+    const uint8_t  display_n_times = 3;
+
+    static uint16_t count = 0;
+    if (hal.util->get_soft_armed() && (tnow > (hal.util->get_last_armed_change()+5000UL))) {
+        if (count < (display_n_times*display_every_n_seconds*10)) { // *10 because this function is called at 10Hz
+            if (count%(display_every_n_seconds*10) == 0) {
+                if (custom_log_name != nullptr) {
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "MISSION_ID = %s", custom_log_name);
+                } else {
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "NO MISSION_ID");
+                }
+                gcs().request_cc_for((char*)"CC_VERSION");
+            }
+            count++;
         }
     }
 }
