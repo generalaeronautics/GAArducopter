@@ -1080,7 +1080,7 @@ void AP_Logger_File::write_mission_id_info_to_file(void)
     }
 
     char buf[100];
-    uint16_t recurrent_index = set_recurrent_mission_id_index(custom_log_name);
+    uint32_t recurrent_index = set_recurrent_mission_id_index(custom_log_name);
     if (recurrent_index == 0) {
         _failed_process = true;
     }
@@ -1092,6 +1092,7 @@ void AP_Logger_File::write_mission_id_info_to_file(void)
         const ssize_t written = AP::FS().write(fd, buf, to_write);
         AP::FS().close(fd);
 
+        snprintf(mission_string, sizeof(mission_string), "%s_S%05u", custom_log_name, recurrent_index);
         if (written < to_write) {
             _open_error_ms = AP_HAL::millis();
             _failed_process = true;
