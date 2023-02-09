@@ -421,6 +421,10 @@ bool AP_GPS_NMEA::_term_complete()
                     state.location.lat = _new_latitude  - state.location.delta_lat;
                     state.location.lng = _new_longitude - state.location.delta_lng;
                     state.location.alt = _new_altitude  - state.location.delta_alt;                    
+                    
+                    state.location.orig_lat = _new_latitude;
+                    state.location.orig_lng = _new_longitude;
+                    state.location.orig_alt = _new_altitude;  
                     break;
                 case _GPS_SENTENCE_VTG:
                     _last_VTG_ms = now;

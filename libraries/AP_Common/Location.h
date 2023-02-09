@@ -21,6 +21,11 @@ public:
     int32_t lat;
     int32_t lng;
 
+    // Original GPS data
+    int32_t orig_alt;
+    int32_t orig_lat;
+    int32_t orig_lng;
+
     /// GPS correction/delta to be added
     int32_t delta_lat;
     int32_t delta_lng;

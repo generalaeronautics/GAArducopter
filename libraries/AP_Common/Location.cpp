@@ -39,6 +39,9 @@ Location::Location(int32_t latitude, int32_t longitude, int32_t alt_in_cm, AltFr
     lat = latitude;
     lng = longitude;
     set_alt_cm(alt_in_cm, frame);
+    orig_alt = alt_in_cm;
+    orig_lat = latitude;
+    orig_lng = longitude;
 }
 
 Location::Location(const Vector3f &ekf_offset_neu, AltFrame frame)
@@ -365,7 +368,7 @@ bool Location::sanitize(const Location &defaultLoc)
 }
 
 // make sure we know what size the Location object is:
-assert_storage_size<Location, 32> _assert_storage_size_Location;
+assert_storage_size<Location, 44> _assert_storage_size_Location;
 
 
 // return bearing in centi-degrees from location to loc2

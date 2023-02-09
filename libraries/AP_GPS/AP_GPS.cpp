@@ -2003,11 +2003,14 @@ void AP_GPS::Write_GPS(uint8_t i)
     };
     AP::logger().WriteBlock(&pkt2, sizeof(pkt2));
 
-    AP::logger().Write( "GPD", "TimeUS,delLat,delLng,delAlt",
-                        "sDUm",
-                        "FGGB",
-                        "QLLe",
+    AP::logger().Write( "GPD", "TimeUS, OrigLat, OrigLng, OrigAlt, delLat, delLng, delAlt",
+                        "sDUmDUm",
+                        "FGGBGGB",
+                        "QLLeLLe",
                         time_us,
+                        (int32_t)loc.orig_lat,
+                        (int32_t)loc.orig_lng,
+                        (int32_t)loc.orig_alt,
                         (int32_t)loc.delta_lat,
                         (int32_t)loc.delta_lng,
                         (int32_t)loc.delta_alt
