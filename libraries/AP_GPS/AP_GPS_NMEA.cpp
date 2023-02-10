@@ -69,7 +69,23 @@ bool AP_GPS_NMEA::_decode(char c)
     bool valid_sentence = false;
 
     _sentence_length++;
-        
+
+    // NMEA-like messages processing
+    if (_sentence_type == _GPS_SENTENCE_PBN) {
+
+        ++_term_number;
+        _term_offset = 0;
+        _is_checksum_term = c == '*';
+
+        switch (c) {
+            case '\r':
+            case '\n':
+
+        _parity ^= c;
+        _term[_term_offset++] = c;
+        }
+    }
+
     switch (c) {
     case ',': // term terminators
         _parity ^= c;
@@ -534,9 +550,29 @@ bool AP_GPS_NMEA::_term_complete()
             // VTG may not contain a data qualifier, presume the solution is good
             // unless it tells us otherwise.
             _gps_data_good = true;
+        } else if (strcmp(term_type, "GST") == 0) {
+            _gps_data_good = true;
+            _sentence_type = _GPS_SENTENCE_GST;
         } else if (strcmp(term_type, "SHR") == 0) {
             _gps_data_good = true;
+            _sentence_type = _GPS_SENTENCE_TYPE_SHR;
+        } else {
+            _sentence_type = _GPS_SENTENCE_OTHER;
+        }
+        return false;
+    }
+
+    // the first term determines the sentence type
+    if (_term_number == 1 && _sentence_type == _GPS_SENTENCE_TYPE_SHR) {
+        if (_term[0] < 'A' || _term[0] > 'Z') {
+            _sentence_type = _GPS_SENTENCE_OTHER;
+            return false;
+        }
+        const char *term_type = &_term[0];
+        if (strcmp(term_type, "VEL") == 0) {
             _sentence_type = _GPS_SENTENCE_VEL;
+        } else if (strcmp(term_type, "PBN") == 0) {
+            _sentence_type = _GPS_SENTENCE_PBN;
         } else {
             _sentence_type = _GPS_SENTENCE_OTHER;
         }
