@@ -1340,7 +1340,9 @@ void AP_Logger_File::io_timer(void)
                 hal.scheduler->delay(300);
                 gcs().request_cc_for((char*)"DRONE_ID");
                 hal.scheduler->delay(300);
-                gcs().request_cc_for((char*)"AVB_ID");
+                gcs().request_cc_for((char*)"UUID");
+                // hal.scheduler->delay(300);
+                // gcs().request_cc_for((char*)"AVB_ID");
             }
             count++;
         }
