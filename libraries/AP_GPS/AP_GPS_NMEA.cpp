@@ -71,19 +71,71 @@ bool AP_GPS_NMEA::_decode(char c)
     _sentence_length++;
 
     // NMEA-like messages processing
-    if (_sentence_type == _GPS_SENTENCE_PBN) {
+    if (c != '$' && _sentence_type == _GPS_SENTENCE_PBN) { // if not a new sentence and if it is a PBN sentence
+        const uint8_t PBN_msg_contents = 12;
+        const uint8_t PBN_msg_byte_total = 56;
+        const uint8_t PBN_msg_byte_start[PBN_msg_contents]  = {0, 4, 8, 16, 24, 32, 36, 40, 44, 48, 52, 54};  // start byte location of each message in PBN sentence
+        const uint8_t PBN_msg_byte_length[PBN_msg_contents] = {4, 4, 8,  8,  8,  4,  4,  4,  4,  4,  2,  2}; // length of each message in PBN sentence
+        static unsigned char PBN_message_bytes[60];
 
-        ++_term_number;
-        _term_offset = 0;
-        _is_checksum_term = c == '*';
-
-        switch (c) {
-            case '\r':
-            case '\n':
-
-        _parity ^= c;
-        _term[_term_offset++] = c;
+        if ((c == '\r' || c == '\n') && _sentence_done) {
+            PBN_message_bytes[_term_offset++] = 0;
+            return false;
         }
+
+        PBN_message_bytes[_term_offset++] = c;
+        if (_term_offset == PBN_msg_byte_total) {
+            uint8_t msg_num = 0;
+            uint16_t checksum = 0, computed_checksum = 0;
+            uint32_t gpsmsec = 0;
+            float navXdot = 0, navYdot = 0, navZdot = 0;
+
+            msg_num = 1; // Milliseconds of the GPS week
+            for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
+                gpsmsec = (gpsmsec << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k];
+            }
+
+            msg_num = 7; // Velocity in ECEF-X (m/s)
+            for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
+                navXdot = ((char)navXdot << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k];
+            }
+
+            msg_num = 8; // Velocity in ECEF-Y (m/s)
+            for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
+                navYdot = ((char)navYdot << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k];
+            }
+
+            msg_num = 9; // Velocity in ECEF-Z (m/s)
+            for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
+                navZdot = ((char)navZdot << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k];
+            }
+
+            msg_num = 12; // The checksum term
+            for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
+                checksum = (checksum << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k];
+            }
+
+            for (uint8_t k = 0; k < PBN_msg_byte_total-2; k=k+2) {
+                computed_checksum = computed_checksum + (PBN_message_bytes[k] << 8 | PBN_message_bytes[k+1]);
+            }
+
+            if (computed_checksum == checksum) { // checksum matches
+                // modifying to comply with _term_complete() function runs
+                _is_checksum_term = true;
+                uint8_t nibble_high = 0;
+                uint8_t nibble_low  = 0;
+                if (!hex_to_uint8(_term[0], nibble_high) || !hex_to_uint8(_term[1], nibble_low)) {
+                    return false;
+                }
+                _parity = (nibble_high << 4u) | nibble_low;
+
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "G=%u, X=%f, Y=%f, Z=%f C=%u", gpsmsec, navXdot, navYdot, navZdot, checksum);
+                return _term_complete();
+            } else {
+                return false;
+            }
+        }
+        return valid_sentence; 
     }
 
     switch (c) {
