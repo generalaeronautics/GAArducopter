@@ -1974,65 +1974,6 @@ void AP_GPS::Write_GPS(uint8_t i)
     const struct Location &loc = location(i);
     const Vector3f &vel = velocity(i);
 
-    if (false) { // checking logic
-    const uint8_t PBN_msg_contents = 12;
-    const uint8_t PBN_msg_byte_total = 56;
-    const uint8_t PBN_msg_byte_start[PBN_msg_contents]  = {0, 4, 8, 16, 24, 32, 36, 40, 44, 48, 52, 54};  // start byte location of each message in PBN sentence
-    const uint8_t PBN_msg_byte_length[PBN_msg_contents] = {4, 4, 8,  8,  8,  4,  4,  4,  4,  4,  2,  2}; // length of each message in PBN sentence
-    static unsigned char PBN_message_bytes[60] = {0x07, 0xfc, 0x53, 0xa8, 0x47, 0x4e, 0x53, 0x53, 0x41, 0x34, 0x3c, 0xb3, 0x50, 0xfd, 0x51, 0xb8, 0x41, 0x57, 0x2a, 0xf3, 0x72, 0xf6, 0x09, 0x0f, 0x41, 0x35, 0xc2, 0x94, 0xbe, 0x31, 0x60, 0x15, 0x47, 0x93, 0xf2, 0x01, 	0xbb, 0x5d, 0x88, 0x54, 	0x3d, 0x13, 0x46, 0xed, 	0x3c, 0x51, 0x96, 0x28, 	0xc2, 0xce, 0x7f, 0xaf, 	0x00, 0xac, 	0x38, 0x26};
-
-    uint8_t msg_num = 0;
-    uint16_t checksum = 0, computed_checksum = 0;
-    uint32_t gpsmsec = 0, temp = 0;
-    float navXdot = 0, navYdot = 0, navZdot = 0;
-
-    msg_num = 1; // Milliseconds of the GPS week
-    for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
-        gpsmsec = (gpsmsec << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k];
-    }
-
-    msg_num = 7; // Velocity in ECEF-X (m/s)
-    temp = 0;
-    for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
-        temp = ((temp << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k]);
-    }
-    navXdot = *((float*)&temp);
-
-    msg_num = 8; // Velocity in ECEF-Y (m/s)
-    temp = 0;
-    for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
-        temp = ((temp << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k]);
-    }
-    navYdot = *((float*)&temp);
-
-    msg_num = 9; // Velocity in ECEF-Z (m/s)
-    temp = 0;
-    for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
-        temp = ((temp << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k]);
-    }
-    navZdot = *((float*)&temp);
-
-    msg_num = 12; // The checksum term
-    for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
-        checksum = (checksum << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k];
-    }
-
-    for (uint8_t k = 0; k < PBN_msg_byte_total-2; k=k+2) {
-        computed_checksum = computed_checksum + (PBN_message_bytes[k] << 8 | PBN_message_bytes[k+1]);
-    }
-
-    if (computed_checksum == checksum) {
-        // checksum matches
-    }
-
-    float Latitude = loc.lat*180/M_PI/1e7;
-    float Longitude = loc.lng*180/M_PI/1e7;
-    float _vel_x = navXdot*(-sinf(Latitude)) * (cosf(Longitude)) + navYdot*(-sinf(Latitude)) * (sinf(Longitude)) + navZdot*(cosf(Latitude));  // ECEF-XYZ to North velocity
-    float _vel_y = navXdot*(-sinf(Longitude)) + navYdot*(cosf(Longitude));                                                                    // ECEF-XYZ to East velocity
-    float _vel_z = navXdot*(-cosf(Latitude)) * (cosf(Longitude)) + navYdot*(-cosf(Latitude)) * (cosf(Longitude)) + navZdot*(-sinf(Latitude)); // ECEF-XYZ to Up velocity
-    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "G=%u, EX=%f, EY=%f, EZ=%f, VX=%f, VY=%f, VZ=%f, C=%u, CC=%u", gpsmsec, navXdot, navYdot, navZdot, _vel_x, _vel_y, _vel_z, checksum, computed_checksum);
-    }
-
     float yaw_deg=0, yaw_accuracy_deg=0;
     uint32_t yaw_time_ms;
     gps_yaw_deg(i, yaw_deg, yaw_accuracy_deg, yaw_time_ms);

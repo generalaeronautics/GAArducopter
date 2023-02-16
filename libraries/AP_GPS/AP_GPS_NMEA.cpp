@@ -123,14 +123,16 @@ bool AP_GPS_NMEA::_decode(char c)
             }
 
             for (uint8_t k = 0; k < PBN_msg_byte_total-2; k=k+2) {
-                computed_checksum = computed_checksum + (PBN_message_bytes[k] << 8 | PBN_message_bytes[k+1]);
+                computed_checksum = computed_checksum + (PBN_message_bytes[k] << 8u | PBN_message_bytes[k+1]);
             }
 
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%u,%0.3f,%0.3f,%0.3f,%0.3f,%0.3f,%0.3f", gpsmsec, navXdot, navYdot, navZdot, _vel_x, _vel_y, _vel_z);
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "CHK = %u,%u", checksum, computed_checksum);
             if (computed_checksum == checksum) {
                 // checksum matches
                 _have_gps_vel = true;
-                float Latitude = state.location.lat*180/M_PI/1e7;
-                float Longitude = state.location.lng*180/M_PI/1e7;
+                double Latitude = state.location.lat*180/M_PI/1e7;
+                double Longitude = state.location.lng*180/M_PI/1e7;
 
                 _vel_x = navXdot*(-sinf(Latitude)) * (cosf(Longitude)) + navYdot*(-sinf(Latitude)) * (sinf(Longitude)) + navZdot*(cosf(Latitude));  // ECEF-XYZ to North velocity
                 _vel_y = navXdot*(-sinf(Longitude)) + navYdot*(cosf(Longitude));                                                                    // ECEF-XYZ to East velocity
@@ -145,7 +147,6 @@ bool AP_GPS_NMEA::_decode(char c)
                 }
                 _parity = (nibble_high << 4u) | nibble_low;
 
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "G=%u, EX=%f, EY=%f, EZ=%f, VX=%f, VY=%f, VZ=%f, C=%u, CC=%u", gpsmsec, navXdot, navYdot, navZdot, _vel_x, _vel_y, _vel_z, checksum, computed_checksum);
                 valid_sentence = _term_complete();
             }
             return valid_sentence;
@@ -420,8 +421,8 @@ bool AP_GPS_NMEA::_term_complete()
                     //date                        = _new_date;
                     // state.location.lat     = _new_latitude;
                     // state.location.lng     = _new_longitude;
-                    // state.ground_speed     = _new_speed*0.01f;
-                    // state.ground_course    = wrap_360(_new_course*0.01f);
+                    state.ground_speed     = _new_speed*0.01f;
+                    state.ground_course    = wrap_360(_new_course*0.01f);
                     make_gps_time(_new_date, _new_time * 10);
                     set_uart_timestamp(_sentence_length);
                     state.last_gps_time_ms = now;
