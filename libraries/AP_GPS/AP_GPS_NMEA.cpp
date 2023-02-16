@@ -87,7 +87,7 @@ bool AP_GPS_NMEA::_decode(char c)
         if (_term_offset == PBN_msg_byte_total) {
             uint8_t msg_num = 0;
             uint16_t checksum = 0, computed_checksum = 0;
-            uint32_t gpsmsec = 0;
+            uint32_t gpsmsec = 0, temp = 0;
             float navXdot = 0, navYdot = 0, navZdot = 0;
 
             msg_num = 1; // Milliseconds of the GPS week
@@ -96,30 +96,46 @@ bool AP_GPS_NMEA::_decode(char c)
             }
 
             msg_num = 7; // Velocity in ECEF-X (m/s)
+            temp = 0;
             for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
-                navXdot = ((char)navXdot << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k];
+                temp = ((temp << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k]);
             }
+            navXdot = *((float*)&temp);
 
             msg_num = 8; // Velocity in ECEF-Y (m/s)
+            temp = 0;
             for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
-                navYdot = ((char)navYdot << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k];
+                temp = ((temp << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k]);
             }
+            navYdot = *((float*)&temp);
 
             msg_num = 9; // Velocity in ECEF-Z (m/s)
+            temp = 0;
             for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
-                navZdot = ((char)navZdot << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k];
+                temp = ((temp << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k]);
             }
+            navZdot = *((float*)&temp);
 
             msg_num = 12; // The checksum term
             for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
                 checksum = (checksum << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k];
+                _term[k] = PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k];
             }
 
             for (uint8_t k = 0; k < PBN_msg_byte_total-2; k=k+2) {
                 computed_checksum = computed_checksum + (PBN_message_bytes[k] << 8 | PBN_message_bytes[k+1]);
             }
 
-            if (computed_checksum == checksum) { // checksum matches
+            if (computed_checksum == checksum) {
+                // checksum matches
+                _have_gps_vel = true;
+                float Latitude = state.location.lat*180/M_PI/1e7;
+                float Longitude = state.location.lng*180/M_PI/1e7;
+
+                _vel_x = navXdot*(-sinf(Latitude)) * (cosf(Longitude)) + navYdot*(-sinf(Latitude)) * (sinf(Longitude)) + navZdot*(cosf(Latitude));  // ECEF-XYZ to North velocity
+                _vel_y = navXdot*(-sinf(Longitude)) + navYdot*(cosf(Longitude));                                                                    // ECEF-XYZ to East velocity
+                _vel_z = navXdot*(-cosf(Latitude)) * (cosf(Longitude)) + navYdot*(-cosf(Latitude)) * (cosf(Longitude)) + navZdot*(-sinf(Latitude)); // ECEF-XYZ to Up velocity
+
                 // modifying to comply with _term_complete() function runs
                 _is_checksum_term = true;
                 uint8_t nibble_high = 0;
@@ -129,11 +145,10 @@ bool AP_GPS_NMEA::_decode(char c)
                 }
                 _parity = (nibble_high << 4u) | nibble_low;
 
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "G=%u, X=%f, Y=%f, Z=%f C=%u", gpsmsec, navXdot, navYdot, navZdot, checksum);
-                return _term_complete();
-            } else {
-                return false;
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "G=%u, EX=%f, EY=%f, EZ=%f, VX=%f, VY=%f, VZ=%f, C=%u, CC=%u", gpsmsec, navXdot, navYdot, navZdot, _vel_x, _vel_y, _vel_z, checksum, computed_checksum);
+                valid_sentence = _term_complete();
             }
+            return valid_sentence;
         }
         return valid_sentence; 
     }
@@ -513,6 +528,7 @@ bool AP_GPS_NMEA::_term_complete()
                     // HDT sentence.
                     state.gps_yaw_configured = true;
                     break;
+                case _GPS_SENTENCE_PBN:
                 case _GPS_SENTENCE_VEL:
                     if(_have_gps_vel){
                         _last_vel_x = state.velocity.x;
