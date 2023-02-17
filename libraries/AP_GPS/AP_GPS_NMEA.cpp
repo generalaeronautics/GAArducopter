@@ -119,15 +119,12 @@ bool AP_GPS_NMEA::_decode(char c)
             msg_num = 12; // The checksum term
             for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
                 checksum = (checksum << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k];
-                _term[k] = PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k];
             }
 
             for (uint8_t k = 0; k < PBN_msg_byte_total-2; k=k+2) {
                 computed_checksum = computed_checksum + (PBN_message_bytes[k] << 8u | PBN_message_bytes[k+1]);
             }
 
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%u,%0.3f,%0.3f,%0.3f,%0.3f,%0.3f,%0.3f", gpsmsec, navXdot, navYdot, navZdot, _vel_x, _vel_y, _vel_z);
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "CHK = %u,%u", checksum, computed_checksum);
             if (computed_checksum == checksum) {
                 // checksum matches
                 _have_gps_vel = true;
@@ -140,6 +137,8 @@ bool AP_GPS_NMEA::_decode(char c)
 
                 // modifying to comply with _term_complete() function runs
                 _is_checksum_term = true;
+                _term[0] = '0'; 
+                _term[1] = '0';
                 uint8_t nibble_high = 0;
                 uint8_t nibble_low  = 0;
                 if (!hex_to_uint8(_term[0], nibble_high) || !hex_to_uint8(_term[1], nibble_low)) {
@@ -147,6 +146,9 @@ bool AP_GPS_NMEA::_decode(char c)
                 }
                 _parity = (nibble_high << 4u) | nibble_low;
 
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LL = %li,%li", state.location.lat, state.location.lng);
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LLm = %0.9lf,%0.9lf", Latitude, Longitude);
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Vels = %0.3f,%0.3f,%0.3f,%0.3f,%0.3f,%0.3f", navXdot, navYdot, navZdot, _vel_x, _vel_y, _vel_z);
                 valid_sentence = _term_complete();
             }
             return valid_sentence;
