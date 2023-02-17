@@ -1087,12 +1087,20 @@ void AP_Logger_File::write_mission_id_info_to_file(void)
     
     if (!_failed_process) {
         // custom_log_name is the mission_id
+#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
         snprintf(buf, sizeof(buf), "%s_S%05u\r\n", custom_log_name, recurrent_index);
+#else
+        snprintf(buf, sizeof(buf), "%s_S%05lu\r\n", custom_log_name, recurrent_index);
+#endif
         const ssize_t to_write = strlen(buf);
         const ssize_t written = AP::FS().write(fd, buf, to_write);
         AP::FS().close(fd);
 
+#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
         snprintf(mission_string, sizeof(mission_string), "%s_S%05u", custom_log_name, recurrent_index);
+#else
+        snprintf(mission_string, sizeof(mission_string), "%s_S%05lu", custom_log_name, recurrent_index);
+#endif
         if (written < to_write) {
             _open_error_ms = AP_HAL::millis();
             _failed_process = true;
