@@ -128,12 +128,12 @@ bool AP_GPS_NMEA::_decode(char c)
             if (computed_checksum == checksum) {
                 // checksum matches
                 _have_gps_vel = true;
-                double Latitude = state.location.lat*180/M_PI/1e7;
-                double Longitude = state.location.lng*180/M_PI/1e7;
+                double Latitude = state.location.lat/1e7/180*M_PI;
+                double Longitude = state.location.lng/1e7/180*M_PI;
 
-                _vel_x = navXdot*(-sinf(Latitude)) * (cosf(Longitude)) + navYdot*(-sinf(Latitude)) * (sinf(Longitude)) + navZdot*(cosf(Latitude));  // ECEF-XYZ to North velocity
-                _vel_y = navXdot*(-sinf(Longitude)) + navYdot*(cosf(Longitude));                                                                    // ECEF-XYZ to East velocity
-                _vel_z = navXdot*(-cosf(Latitude)) * (cosf(Longitude)) + navYdot*(-cosf(Latitude)) * (cosf(Longitude)) + navZdot*(-sinf(Latitude)); // ECEF-XYZ to Up velocity
+                _vel_x = navXdot*(-sinf(Latitude))*(cosf(Longitude)) + navYdot*(-sinf(Latitude))*(sinf(Longitude)) + navZdot*(cosf(Latitude));  // ECEF-XYZ to North velocity
+                _vel_y = navXdot*(-sinf(Longitude)) + navYdot*(cosf(Longitude));                                                                // ECEF-XYZ to East velocity
+                _vel_z = navXdot*(cosf(Latitude))*(cosf(Longitude)) + navYdot*(cosf(Latitude))*(sinf(Longitude)) + navZdot*(sinf(Latitude));    // ECEF-XYZ to Up velocity
 
                 // modifying to comply with _term_complete() function runs
                 _is_checksum_term = true;
@@ -538,9 +538,9 @@ bool AP_GPS_NMEA::_term_complete()
                         _last_vel_y = state.velocity.y;
                         _last_vel_z = state.velocity.z;
                         // updating
-                        state.velocity.x = _vel_x;
-                        state.velocity.y = _vel_y;
-                        state.velocity.z = _vel_z;
+                        state.velocity.x = _vel_x; // North velocity
+                        state.velocity.y = _vel_y; // East velocity
+                        state.velocity.z = _vel_z; // Up velocity
                         state.have_vertical_velocity = true;
                         _last_VEL_ms = now;
                     }
