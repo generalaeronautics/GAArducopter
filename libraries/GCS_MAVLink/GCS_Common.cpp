@@ -4474,6 +4474,10 @@ void GCS_MAVLINK::handle_command_long(const mavlink_message_t &msg)
     // log the packet:
     mavlink_command_int_t packet_int;
     convert_COMMAND_LONG_to_COMMAND_INT(packet, packet_int);
+    
+    // Since 'current' & 'autocontinue' variables in the packet are unused, they can be used to store sender's sysid & compid
+    packet_int.current = msg.sysid;
+    packet_int.autocontinue = msg.compid;
     AP::logger().Write_Command(packet_int, result, true);
 
     hal.util->persistent_data.last_mavlink_cmd = 0;
@@ -4658,6 +4662,9 @@ void GCS_MAVLINK::handle_command_int(const mavlink_message_t &msg)
     // send ACK or NAK
     mavlink_msg_command_ack_send(chan, packet.command, result);
 
+    // Since 'current' & 'autocontinue' variables in the packet are unused, they can be used to store sender's sysid & compid
+    packet.current = msg.sysid;
+    packet.autocontinue = msg.compid;
     AP::logger().Write_Command(packet, result);
 
     hal.util->persistent_data.last_mavlink_cmd = 0;
