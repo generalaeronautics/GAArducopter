@@ -2018,11 +2018,12 @@ void AP_GPS::Write_GPS(uint8_t i)
     };
     AP::logger().WriteBlock(&pkt2, sizeof(pkt2));
 
-    AP::logger().Write( "GPD", "TimeUS, OrigLat, OrigLng, OrigAlt, delLat, delLng, delAlt",
-                        "sDUmDUm",
-                        "FGGBGGB",
-                        "QLLeLLe",
+    AP::logger().Write( "GPD", "TimeUS, I, OrigLat, OrigLng, OrigAlt, delLat, delLng, delAlt",
+                        "s#DUmDUm",
+                        "F-GGBGGB",
+                        "QBLLeLLe",
                         time_us,
+                        i,
                         (int32_t)loc.orig_lat,
                         (int32_t)loc.orig_lng,
                         (int32_t)loc.orig_alt,
@@ -2031,11 +2032,12 @@ void AP_GPS::Write_GPS(uint8_t i)
                         (int32_t)loc.delta_alt
                         );
 
-    AP::logger().Write( "GPV", "TimeUS, VelXY, VelX, VelY, VelZ",
-                        "snnnn",
-                        "F0000",
-                        "Qffff",
+    AP::logger().Write( "GPV", "TimeUS, I, VelXY, VelX, VelY, VelZ",
+                        "s#nnnn",
+                        "F-0000",
+                        "QBffff",
                         time_us,
+                        i,
                         vel.xy().length(),
                         vel.x,
                         vel.y,

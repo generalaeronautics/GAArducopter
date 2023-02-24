@@ -125,8 +125,10 @@ bool AP_GPS_NMEA::_decode(char c)
                 computed_checksum = computed_checksum + (PBN_message_bytes[k] << 8u | PBN_message_bytes[k+1]);
             }
 
+            static uint32_t dropped_pbn_msg_count = 0;
             if (computed_checksum == checksum) {
                 // checksum matches
+                dropped_pbn_msg_count = 0;
                 _have_gps_vel = true;
                 double Latitude = state.location.lat/1e7/180*M_PI;
                 double Longitude = state.location.lng/1e7/180*M_PI;
@@ -151,9 +153,9 @@ bool AP_GPS_NMEA::_decode(char c)
                 GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Vels = %0.3f,%0.3f,%0.3f,%0.3f,%0.3f,%0.3f", navXdot, navYdot, navZdot, _vel_x, _vel_y, _vel_z);
                 valid_sentence = _term_complete();
             } else {
-                static uint32_t dropped_pbn_msg_count = 0;
                 dropped_pbn_msg_count++;
-                if (dropped_pbn_msg_count%10 == 1) {
+                if (dropped_pbn_msg_count%10 == 5) {
+                    _have_gps_vel = false;
 #if CONFIG_HAL_BOARD == HAL_BOARD_SITL
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%i PBN messages dropped", dropped_pbn_msg_count);
 #else
@@ -555,7 +557,7 @@ bool AP_GPS_NMEA::_term_complete()
                         _last_VEL_ms = now;
                     }
                     if (!is_equal(state.velocity.x,_last_vel_x) || !is_equal(state.velocity.y,_last_vel_y) || !is_equal(state.velocity.z,_last_vel_z)) {
-                        // velocity has changed since last VEL message
+                        // velocity has changed since last VEL/PBN message
                         _last_vel_changed_ms = now;
                     }
                     break;
