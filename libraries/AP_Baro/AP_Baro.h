@@ -61,7 +61,7 @@ public:
         const float RATE_LIM_VAL_NORMAL     = 100;      // Pascals/second
         const float RATE_LIM_VAL_RESTRICTED = 5;        // Pascals/second
         const float TRANSITION_TIMEOUT      = 3*1e6;    // slew-rate transition timeout in microseconds
-        const float TRANSITION_ALT_START    = 75;       // slew-rate transition start altitude in cm
+        const float TRANSITION_ALT_START    = 85;       // slew-rate transition start altitude in cm
         const float TRANSITION_ALT_END      = 200;      // slew-rate transition end altitude in cm
         const float ALT_HEALTH_TIMEOUT      = 3*1e6;    // timeout for altitude value is not healthy in microseconds
 
@@ -70,6 +70,8 @@ public:
 
         float home_altitude;
         float altitude;
+
+        float rf_to_baro_alt_offset;        // keeps track of altitude difference (in m) between Rangefinder and Barometer readings
 
         uint32_t prev_sample_time;          // in microseconds
         uint32_t pres_sample_time;          // in microseconds
@@ -98,6 +100,7 @@ public:
             pres_press = value;
             pres_sample_time = timenow;
             this_instance = baro_instance;
+            rf_to_baro_alt_offset = 0.0f;
             initialised_alt = false;
             limit_slew_rate = INITIALISED;
             alt_source = NONE;
@@ -119,6 +122,7 @@ public:
                 }
             } else {
                 alt_source = RANGEFINDER;
+                rf_to_baro_alt_offset = ref_alt/100 - altitude;
             }
 
             limit_slew_rate = (ref_alt < TRANSITION_ALT_START) ? RATE_LIMITED : ((ref_alt < TRANSITION_ALT_END) ? TRANSITION_RATE : NORMAL_RATE);
@@ -153,6 +157,14 @@ public:
             }
             altitude = alt - home_altitude;
             alt_last_updated_time = timenow;
+        }
+
+        float get_altitude() { // returns baro altitude in meters
+            if (!initialised_alt) {
+                return -1e6;
+            } else {
+                return (altitude + rf_to_baro_alt_offset);
+            }
         }
     } baro_data[2];
 
