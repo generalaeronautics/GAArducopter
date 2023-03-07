@@ -337,33 +337,39 @@ void Copter::failsafe_gps_check()
     uint8_t gps_fs_status = 0;
     uint8_t gps_fs_status_ret = copter.gps.gps_failsafe_status();
 
-    // If not in AltHold mode, then gps_failsafe_status() is used to trigger failsafe
-    if ((gps_fs_status_ret == 2) && (copter.get_mode() != (uint8_t)Mode::Number::ALT_HOLD)) {
-        gps_fs_status = 2;
+    // If message timeout warning & not in AltHold mode, then the appropriate failsafe is triggered
+    if ((gps_fs_status_ret >= 2) && (copter.get_mode() != (uint8_t)Mode::Number::ALT_HOLD)) {
+        if (gps_fs_status_ret == 3) {        // if pos/vel message timeout, then trigger LAND
+            gps_fs_status = 2;
+        } else if (gps_fs_status_ret == 2) { // if yaw message timeout, then trigger RTL
+            gps_fs_status = 1;
+        }
+    // If its a GPS status timeout, then trigger RTL
     } else if (gps_fs_status_ret == 1) {
         gps_fs_status = 1;
     }
 
-    // Determine which event to trigger
-    if (!gps_fs_status && (failsafe.gps || failsafe.gps_status)) {
+    // Determine which event to trigger => gps_fs_status == 1, triggers RTL (minor gps failsafe)
+    //                                     gps_fs_status == 2, triggers Land (gps failsafe)
+    if (!gps_fs_status && (failsafe.gps || failsafe.gps_minor)) {
         // Recovery from a GPS failsafe
         set_failsafe_gps(false, 0);
         failsafe_gps_off_event();
 
-    } else if (!gps_fs_status && !failsafe.gps && !failsafe.gps_status) {
+    } else if (!gps_fs_status && !failsafe.gps && !failsafe.gps_minor) {
         // No problem, do nothing
 
-    } else if (((gps_fs_status == 1) && failsafe.gps_status) || ((gps_fs_status == 2) && failsafe.gps)) {
+    } else if (((gps_fs_status == 1) && failsafe.gps_minor) || ((gps_fs_status == 2) && failsafe.gps)) {
         // Already in failsafe, do nothing
 
-    } else if (((gps_fs_status == 1) && !failsafe.gps_status) || ((gps_fs_status == 2) && !failsafe.gps)) {
+    } else if (((gps_fs_status == 1) && !failsafe.gps_minor) || ((gps_fs_status == 2) && !failsafe.gps)) {
         bool trigger_ON = false;
         bool elevate_ON = false;
         
-        if (!failsafe.gps_status && !failsafe.gps) {
+        if (!failsafe.gps_minor && !failsafe.gps) {
         // New GPS failsafe event, trigger events
             trigger_ON = true;
-        } else if (failsafe.gps_status && !failsafe.gps) {
+        } else if (failsafe.gps_minor && !failsafe.gps) {
         // Elevate GPS failsafe event, triggers mode change from RTL -> Land
             elevate_ON = true;
         }
@@ -391,10 +397,10 @@ void Copter::failsafe_gps_on_event(uint8_t failsafe_type)
    
     if (failsafe_type == 1) {
         desired_action = Failsafe_Action_RTL;
-        memcpy(fs_category, "status timeout", sizeof "status timeout");
+        memcpy(fs_category, "status/yaw timeout", sizeof "status/yaw timeout");
     } else if (failsafe_type == 2) {
         desired_action = Failsafe_Action_Land;
-        memcpy(fs_category, "message timeout", sizeof "message timeout");
+        memcpy(fs_category, "pos/vel timeout", sizeof "pos/vel timeout");
     }
 
     // Conditions to deviate from desired_action
