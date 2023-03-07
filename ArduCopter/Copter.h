@@ -419,13 +419,13 @@ private:
         uint8_t cc                  : 1; // A status flag for the companion computer failsafe
         uint8_t ekf                 : 1; // true if ekf failsafe has occurred
         uint8_t gps                 : 1; // true if gps failsafe has occurred
-        uint8_t gps_status          : 1; // true if gps status failsafe has occurred
+        uint8_t gps_minor           : 1; // true if gps (minor) failsafe has occurred
         uint8_t terrain             : 1; // true if the missing terrain data failsafe has occurred
         uint8_t adsb                : 1; // true if an adsb related failsafe has occurred
     } failsafe;
 
     bool any_failsafe_triggered() const {
-        return failsafe.radio || battery.has_failsafed() || failsafe.gcs || failsafe.ekf || failsafe.terrain || failsafe.adsb || failsafe.cc || failsafe.gps;
+        return failsafe.radio || battery.has_failsafed() || failsafe.gcs || failsafe.ekf || failsafe.terrain || failsafe.adsb || failsafe.cc || failsafe.gps || failsafe.gps_minor;
     }
 
     // sensor health for logging
