@@ -1354,6 +1354,8 @@ void AP_Logger_File::io_timer(void)
             }
             count++;
         }
+    } else if (!hal.util->get_soft_armed()) {
+        count = 0;
     }
 }
 
