@@ -1334,6 +1334,13 @@ void AP_Logger_File::io_timer(void)
     const uint8_t  display_every_n_seconds = 10;
     const uint8_t  display_n_times = 3;
 
+    // format date_time string, Date & Time of log in UTC
+    char dtstring[20];
+    const time_t ist_offset_time_sec = (5*60+30)*60; // Indian Standard Time (GMT+5:30) offset
+    const time_t time_sec = _get_log_time(find_last_log())+ist_offset_time_sec;
+    struct tm* tm = gmtime(&time_sec);
+    snprintf(dtstring, sizeof(dtstring), "%04u/%02u/%02u %02u:%02u:%02u", (tm->tm_year % 100)+2000, tm->tm_mon+1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
+
     static uint16_t count = 0;
     if (hal.util->get_soft_armed() && (tnow > (hal.util->get_last_armed_change()+5000UL))) {
         if (count < (display_n_times*display_every_n_seconds*10)) { // *10 because this function is called at 10Hz
@@ -1342,8 +1349,9 @@ void AP_Logger_File::io_timer(void)
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "MID = %s", custom_log_name);
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "MST = %s", mission_string);
                 } else {
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "NO MISSION_ID");
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "No MISSION_ID");
                 }
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Log timestamp = %s IST", dtstring);
                 gcs().request_cc_for((char*)"CC_VERSION");
                 hal.scheduler->delay(300);
                 gcs().request_cc_for((char*)"DRONE_ID");
@@ -1354,6 +1362,8 @@ void AP_Logger_File::io_timer(void)
             }
             count++;
         }
+    } else if (!hal.util->get_soft_armed()) {
+        count = 0;
     }
 }
 
