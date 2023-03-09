@@ -277,6 +277,7 @@ private:
         uint8_t chan[4]; // chan number, zero based, 255 for disabled
         PWMConfig pwm_cfg;
         PWMDriver* pwm_drv;
+        uint8_t timer_id;
         bool have_up_dma; // can we do DMAR outputs for DShot?
         uint8_t dma_up_stream_id;
         uint8_t dma_up_channel;
@@ -294,9 +295,9 @@ private:
         enum output_mode current_mode;
         uint16_t frequency_hz;
         // mask of channels that are able to be enabled
-        uint16_t ch_mask;
+        uint32_t ch_mask;
         // mask of channels that are enabled and active
-        uint16_t en_mask;
+        uint32_t en_mask;
         const stm32_dma_stream_t *dma;
         Shared_DMA *dma_handle;
         uint32_t *dma_buffer;
@@ -327,7 +328,7 @@ private:
         // serial output
         struct {
             // expected time per bit
-            uint32_t bit_time_us;
+            uint16_t bit_time_us;
 
             // channel to output to within group (0 to 3)
             uint8_t chan;

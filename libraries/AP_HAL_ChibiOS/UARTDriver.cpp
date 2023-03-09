@@ -588,6 +588,9 @@ void UARTDriver::rxbuff_full_irq(void* self, uint32_t flags)
 
 void UARTDriver::begin(uint32_t b)
 {
+    if (lock_write_key != 0) {
+        return;
+    }
     begin(b, 0, 0);
 }
 
@@ -621,7 +624,7 @@ void UARTDriver::flush()
         sduSOFHookI((SerialUSBDriver*)sdef.serial);
 #endif
     } else {
-        //TODO: Handle this for other serial ports
+        chEvtSignal(uart_thread_ctx, EVT_TRANSMIT_DATA_READY);
     }
 }
 

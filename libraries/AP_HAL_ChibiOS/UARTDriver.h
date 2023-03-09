@@ -91,6 +91,7 @@ public:
         uint8_t rxinv_polarity;
         int8_t txinv_gpio;
         uint8_t txinv_polarity;
+        uint8_t endpoint_id;
         uint8_t get_index(void) const {
             return uint8_t(this - &_serial_tab[0]);
         }
