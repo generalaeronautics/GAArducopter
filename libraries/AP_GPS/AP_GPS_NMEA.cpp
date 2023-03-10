@@ -306,6 +306,7 @@ bool AP_GPS_NMEA::_have_new_message()
 
         if ((_add_pos_delta == true) && (fs_status_timeout_dur_ms > 0) && (now - _last_gps_status_as_five_ms > fs_status_timeout_dur_ms)) {
         // GPS status reduced from 5 to 4 and therefore, timeout check is being performed
+            GCS_SEND_TEXT(MAV_SEVERITY_ALERT,"GPSstatus timeout");
             gps_status_fs_trigger = true; // trigger RTL
         }
 
@@ -435,6 +436,22 @@ bool AP_GPS_NMEA::_term_complete()
                         state.location.delta_lng = 0;
                         state.location.delta_alt = 0;
                         _add_pos_delta = false;
+                    }
+                    // decaying delta addition to zero
+                    if (_add_pos_delta) {
+                        const uint32_t decay_time_millisec = 7500;  // decay period
+                        if ((now - _last_gps_status_as_five_ms) <= decay_time_millisec) {
+                            // decays exponetially
+                            float factor = 1 - MIN(MAX(0.0f, (float)(now - _last_gps_status_as_five_ms)/decay_time_millisec), 1.0f);
+                            state.location.delta_lat *= factor;
+                            state.location.delta_lng *= factor;
+                            state.location.delta_alt *= factor;
+                        } else {
+                            // completed decaying
+                            state.location.delta_lat = 0;
+                            state.location.delta_lng = 0;
+                            state.location.delta_alt = 0;
+                        }
                     }
                     state.location.lat = _new_latitude  - state.location.delta_lat;
                     state.location.lng = _new_longitude - state.location.delta_lng;
