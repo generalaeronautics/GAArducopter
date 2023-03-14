@@ -41,13 +41,6 @@
 
 extern const AP_HAL::HAL& hal;
 
-// optionally log all NMEA data for debug purposes
-// #define NMEA_LOG_PATH "nmea.log"
-
-#ifdef NMEA_LOG_PATH
-#include <stdio.h>
-#endif
-
 // Convenience macros //////////////////////////////////////////////////////////
 //
 #define DIGIT_TO_VAL(_x)        (_x - '0')
@@ -61,14 +54,8 @@ bool AP_GPS_NMEA::read(void)
     numc = port->available();
     while (numc--) {
         char c = port->read();
-#ifdef NMEA_LOG_PATH
-        static FILE *logf = nullptr;
-        if (logf == nullptr) {
-            logf = fopen(NMEA_LOG_PATH, "wb");
-        }
-        if (logf != nullptr) {
-            ::fwrite(&c, 1, 1, logf);
-        }
+#ifdef AP_GPS_DEBUG_LOGGING_ENABLED
+        log_data((const uint8_t *)&c, 1);
 #endif
         if (_decode(c)) {
             parsed = true;
@@ -388,6 +375,9 @@ bool AP_GPS_NMEA::_term_complete()
                     // state.location.alt  = _new_altitude;
                     // state.location.lat  = _new_latitude;
                     // state.location.lng  = _new_longitude;
+                    state.location.orig_lat = _new_latitude;
+                    state.location.orig_lng = _new_longitude;
+                    state.location.orig_alt = _new_altitude; 
                     state.num_sats      = _new_satellite_count;
                     state.hdop          = _new_hdop;
                     state.have_xyz_position = true;
@@ -417,7 +407,7 @@ bool AP_GPS_NMEA::_term_complete()
                         state.status = AP_GPS::GPS_OK_FIX_3D;
                         break;
                     }
-                    if (!is_equal(state.location.lat,_last_pos_lat) || !is_equal(state.location.lng,_last_pos_lng) || !is_equal(state.location.alt,_last_pos_alt)) {
+                    if (!is_equal(state.location.orig_lat,_last_pos_lat) || !is_equal(state.location.orig_lng,_last_pos_lng) || !is_equal(state.location.orig_alt,_last_pos_alt)) {
                         // Position has changed since last GGA message
                         _last_pos_changed_ms = now;
                     }
@@ -460,10 +450,6 @@ bool AP_GPS_NMEA::_term_complete()
                     state.location.lat = _new_latitude  - state.location.delta_lat;
                     state.location.lng = _new_longitude - state.location.delta_lng;
                     state.location.alt = _new_altitude  - state.location.delta_alt;                    
-                    
-                    state.location.orig_lat = _new_latitude;
-                    state.location.orig_lng = _new_longitude;
-                    state.location.orig_alt = _new_altitude;  
                     break;
                 case _GPS_SENTENCE_VTG:
                     _last_VTG_ms = now;
