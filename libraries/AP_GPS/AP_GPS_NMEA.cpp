@@ -239,7 +239,7 @@ bool AP_GPS_NMEA::_have_new_message()
     // Performing (inelegant) GPS glitch detection, after a buffer of 10seconds since start-up and with enable_timeout_checks=true, 
     //                                              so that the GPS would get proper values before performing our timeout checks.
     // Logic: Assuming it is practically impossible to send a constant GPS (position, velocity or Heading) value continuously, even if the vehicle is static.  
-    if (enable_timeout_checks && (now > 10000)) {
+    if (now > 10000) {
         bool yaw_fs_trigger = false;
         bool pos_fs_trigger = false;
         bool vel_fs_trigger = false;
@@ -249,12 +249,12 @@ bool AP_GPS_NMEA::_have_new_message()
         // we have lost GPS position (value did not update for past timeout_dur_ms second)
             //state.have_xyz_position = false;
             static uint32_t msg_printed_time = 0;
-            if (msg_printed_time == 0 || (now - msg_printed_time > 3000)) {
+            if (enable_timeout_checks && (msg_printed_time == 0 || (now - msg_printed_time > 3000))) {
                 GCS_SEND_TEXT(MAV_SEVERITY_ALERT,"Switch to AltHold: GPSpos timeout");
                 msg_printed_time = now;
             }
 
-            if ((fs_msg_timeout_dur_ms > 0) && (now - _last_pos_changed_ms > fs_msg_timeout_dur_ms)) {
+            if (enable_timeout_failsafe && (fs_msg_timeout_dur_ms > 0) && (now - _last_pos_changed_ms > fs_msg_timeout_dur_ms)) {
                 pos_fs_trigger = true; // trigger Land
             }
             //return false;
@@ -265,12 +265,12 @@ bool AP_GPS_NMEA::_have_new_message()
             //state.have_xyz_velocities = false;
             //state.have_vertical_velocity = false;
             static uint32_t msg_printed_time = 0;
-            if (msg_printed_time == 0 || (now - msg_printed_time > 3000)) {
+            if (enable_timeout_checks && (msg_printed_time == 0 || (now - msg_printed_time > 3000))) {
                 GCS_SEND_TEXT(MAV_SEVERITY_ALERT,"Switch to AltHold: GPSvel timeout");
                 msg_printed_time = now;
             }
 
-            if ((fs_msg_timeout_dur_ms > 0) && (now - _last_vel_changed_ms > fs_msg_timeout_dur_ms)) {
+            if (enable_timeout_failsafe && (fs_msg_timeout_dur_ms > 0) && (now - _last_vel_changed_ms > fs_msg_timeout_dur_ms)) {
                 vel_fs_trigger = true; // trigger Land
             }
             //return false;
@@ -280,12 +280,12 @@ bool AP_GPS_NMEA::_have_new_message()
         // we have lost GPS yaw (value did not update for past timeout_dur_ms second)
             //state.have_gps_yaw = false;
             static uint32_t msg_printed_time = 0;
-            if (msg_printed_time == 0 || (now - msg_printed_time > 3000)) {
+            if (enable_timeout_checks && (msg_printed_time == 0 || (now - msg_printed_time > 3000))) {
                 GCS_SEND_TEXT(MAV_SEVERITY_ALERT,"Switch to AltHold: GPSyaw timeout");
                 msg_printed_time = now;
             }
                       
-            if ((fs_msg_timeout_dur_ms > 0) && (now - _last_yaw_changed_ms > fs_msg_timeout_dur_ms)) {
+            if (enable_timeout_failsafe && (fs_msg_timeout_dur_ms > 0) && (now - _last_yaw_changed_ms > fs_msg_timeout_dur_ms)) {
                 yaw_fs_trigger = true; // trigger RTL
             }
             //return false;

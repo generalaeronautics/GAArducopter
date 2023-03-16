@@ -2062,7 +2062,7 @@ AP_GPS &gps()
 };
 
 // whether to enable the "No GPS messages" timeout checks & also setting up timeout value (only for NMEA GPS)
-void AP_GPS::setup_nmea_gps_timeout(bool check_status)
+void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning)
 {
     for (uint8_t i=0; i<num_instances; i++) {
         if (drivers[i] != nullptr && (_type[i] == GPS_TYPE_NMEA ||
@@ -2086,10 +2086,14 @@ void AP_GPS::setup_nmea_gps_timeout(bool check_status)
                 drivers[i]->fs_status_timeout_dur_ms = constrain_float(_fs_gps_status_timeout_sec,10,60)*1000; // constraining the parameter value within 10 & 60seconds
             }
 
-            if (drivers[i]->enable_timeout_checks != check_status) {
-                drivers[i]->enable_timeout_checks = check_status;
+            if (drivers[i]->enable_timeout_checks != enable_warning) {
+                drivers[i]->enable_timeout_checks = enable_warning;
                 drivers[i]->enable_timeout_checks ? GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Enabled status/NMEA-msg timeout checks",i) : GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Disabled status/NMEA-msg timeout checks",i);
             }
+
+            if (drivers[i]->enable_timeout_failsafe != enable_failsafe) {
+                drivers[i]->enable_timeout_failsafe = enable_failsafe;
+            }  
         }
     }
 }
