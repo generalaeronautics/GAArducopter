@@ -428,9 +428,10 @@ bool AP_GPS_NMEA::_term_complete()
                         _add_pos_delta = false;
                     }
                     // decaying delta addition to zero (after a delay)
-                    if (_add_pos_delta) {
-                        const uint32_t delay_to_decay_millisec = 2500;  // delay before decay starts
-                        const uint32_t decay_time_millisec = 7500;      // decay period
+                    bool enable_decay = false;
+                    if (_add_pos_delta && enable_decay) {
+                        const uint32_t delay_to_decay_millisec = 5000;  // delay before decay starts
+                        const uint32_t decay_time_millisec = 10000;     // decay period
                         if ((now - _last_gps_status_as_five_ms) >= delay_to_decay_millisec) {
                             uint32_t _last_gps_status_as_five_ms_mod = _last_gps_status_as_five_ms + delay_to_decay_millisec;
                             if ((now - _last_gps_status_as_five_ms_mod) <= decay_time_millisec) {
