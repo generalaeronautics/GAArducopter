@@ -291,7 +291,7 @@ bool AP_GPS_NMEA::_have_new_message()
             //return false;
         }
 
-        if ((_add_pos_delta == true) && (fs_status_timeout_dur_ms > 0) && (now - _last_gps_status_as_five_ms > fs_status_timeout_dur_ms)) {
+        if (enable_timeout_checks && enable_timeout_failsafe && _add_pos_delta && (fs_status_timeout_dur_ms > 0) && (now - _last_gps_status_as_five_ms > fs_status_timeout_dur_ms)) {
         // GPS status reduced from 5 to 4 and therefore, timeout check is being performed
             GCS_SEND_TEXT(MAV_SEVERITY_ALERT,"GPSstatus timeout");
             gps_status_fs_trigger = true; // trigger RTL
