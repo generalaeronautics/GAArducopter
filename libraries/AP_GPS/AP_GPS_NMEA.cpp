@@ -428,8 +428,7 @@ bool AP_GPS_NMEA::_term_complete()
                         _add_pos_delta = false;
                     }
                     // decaying delta addition to zero (after a delay)
-                    bool enable_decay = false;
-                    if (_add_pos_delta && enable_decay) {
+                    if (_add_pos_delta && false) {                      // && false => because, disabling the functionality (temporarily)
                         const uint32_t delay_to_decay_millisec = 5000;  // delay before decay starts
                         const uint32_t decay_time_millisec = 10000;     // decay period
                         if ((now - _last_gps_status_as_five_ms) >= delay_to_decay_millisec) {
