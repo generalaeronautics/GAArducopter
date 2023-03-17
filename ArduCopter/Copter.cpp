@@ -447,10 +447,22 @@ void Copter::update_batt_compass(void)
     }
 
     // enable no/redundant "NMEA GPS messages" timeout, after take-off
+    uint32_t now = AP_HAL::millis();
+    static uint32_t on_land_time_ms = 0;
+    static bool latch_it = false;
     if (copter.motors->armed() && !ap.land_complete) {
-        copter.gps.setup_gps_timeout(true);
+        float posD;
+        copter.ahrs.get_relative_position_D_home(posD);
+        if ((-posD > 3.0f) || (now - on_land_time_ms > 10000) || latch_it) {
+            latch_it = true;
+            copter.gps.setup_nmea_gps_timeout(true, true);
+        } else {
+            copter.gps.setup_nmea_gps_timeout(false, true);
+        }
     } else {
-        copter.gps.setup_gps_timeout(false);
+        on_land_time_ms = now;
+        latch_it = false;
+        copter.gps.setup_nmea_gps_timeout(true, false);
     }
 
     copter.barometer.rfnd_alt = copter.surface_tracking.get_valid_rangefinder_alt();

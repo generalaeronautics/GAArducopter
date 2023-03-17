@@ -105,6 +105,7 @@ public:
     uint32_t fs_msg_timeout_dur_ms = 0;
     uint32_t fs_status_timeout_dur_ms = 0;
     bool enable_timeout_checks = false;
+    bool enable_timeout_failsafe = false;
     uint8_t gps_fs_trigger = 0; // GPS failsafe trigger type (0-no trigger; 1-trigger RTL mode; 2-trigger Land mode)
 
     // GPS data check status

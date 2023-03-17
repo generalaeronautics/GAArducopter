@@ -536,7 +536,7 @@ public:
         DoNotChange = 2,
     };
 
-    void setup_gps_timeout(bool check_status);
+    void setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning);
 
     // Query GPS failsafe status
     uint8_t gps_failsafe_status(void) const;
