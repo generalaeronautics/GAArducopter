@@ -594,6 +594,29 @@ void Copter::one_hz_loop()
 #if FRAME_CONFIG != HELI_FRAME
         // set all throttle channel settings
         motors->set_throttle_range(channel_throttle->get_radio_min(), channel_throttle->get_radio_max());
+
+        // test features can only be enabled/disabled before arming
+        uint32_t now = AP_HAL::millis();
+        static uint32_t updated_test_features = 0;
+        if (updated_test_features == 0 || (now - updated_test_features > 3000)) { // updating every 3 seconds
+            updated_test_features = now;
+            copter.g2.sys_test_feature = (copter.g2.sys_test_feature <= 0) ? 0 : copter.g2.sys_test_feature;
+            for (uint8_t bit_num = 0; bit_num < 15; bit_num++) {
+                bool enable_feature = (int32_t)copter.g2.sys_test_feature & (int32_t)pow(2,bit_num);
+                switch (bit_num) 
+                {
+                    case 0:
+                        // enable/disable test feature - 1
+                        break;
+                    case 1:
+                        // enable/disable test feature - 2
+                        break;
+                    case 2:
+                        // enable/disable test feature - 3
+                        break;
+                }
+            }
+        }
 #endif
     }
 
