@@ -1397,6 +1397,15 @@ void AP_Logger::setup_mission_id(char* name, bool file_rename) {
     }
 }
 
+void AP_Logger::log_renaming_setup(bool value) {
+    for (uint8_t i=0; i<_next_backend; i++) {
+        if (backends[i]->enable_renaming_logfile != value) {
+            backends[i]->enable_renaming_logfile = value;
+            backends[i]->enable_renaming_logfile ? GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Test feature -Renaming logfilename- enabled") : GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Test feature -Renaming logfilename- disabled");
+        }
+    }
+}
+
 char* AP_Logger::get_log_directory(uint8_t instance) {
     return backends[instance]->_logging_directory;
 }

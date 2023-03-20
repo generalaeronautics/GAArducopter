@@ -448,6 +448,7 @@ public:
 
     void setup_mission_id(char* name, bool file_rename);
     char* get_log_directory(uint8_t instance);
+    void log_renaming_setup(bool value);
 
 protected:
 
