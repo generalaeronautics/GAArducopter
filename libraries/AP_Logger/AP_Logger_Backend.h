@@ -137,6 +137,7 @@ public:
     char* custom_log_name = nullptr;
     char* _logging_directory = nullptr;
     bool rename_logfile = false;
+    bool enable_renaming_logfile = false;
 
 protected:
 

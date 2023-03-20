@@ -1318,7 +1318,6 @@ void AP_Logger_File::io_timer(void)
 
     write_fd_semaphore.give();
 
-    bool enable_renaming_logfile = false; // =false - Renaming logfile funtionality disabled as of now
     if (custom_log_name != nullptr && _file_rename_status == 0) {
         if (rename_logfile && enable_renaming_logfile) {
             _file_rename_status = 1;
