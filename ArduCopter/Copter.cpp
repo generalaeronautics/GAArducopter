@@ -598,7 +598,8 @@ void Copter::one_hz_loop()
         // test features can only be enabled/disabled before arming
         uint32_t now = AP_HAL::millis();
         static uint32_t updated_test_features = 0;
-        if (updated_test_features == 0 || (now - updated_test_features > 3000)) { // updating every 3 seconds
+        // updating every 3 seconds
+        if ((updated_test_features == 0 || (now - updated_test_features > 3000))) {
             updated_test_features = now;
             copter.g2.sys_test_feature = (copter.g2.sys_test_feature <= 0) ? 0 : copter.g2.sys_test_feature;
             for (uint8_t bit_num = 0; bit_num < 15; bit_num++) {
@@ -607,12 +608,18 @@ void Copter::one_hz_loop()
                 {
                     case 0:
                         // enable/disable test feature - 1
+                        AP::logger().log_renaming_setup(enable_feature);
                         break;
                     case 1:
                         // enable/disable test feature - 2
+                        AP::gps().status_shift_decaying_setup(enable_feature);
                         break;
                     case 2:
                         // enable/disable test feature - 3
+                        AP::baro().use_baro_processed_setup(enable_feature);
+                        break;
+                    default:
+                        // do nothing
                         break;
                 }
             }
