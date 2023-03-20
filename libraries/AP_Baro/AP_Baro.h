@@ -167,6 +167,9 @@ public:
             }
         }
     } baro_data[2];
+    bool use_baro_processed_data = false;
+
+    void use_baro_processed_setup(bool value); // enables using the functionality
 
     // initialise the barometer object, loading backend drivers
     void init(void);

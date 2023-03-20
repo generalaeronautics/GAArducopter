@@ -875,7 +875,7 @@ void AP_Baro::update(void)
 #if HAL_BARO_WIND_COMP_ENABLED
                 corrected_pressure -= wind_pressure_correction(i);
 #endif
-                altitude = get_altitude_difference(sensors[i].ground_pressure, corrected_pressure);
+                altitude = use_baro_processed_data ? baro_data[i].get_altitude() : get_altitude_difference(sensors[i].ground_pressure, corrected_pressure);
             } else if (sensors[i].type == BARO_TYPE_WATER) {
                 //101325Pa is sea level air pressure, 9800 Pascal/ m depth in water.
                 //No temperature or depth compensation for density of water.
@@ -956,6 +956,13 @@ void AP_Baro::set_pressure_correction(uint8_t instance, float p_correction)
 {
     if (instance < _num_sensors) {
         sensors[instance].p_correction = p_correction;
+    }
+}
+
+void AP_Baro::use_baro_processed_setup(bool value) {
+    if (use_baro_processed_data != value) {
+        use_baro_processed_data = value;
+        use_baro_processed_data ? GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Test feature -Use processed baro data- enabled") : GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Test feature -Use processed baro data- disabled");
     }
 }
 
