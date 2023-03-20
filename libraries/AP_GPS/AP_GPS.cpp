@@ -2150,7 +2150,16 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning)
                 if (drivers[i]->enable_timeout_failsafe != enable_failsafe) {
                     drivers[i]->enable_timeout_failsafe = enable_failsafe;
                 }
-            }  
+            }
+        }
+    }
+}
+
+void AP_GPS::status_shift_decaying_setup(bool value) {
+    for (uint8_t i=0; i<num_instances; i++) {
+        if (drivers[i]->enable_status_shift_decay != value) {
+            drivers[i]->enable_status_shift_decay = value;
+            drivers[i]->enable_status_shift_decay ? GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Test feature -Status shift delta decay- enabled") : GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Test feature -Status shift delta decay- disabled");
         }
     }
 }
