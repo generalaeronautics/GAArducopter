@@ -2144,11 +2144,12 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning)
 
                 if (drivers[i]->enable_timeout_checks != enable_warning) {
                     drivers[i]->enable_timeout_checks = enable_warning;
-                    drivers[i]->enable_timeout_checks ? GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Enabled status/NMEA-msg timeout checks",i) : GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Disabled status/NMEA-msg timeout checks",i);
+                    drivers[i]->enable_timeout_checks ? GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Enabled status/NMEA-msg timeout checks",i+1) : GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Disabled status/NMEA-msg timeout checks",i+1);
                 }
 
                 if (drivers[i]->enable_timeout_failsafe != enable_failsafe) {
                     drivers[i]->enable_timeout_failsafe = enable_failsafe;
+                    drivers[i]->enable_timeout_failsafe ? GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Enabled status/NMEA-msg timeout failsafes",i+1) : GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Disabled status/NMEA-msg timeout failsafes",i+1);
                 }
             }
         }
