@@ -618,6 +618,10 @@ void Copter::one_hz_loop()
                         // enable/disable test feature - 3
                         AP::baro().use_baro_processed_setup(enable_feature);
                         break;
+                    case 3:
+                        // enable/disable gps warning messages
+                        enable_gps_warnings_setup(enable_feature);
+                        break;
                     default:
                         // do nothing
                         break;
