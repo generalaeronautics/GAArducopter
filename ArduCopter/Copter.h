@@ -228,7 +228,15 @@ public:
     int16_t armed_alt_cm = 0;
     void toggle_gain_reduc();
 
+    void enable_gps_warnings_setup(bool value) {
+    if (enable_gps_warnings != value) {
+        enable_gps_warnings = value;
+        enable_gps_warnings ? GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS timeout warnings enabled") : GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS timeout warnings disabled");
+    }
+}
+
 private:
+    bool enable_gps_warnings = false;
 
     // key aircraft parameters passed to multiple libraries
     AP_Vehicle::MultiCopter aparm;
