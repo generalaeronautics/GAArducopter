@@ -406,26 +406,26 @@ void Copter::failsafe_gps_on_event(uint8_t failsafe_type)
     // Conditions to deviate from desired_action
     if (!motors->armed()) {
         desired_action = Failsafe_Action_None;
-        gcs().send_text(MAV_SEVERITY_WARNING, "GPS (%s) Failsafe", fs_category);
+        gcs().send_text(MAV_SEVERITY_CRITICAL, "GPS (%s) Failsafe", fs_category);
 
     } else if (should_disarm_on_failsafe()) {
         // should immediately disarm when we're on the ground
         arming.disarm(AP_Arming::Method::GPSFAILSAFE);
         desired_action = Failsafe_Action_None;
-        gcs().send_text(MAV_SEVERITY_WARNING, "GPS (%s) Failsafe -> Disarming", fs_category);
+        gcs().send_text(MAV_SEVERITY_CRITICAL, "GPS (%s) Failsafe -> Disarming", fs_category);
 
     } else if (flightmode->is_landing() && ((battery.has_failsafed() && battery.get_highest_failsafe_priority() <= FAILSAFE_LAND_PRIORITY))) {
         // Allow landing to continue when battery failsafe requires it (not a user option)
-        gcs().send_text(MAV_SEVERITY_WARNING, "GPS (%s) + Battery Failsafe -> Continuing Landing", fs_category);
+        gcs().send_text(MAV_SEVERITY_CRITICAL, "GPS (%s) + Battery Failsafe -> Continuing Landing", fs_category);
         desired_action = Failsafe_Action_Land;
 
     } else if (flightmode->is_landing() && failsafe_option(FailsafeOption::CONTINUE_IF_LANDING)) {
         // Allow landing to continue when FS_OPTIONS is set to continue landing
-        gcs().send_text(MAV_SEVERITY_WARNING, "GPS (%s) Failsafe -> Continuing Landing", fs_category);
+        gcs().send_text(MAV_SEVERITY_CRITICAL, "GPS (%s) Failsafe -> Continuing Landing", fs_category);
         desired_action = Failsafe_Action_Land;
 
     } else {
-        gcs().send_text(MAV_SEVERITY_WARNING, "GPS (%s) Failsafe", fs_category);
+        gcs().send_text(MAV_SEVERITY_CRITICAL, "GPS (%s) Failsafe", fs_category);
     }
 
     // Call the failsafe action handler
