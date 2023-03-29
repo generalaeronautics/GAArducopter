@@ -2114,8 +2114,8 @@ AP_GPS &gps()
 
 };
 
-// whether to enable the timeout checks & also setting up other GPS parameters
-void AP_GPS::setup_gps_timeout(bool check_status)
+// whether to enable the "No GPS messages" timeout checks & also setting up timeout value (only for NMEA GPS)
+void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning)
 {
     for (uint8_t i=0; i<num_instances; i++) {
         if (drivers[i] != nullptr) {
@@ -2142,11 +2142,25 @@ void AP_GPS::setup_gps_timeout(bool check_status)
                     drivers[i]->fs_status_timeout_dur_ms = constrain_float(_fs_gps_status_timeout_sec,10,60)*1000; // constraining the parameter value within 10 & 60seconds
                 }
 
-                if (drivers[i]->enable_timeout_checks != check_status) {
-                    drivers[i]->enable_timeout_checks = check_status;
+                if (drivers[i]->enable_timeout_checks != enable_warning) {
+                    drivers[i]->enable_timeout_checks = enable_warning;
                     drivers[i]->enable_timeout_checks ? GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Enabled status/NMEA-msg timeout checks",i+1) : GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Disabled status/NMEA-msg timeout checks",i+1);
                 }
+
+                if (drivers[i]->enable_timeout_failsafe != enable_failsafe) {
+                    drivers[i]->enable_timeout_failsafe = enable_failsafe;
+                    drivers[i]->enable_timeout_failsafe ? GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Enabled status/NMEA-msg timeout failsafes",i+1) : GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Disabled status/NMEA-msg timeout failsafes",i+1);
+                }
             }
+        }
+    }
+}
+
+void AP_GPS::status_shift_decaying_setup(bool value) {
+    for (uint8_t i=0; i<num_instances; i++) {
+        if (drivers[i]->enable_status_shift_decay != value) {
+            drivers[i]->enable_status_shift_decay = value;
+            drivers[i]->enable_status_shift_decay ? GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Test feature -Status shift delta decay- enabled") : GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Test feature -Status shift delta decay- disabled");
         }
     }
 }

@@ -447,10 +447,22 @@ void Copter::update_batt_compass(void)
     }
 
     // enable no/redundant "NMEA GPS messages" timeout, after take-off
+    uint32_t now = AP_HAL::millis();
+    static uint32_t on_land_time_ms = 0;
+    static bool latch_it = false;
     if (copter.motors->armed() && !ap.land_complete) {
-        copter.gps.setup_gps_timeout(true);
+        float posD;
+        copter.ahrs.get_relative_position_D_home(posD);
+        if ((-posD > 3.0f) || (now - on_land_time_ms > 10000) || latch_it) {
+            latch_it = true;
+            copter.gps.setup_nmea_gps_timeout(true, true && enable_gps_warnings);
+        } else {
+            copter.gps.setup_nmea_gps_timeout(false, true && enable_gps_warnings);
+        }
     } else {
-        copter.gps.setup_gps_timeout(false);
+        on_land_time_ms = now;
+        latch_it = false;
+        copter.gps.setup_nmea_gps_timeout(true, false);
     }
 
     copter.barometer.rfnd_alt = copter.surface_tracking.get_valid_rangefinder_alt();
@@ -582,6 +594,40 @@ void Copter::one_hz_loop()
 #if FRAME_CONFIG != HELI_FRAME
         // set all throttle channel settings
         motors->set_throttle_range(channel_throttle->get_radio_min(), channel_throttle->get_radio_max());
+
+        // test features can only be enabled/disabled before arming
+        uint32_t now = AP_HAL::millis();
+        static uint32_t updated_test_features = 0;
+        // updating every 3 seconds
+        if ((updated_test_features == 0 || (now - updated_test_features > 3000))) {
+            updated_test_features = now;
+            copter.g2.sys_test_feature = (copter.g2.sys_test_feature <= 0) ? 0 : copter.g2.sys_test_feature;
+            for (uint8_t bit_num = 0; bit_num < 15; bit_num++) {
+                bool enable_feature = (int32_t)copter.g2.sys_test_feature & (int32_t)pow(2,bit_num);
+                switch (bit_num) 
+                {
+                    case 0:
+                        // enable/disable test feature - 1
+                        AP::logger().log_renaming_setup(enable_feature);
+                        break;
+                    case 1:
+                        // enable/disable test feature - 2
+                        AP::gps().status_shift_decaying_setup(enable_feature);
+                        break;
+                    case 2:
+                        // enable/disable test feature - 3
+                        AP::baro().use_baro_processed_setup(enable_feature);
+                        break;
+                    case 3:
+                        // enable/disable gps warning messages
+                        enable_gps_warnings_setup(enable_feature);
+                        break;
+                    default:
+                        // do nothing
+                        break;
+                }
+            }
+        }
 #endif
     }
 

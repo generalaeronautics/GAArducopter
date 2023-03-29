@@ -1126,6 +1126,11 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @Description: System Info 2
     AP_GROUPINFO("SYS_INFO_2", 54, ParametersG2, sys_info_2, 0), 
 
+    // @Param: SYS_TST_FETR
+    // @DisplayName: Bitmask to enable test features
+    // @Description: Enable Test Features
+    AP_GROUPINFO("SYS_TST_FTR", 55, ParametersG2, sys_test_feature, 0),
+
     AP_GROUPEND
 };
 

@@ -239,7 +239,7 @@ bool AP_GPS_NMEA::_have_new_message()
     // Performing (inelegant) GPS glitch detection, after a buffer of 10seconds since start-up and with enable_timeout_checks=true, 
     //                                              so that the GPS would get proper values before performing our timeout checks.
     // Logic: Assuming it is practically impossible to send a constant GPS (position, velocity or Heading) value continuously, even if the vehicle is static.  
-    if (enable_timeout_checks && (now > 10000)) {
+    if (now > 10000) {
         bool yaw_fs_trigger = false;
         bool pos_fs_trigger = false;
         bool vel_fs_trigger = false;
@@ -249,13 +249,19 @@ bool AP_GPS_NMEA::_have_new_message()
         // we have lost GPS position (value did not update for past timeout_dur_ms second)
             //state.have_xyz_position = false;
             static uint32_t msg_printed_time = 0;
-            if (msg_printed_time == 0 || (now - msg_printed_time > 3000)) {
+            if (enable_timeout_checks && (msg_printed_time == 0 || (now - msg_printed_time > 3000))) {
                 GCS_SEND_TEXT(MAV_SEVERITY_ALERT,"Switch to AltHold: GPSpos timeout");
                 msg_printed_time = now;
             }
 
-            if ((fs_msg_timeout_dur_ms > 0) && (now - _last_pos_changed_ms > fs_msg_timeout_dur_ms)) {
+            if (enable_timeout_failsafe && (fs_msg_timeout_dur_ms > 0) && (now - _last_pos_changed_ms > fs_msg_timeout_dur_ms)) {
                 pos_fs_trigger = true; // trigger Land
+                bool current_status = pos_fs_trigger;
+                static bool last_status = false;
+                if (!last_status && current_status) {
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPSpos timeout");
+                }
+                last_status = current_status;
             }
             //return false;
         }
@@ -265,13 +271,19 @@ bool AP_GPS_NMEA::_have_new_message()
             //state.have_xyz_velocities = false;
             //state.have_vertical_velocity = false;
             static uint32_t msg_printed_time = 0;
-            if (msg_printed_time == 0 || (now - msg_printed_time > 3000)) {
+            if (enable_timeout_checks && (msg_printed_time == 0 || (now - msg_printed_time > 3000))) {
                 GCS_SEND_TEXT(MAV_SEVERITY_ALERT,"Switch to AltHold: GPSvel timeout");
                 msg_printed_time = now;
             }
 
-            if ((fs_msg_timeout_dur_ms > 0) && (now - _last_vel_changed_ms > fs_msg_timeout_dur_ms)) {
+            if (enable_timeout_failsafe && (fs_msg_timeout_dur_ms > 0) && (now - _last_vel_changed_ms > fs_msg_timeout_dur_ms)) {
                 vel_fs_trigger = true; // trigger Land
+                bool current_status = vel_fs_trigger;
+                static bool last_status = false;
+                if (!last_status && current_status) {
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPSvel timeout");
+                }
+                last_status = current_status;
             }
             //return false;
         }
@@ -280,20 +292,32 @@ bool AP_GPS_NMEA::_have_new_message()
         // we have lost GPS yaw (value did not update for past timeout_dur_ms second)
             //state.have_gps_yaw = false;
             static uint32_t msg_printed_time = 0;
-            if (msg_printed_time == 0 || (now - msg_printed_time > 3000)) {
+            if (enable_timeout_checks && (msg_printed_time == 0 || (now - msg_printed_time > 3000))) {
                 GCS_SEND_TEXT(MAV_SEVERITY_ALERT,"Switch to AltHold: GPSyaw timeout");
                 msg_printed_time = now;
             }
                       
-            if ((fs_msg_timeout_dur_ms > 0) && (now - _last_yaw_changed_ms > fs_msg_timeout_dur_ms)) {
+            if (enable_timeout_failsafe && (fs_msg_timeout_dur_ms > 0) && (now - _last_yaw_changed_ms > fs_msg_timeout_dur_ms)) {
                 yaw_fs_trigger = true; // trigger RTL
+                bool current_status = yaw_fs_trigger;
+                static bool last_status = false;
+                if (!last_status && current_status) {
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPSyaw timeout");
+                }
+                last_status = current_status;
             }
             //return false;
         }
 
-        if ((_add_pos_delta == true) && (fs_status_timeout_dur_ms > 0) && (now - _last_gps_status_as_five_ms > fs_status_timeout_dur_ms)) {
+        if (enable_timeout_failsafe && _add_pos_delta && (fs_status_timeout_dur_ms > 0) && (now - _last_gps_status_as_five_ms > fs_status_timeout_dur_ms)) {
         // GPS status reduced from 5 to 4 and therefore, timeout check is being performed
             gps_status_fs_trigger = true; // trigger RTL
+            bool current_status = gps_status_fs_trigger;
+            static bool last_status = false;
+            if (!last_status && current_status) {
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPSstatus timeout");
+            }
+            last_status = current_status;
         }
 
         // handling Failsafe priority (therefore, prioritizes Landing over RTL mode)
@@ -374,6 +398,9 @@ bool AP_GPS_NMEA::_term_complete()
                     // state.location.alt  = _new_altitude;
                     // state.location.lat  = _new_latitude;
                     // state.location.lng  = _new_longitude;
+                    state.location.orig_lat = _new_latitude;
+                    state.location.orig_lng = _new_longitude;
+                    state.location.orig_alt = _new_altitude; 
                     state.num_sats      = _new_satellite_count;
                     state.hdop          = _new_hdop;
                     state.have_xyz_position = true;
@@ -403,7 +430,7 @@ bool AP_GPS_NMEA::_term_complete()
                         state.status = AP_GPS::GPS_OK_FIX_3D;
                         break;
                     }
-                    if (!is_equal(state.location.lat,_last_pos_lat) || !is_equal(state.location.lng,_last_pos_lng) || !is_equal(state.location.alt,_last_pos_alt)) {
+                    if (!is_equal(state.location.orig_lat,_last_pos_lat) || !is_equal(state.location.orig_lng,_last_pos_lng) || !is_equal(state.location.orig_alt,_last_pos_alt)) {
                         // Position has changed since last GGA message
                         _last_pos_changed_ms = now;
                     }
@@ -423,13 +450,29 @@ bool AP_GPS_NMEA::_term_complete()
                         state.location.delta_alt = 0;
                         _add_pos_delta = false;
                     }
+                    // decaying delta addition to zero (after a delay)
+                    if (_add_pos_delta && enable_status_shift_decay) {
+                        const uint32_t delay_to_decay_millisec = 5000;  // delay before decay starts
+                        const uint32_t decay_time_millisec = 10000;     // decay period
+                        if ((now - _last_gps_status_as_five_ms) >= delay_to_decay_millisec) {
+                            uint32_t _last_gps_status_as_five_ms_mod = _last_gps_status_as_five_ms + delay_to_decay_millisec;
+                            if ((now - _last_gps_status_as_five_ms_mod) <= decay_time_millisec) {
+                                // decays exponetially
+                                float factor = 1 - MIN(MAX(0.0f, (float)(now - _last_gps_status_as_five_ms_mod)/decay_time_millisec), 1.0f);
+                                state.location.delta_lat *= factor;
+                                state.location.delta_lng *= factor;
+                                state.location.delta_alt *= factor;
+                            } else {
+                                // completed decaying
+                                state.location.delta_lat = 0;
+                                state.location.delta_lng = 0;
+                                state.location.delta_alt = 0;
+                            }
+                        }
+                    }
                     state.location.lat = _new_latitude  - state.location.delta_lat;
                     state.location.lng = _new_longitude - state.location.delta_lng;
                     state.location.alt = _new_altitude  - state.location.delta_alt;                    
-                    
-                    state.location.orig_lat = _new_latitude;
-                    state.location.orig_lng = _new_longitude;
-                    state.location.orig_alt = _new_altitude;  
                     break;
                 case _GPS_SENTENCE_VTG:
                     _last_VTG_ms = now;

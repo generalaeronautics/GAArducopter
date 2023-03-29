@@ -658,9 +658,11 @@ AP_Int8     fs_cc_timeout;              // companion computer failsafe timeout (
 AP_Int8 enable_tkoff_gains_reduc;
 AP_Int16 gain_reduc_alt_max_cm;
 
-AP_Int32 vehicle_type_id;
-AP_Int32 sys_info_1;
-AP_Int32 sys_info_2;
+// for some reason any data entry greater than 24bits from any GCS does not work properly
+AP_Int32 vehicle_type_id; // 3 character ASCII code of the vehicle
+AP_Int16 sys_info_1;
+AP_Int16 sys_info_2;
+AP_Int16 sys_test_feature;
 
 };
 

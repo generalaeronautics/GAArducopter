@@ -59,7 +59,7 @@ public:
         bool initialised_alt;
 
         const float RATE_LIM_VAL_NORMAL     = 100;      // Pascals/second
-        const float RATE_LIM_VAL_RESTRICTED = 5;        // Pascals/second
+        const float RATE_LIM_VAL_RESTRICTED = 3.5;      // Pascals/second
         const float TRANSITION_TIMEOUT      = 3*1e6;    // slew-rate transition timeout in microseconds
         const float TRANSITION_ALT_START    = 85;       // slew-rate transition start altitude in cm
         const float TRANSITION_ALT_END      = 200;      // slew-rate transition end altitude in cm
@@ -167,6 +167,9 @@ public:
             }
         }
     } baro_data[2];
+    bool use_baro_processed_data = false;
+
+    void use_baro_processed_setup(bool value); // enables using the functionality
 
     // initialise the barometer object, loading backend drivers
     void init(void);
