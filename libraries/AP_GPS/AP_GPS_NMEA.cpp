@@ -51,20 +51,8 @@ bool AP_GPS_NMEA::read(void)
     int16_t numc;
     bool parsed = false;
 
-    numc = port->available();
-    while (numc--) {
-        char c = port->read();
-#ifdef AP_GPS_DEBUG_LOGGING_ENABLED
-        log_data((const uint8_t *)&c, 1);
-#endif
-        if (_decode(c)) {
-            parsed = true;
-        }
-    }
-
-    uint32_t now = AP_HAL::millis();
-    static uint32_t requested_RAWDATA_time_ms = 0;
-    if (now - requested_RAWDATA_time_ms > 2000) {
+    static uint32_t count = 0;
+    if (count%2 == 0) {
         // RAWDATA request
         port->write((uint8_t)0x02); // start of request
         port->write((uint8_t)0x00);
@@ -75,8 +63,19 @@ bool AP_GPS_NMEA::read(void)
         port->write((uint8_t)0x01);
         port->write((uint8_t)0x5b); // checksum (excludes start & end byte)
         port->write((uint8_t)0x03); // end of request
-        requested_RAWDATA_time_ms = now;
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Requested RAWDATA now");
+        count++;
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Requested RAWDATA now %lu", AP_HAL::millis());
+    }
+
+    numc = port->available();
+    while (numc--) {
+        char c = port->read();
+#ifdef AP_GPS_DEBUG_LOGGING_ENABLED
+        log_data((const uint8_t *)&c, 1);
+#endif
+        if (_decode(c)) {
+            parsed = true;
+        }
     }
 
 /*/////////////////////////////////////////////////////////
