@@ -61,6 +61,67 @@ bool AP_GPS_NMEA::read(void)
             parsed = true;
         }
     }
+
+    uint32_t now = AP_HAL::millis();
+    static uint32_t requested_RAWDATA_time_ms = 0;
+    if (now - requested_RAWDATA_time_ms > 2000) {
+        // RAWDATA request
+        port->write((uint8_t)0x02); // start of request
+        port->write((uint8_t)0x00);
+        port->write((uint8_t)0x56);
+        port->write((uint8_t)0x03);
+        port->write((uint8_t)0x01);
+        port->write((uint8_t)0x00);
+        port->write((uint8_t)0x01);
+        port->write((uint8_t)0x5b); // checksum (excludes start & end byte)
+        port->write((uint8_t)0x03); // end of request
+        requested_RAWDATA_time_ms = now;
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Requested RAWDATA now");
+    }
+
+/*/////////////////////////////////////////////////////////
+// copter_ga/libraries/AP_Beacon/AP_Beacon_Nooploop.cpp
+
+    port->write((uint8_t)0x54);
+    port->write((uint8_t)0);
+    port->write((uint8_t)1);
+    for (uint8_t i = 0; i < 124; i++) {
+        port->write((uint8_t)0); //manual states filled with any char, but in fact only 0 works
+    }
+    port->write((uint8_t)0x55);
+
+///////////////////////////////////////////////////////////
+// copter_ga/libraries/AP_Camera/AP_RunCam.cpp
+// void AP_RunCam::send_packet(Command command, uint8_t param)
+    
+    if (!uart) {
+        return;
+    }
+
+    uint8_t buffer[4];
+
+    bool have_param = param > 0 || command == 0x01;
+    uint8_t buffer_len = have_param ? 4 : 3;
+
+    buffer[0] = 0xCC;
+    buffer[1] = uint8_t(command);
+    if (have_param) {
+        buffer[2] = param;
+    }
+
+    uint8_t crc = 0;
+    for (uint8_t i = 0; i < buffer_len - 1; i++) {
+        crc = crc8_dvb_s2(crc, buffer[i]);
+    }
+
+    buffer[buffer_len - 1] = crc;
+
+    // send data if possible
+    port->write(buffer, buffer_len);
+    port->flush();
+
+/////////////////////////////////////////////////////////*/
+
     return parsed;
 }
 
@@ -148,9 +209,15 @@ bool AP_GPS_NMEA::_decode(char c)
                 }
                 _parity = (nibble_high << 4u) | nibble_low;
 
+#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LL = %i,%i", state.location.lat, state.location.lng);
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LLm = %0.9f,%0.9f", Latitude, Longitude);
+#else
                 GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LL = %li,%li", state.location.lat, state.location.lng);
                 GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LLm = %0.9lf,%0.9lf", Latitude, Longitude);
+#endif
                 GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Vels = %0.3f,%0.3f,%0.3f,%0.3f,%0.3f,%0.3f", navXdot, navYdot, navZdot, _vel_x, _vel_y, _vel_z);
+
                 valid_sentence = _term_complete();
             } else {
                 dropped_pbn_msg_count++;
