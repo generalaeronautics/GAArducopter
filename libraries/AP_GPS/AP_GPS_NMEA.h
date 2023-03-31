@@ -77,6 +77,7 @@ private:
         _GPS_SENTENCE_VEL = 200, // VEL Message from Trimble MB Two
         _GPS_SENTENCE_PBN = 230, // PBN Message from Trimble
         _GPS_SENTENCE_GST = 260,
+        _GPS_SENTENCE_RAWDATA = 300,
         _GPS_SENTENCE_TYPE_SHR = 10000, // SHR Message from Trimble
         _GPS_SENTENCE_OTHER = 0
     };
@@ -131,6 +132,11 @@ private:
     bool _sentence_done;                                        ///< set when a sentence has been fully decoded
     bool _have_gps_vel = false;
     bool _have_gps_yaw = false;
+
+    bool enable_RAWDATA_request = true;                         // enable requesting for RAWDATA info from Trimble BD992 module
+    bool _rawdata_requested = false;                            // requested RAWDATA info
+    bool _data_looks_like_rawdata = false;                      // verifying whether response is RAWDATA type 29
+    uint8_t _rawdata_message_length = 0;
 
     // The result of parsing terms within a message is stored temporarily until
     // the message is completely processed and the checksum validated.

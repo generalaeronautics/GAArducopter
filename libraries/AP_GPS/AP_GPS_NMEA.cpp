@@ -51,8 +51,9 @@ bool AP_GPS_NMEA::read(void)
     int16_t numc;
     bool parsed = false;
 
-    static uint32_t count = 0;
-    if (count%2 == 0) {
+    uint32_t now = AP_HAL::millis();
+    static uint32_t last_RAWDATA_request_ms = 0;
+    if (enable_RAWDATA_request && !_rawdata_requested && now - last_RAWDATA_request_ms > 100) {
         // RAWDATA request
         port->write((uint8_t)0x02); // start of request
         port->write((uint8_t)0x00);
@@ -63,8 +64,9 @@ bool AP_GPS_NMEA::read(void)
         port->write((uint8_t)0x01);
         port->write((uint8_t)0x5b); // checksum (excludes start & end byte)
         port->write((uint8_t)0x03); // end of request
-        count++;
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Requested RAWDATA now %lu", AP_HAL::millis());
+        last_RAWDATA_request_ms = now;
+        _rawdata_requested = true;
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Requested RAWDATA now");
     }
 
     numc = port->available();
@@ -130,7 +132,162 @@ bool AP_GPS_NMEA::_decode(char c)
 
     _sentence_length++;
 
+
+    // Checking for RAWDATA type 29 message
+    ////////////////////////////////////////////////////////////////////////////////////////////////////
+    static uint16_t bytes_checked = 0;
+    uint16_t computed_checksum = 0;
+    if (_sentence_type == _GPS_SENTENCE_RAWDATA) {
+        const uint8_t PBN_msg_contents = 12;
+        const uint8_t PBN_msg_byte_total = 56;
+        const uint8_t PBN_msg_byte_start[PBN_msg_contents]  = {0, 4, 8, 16, 24, 32, 36, 40, 44, 48, 52, 54};  // start byte location of each message in PBN sentence
+        const uint8_t PBN_msg_byte_length[PBN_msg_contents] = {4, 4, 8,  8,  8,  4,  4,  4,  4,  4,  2,  2}; // length of each message in PBN sentence
+        static unsigned char PBN_message_bytes[60];
+
+        computed_checksum ^= c;
+        PBN_message_bytes[_term_offset++] = c;
+        if (_term_offset == PBN_msg_byte_total) {
+            uint8_t msg_num = 0;
+            uint16_t checksum = 0;
+            uint32_t gpsmsec = 0, temp = 0;
+            float navXdot = 0, navYdot = 0, navZdot = 0;
+
+            msg_num = 1; // Milliseconds of the GPS week
+            for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
+                gpsmsec = (gpsmsec << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k];
+            }
+
+            msg_num = 7; // Velocity in ECEF-X (m/s)
+            temp = 0;
+            for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
+                temp = ((temp << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k]);
+            }
+            // navXdot = *((float*)&temp);
+
+            msg_num = 8; // Velocity in ECEF-Y (m/s)
+            temp = 0;
+            for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
+                temp = ((temp << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k]);
+            }
+            // navYdot = *((float*)&temp);
+
+            msg_num = 9; // Velocity in ECEF-Z (m/s)
+            temp = 0;
+            for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
+                temp = ((temp << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k]);
+            }
+            // navZdot = *((float*)&temp);
+
+            msg_num = 12; // The checksum term
+            for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
+                checksum = (checksum << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k];
+            }
+
+            static uint32_t dropped_pbn_msg_count = 0;
+            if (computed_checksum == checksum) {
+                // checksum matches
+                dropped_pbn_msg_count = 0;
+                _have_gps_vel = true;
+                double Latitude = state.location.lat/1e7/180*M_PI;
+                double Longitude = state.location.lng/1e7/180*M_PI;
+
+                _vel_x = navXdot*(-sinf(Latitude))*(cosf(Longitude)) + navYdot*(-sinf(Latitude))*(sinf(Longitude)) + navZdot*(cosf(Latitude));     // ECEF-XYZ to North velocity
+                _vel_y = navXdot*(-sinf(Longitude)) + navYdot*(cosf(Longitude));                                                                   // ECEF-XYZ to East velocity
+                _vel_z = -1*(navXdot*(cosf(Latitude))*(cosf(Longitude)) + navYdot*(cosf(Latitude))*(sinf(Longitude)) + navZdot*(sinf(Latitude)));  // ECEF-XYZ to Down velocity
+
+                // modifying to comply with _term_complete() function runs
+                _is_checksum_term = true;
+                _term[0] = '0'; 
+                _term[1] = '0';
+                uint8_t nibble_high = 0;
+                uint8_t nibble_low  = 0;
+                if (!hex_to_uint8(_term[0], nibble_high) || !hex_to_uint8(_term[1], nibble_low)) {
+                    return false;
+                }
+                _parity = (nibble_high << 4u) | nibble_low;
+
+#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LL = %i,%i", state.location.lat, state.location.lng);
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LLm = %0.9f,%0.9f", Latitude, Longitude);
+#else
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LL = %li,%li", state.location.lat, state.location.lng);
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LLm = %0.9lf,%0.9lf", Latitude, Longitude);
+#endif
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Vels = %0.3f,%0.3f,%0.3f", _vel_x, _vel_y, _vel_z);
+
+                valid_sentence = _term_complete();
+            } else {
+                dropped_pbn_msg_count++;
+                if (dropped_pbn_msg_count%10 == 5) {
+                    _have_gps_vel = false;
+#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%i RAWDATA messages dropped", dropped_pbn_msg_count);
+#else
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%li RAWDATA messages dropped", dropped_pbn_msg_count);
+#endif
+                }
+            }
+            return valid_sentence;
+        }
+        return valid_sentence; 
+
+        bytes_checked++;
+        if (bytes_checked < _rawdata_message_length) {
+            return valid_sentence;
+        }
+
+    } else if (_rawdata_requested) {
+        // RAWDATA type 29 message detection
+        switch (bytes_checked) 
+        {
+            case 0:
+                _data_looks_like_rawdata = c == (uint8_t)0x02;
+                break;
+            case 1:
+                _data_looks_like_rawdata = c == (uint8_t)0x08;
+                break;
+            case 2:
+                _data_looks_like_rawdata = c == (uint8_t)0x57;
+                break;
+            case 3:
+                _rawdata_message_length = (uint8_t)c;
+                break;
+            case 4:
+                _data_looks_like_rawdata = c == (uint8_t)0x07;
+                break;
+            default:
+                break;
+        }
+        if (_data_looks_like_rawdata) {
+            computed_checksum ^= c;
+            if (bytes_checked == 4) {
+                _term_number = _term_offset = 0;
+                _parity = 0;
+                _sentence_type = _GPS_SENTENCE_RAWDATA;
+                _is_checksum_term = false;
+                _gps_data_good = false;
+                _sentence_length = 1;
+                _sentence_done = false;
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "RAWDATA response received now; byte len = %u", _rawdata_message_length);
+                return valid_sentence;
+            } else {
+                bytes_checked++;
+            }
+        } else {
+            computed_checksum = 0;
+            _rawdata_message_length = 0;
+            bytes_checked = 0;
+        }
+    } else {
+        computed_checksum = 0;
+        _rawdata_message_length = 0;
+        bytes_checked = 0;
+    }
+    ////////////////////////////////////////////////////////////////////////////////////////////////////
+
+
     // NMEA-like messages processing
+    ////////////////////////////////////////////////////////////////////////////////////////////////////
     if (c != '$' && _sentence_type == _GPS_SENTENCE_PBN) { // if not a new sentence and if it is a PBN sentence
         const uint8_t PBN_msg_contents = 12;
         const uint8_t PBN_msg_byte_total = 56;
@@ -233,6 +390,7 @@ bool AP_GPS_NMEA::_decode(char c)
         }
         return valid_sentence; 
     }
+    ////////////////////////////////////////////////////////////////////////////////////////////////////    
 
     switch (c) {
     case ',': // term terminators
