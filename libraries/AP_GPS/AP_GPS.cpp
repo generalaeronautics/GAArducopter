@@ -1978,6 +1978,38 @@ void AP_GPS::Write_GPS(uint8_t i)
     uint32_t yaw_time_ms;
     gps_yaw_deg(i, yaw_deg, yaw_accuracy_deg, yaw_time_ms);
 
+    /*
+    /////////// method 1
+    uint64_t temp = 0b110101010000001010101000010010101011101010010000;
+    int8_t int_bits = 8, dec_bits = 40, multiplier = 1, comp_bits, shift_bits;
+    int32_t int_part = (int32_t)(temp >> dec_bits);
+    if ((int_part >> (int_bits-1)) == 0b1) {
+        comp_bits = 32 - int_bits;
+        shift_bits = comp_bits+1;
+        int_part = (int32_t)((~int_part << shift_bits) >> shift_bits);
+        multiplier = -1;
+        hal.console->printf("-ve num = %i (%i)\n", int_part, multiplier);
+    }
+    comp_bits = 64 - (int_bits+dec_bits);
+    shift_bits = int_bits+comp_bits; // since storing a sub 64-bit data as a 64-bit data, therefore bitwise operation should not cause any confusion
+    double dec_part = (float)((uint64_t)((temp << shift_bits) >> shift_bits))/pow(2,dec_bits);
+    double latitude = (int_part + dec_part);
+    hal.console->printf("%0.6lf; %i, (%f %f) %0.6f\n", latitude, (int32_t)(temp >> dec_bits), (float)((uint64_t)((temp << shift_bits) >> shift_bits)), 1/pow(2,dec_bits), (float)((uint64_t)((temp << int_bits) >> int_bits))/pow(2,dec_bits));
+
+    /////////// method 2
+    uint64_t temp = 0b11010000000100100000111101000000000011110110;
+    int8_t int_bits = 8, dec_bits = 40;
+    double latitude = (double)((uint64_t)(temp))/pow(2,dec_bits);
+    if (latitude > pow(2,int_bits-1)) {
+        hal.console->printf("-ve num => orig = %f \n", latitude);
+        latitude = latitude - pow(2,int_bits);
+    }
+    hal.console->printf("%0.6lf \n", latitude);
+
+    // 85 + 0.01038043074368033558130264282227 (11413404304/9.094947017729282379150390625e-13)
+    // 85 + 0.01038043074368033558130264282227 (11413404304/9.094947017729282379150390625e-13)
+    */
+
     const struct log_GPS pkt {
         LOG_PACKET_HEADER_INIT(LOG_GPS_MSG),
         time_us       : time_us,
