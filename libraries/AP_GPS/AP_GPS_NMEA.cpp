@@ -144,12 +144,12 @@ bool AP_GPS_NMEA::_decode(char c)
         const uint8_t RAW_msg_byte_split[RAW_msg_contents]  = {16, 32,  8,  8,  8,  9, 20, 11, 11, 11};  // integer|decimal split bit from start for each item in RAWDATA sentence
         static unsigned char RAW_message_bytes[300];
 
+        _term_offset++;
         if (_term_offset < _rawdata_message_length) {
-            computed_checksum ^= c;
+            computed_checksum += (uint8_t)c;
         }
         RAW_message_bytes[byte_number++] = c;
-        _term_offset++;
-        if (_term_offset == _rawdata_message_length+2 && c == 0x03) {
+        if (_term_offset == _rawdata_message_length+1 && c == 0x03) {
             uint8_t msg_num = 0, motion_state = 0, sats_num_used_in_solution = 0, int_bits = 0, dec_bits = 0;
             uint16_t checksum = 0, week_num = 0;
             uint32_t gpsmsec = 0;
@@ -322,10 +322,13 @@ bool AP_GPS_NMEA::_decode(char c)
                 _data_looks_like_rawdata = c == (uint8_t)0x07;
                 break;
             default:
+                _data_looks_like_rawdata = false;
                 break;
         }
         if (_data_looks_like_rawdata) {
-            computed_checksum ^= c;
+            if (byte_number != 0) {
+                computed_checksum += (uint8_t)c;
+            }
             if (byte_number == 4) {
                 _term_number = _term_offset = 0;
                 _parity = 0;

@@ -1978,7 +1978,213 @@ void AP_GPS::Write_GPS(uint8_t i)
     uint32_t yaw_time_ms;
     gps_yaw_deg(i, yaw_deg, yaw_accuracy_deg, yaw_time_ms);
 
-    /*
+    /* 
+    /// Finalized method-2: Its testing
+    static uint16_t inc = 0;   
+    uint8_t tempppp[] = {0x02, 0x08, 0x57, 0x0C, 0x0C, 0x11, 0x00, 0x00, 0x00, 0xA4, 0x02, 0x68, 0x02, 0x2C, 0x02, 0xC6, 0x8C, 0x03, 0x02, 0x08, 0x57, 0x87, 0x07, 0x11, 0x06, 0x00, 0x0F, 0x08, 0xCD, 0x0C, 0xAD, 0x50, 0xC8, 0x00, 0x13, 0x07, 0x23, 0x14, 0x05, 0x0B, 0x00, 0x35, 0x0D, 0x01, 0x20, 0xF4, 0x00, 0xF6, 0x26, 0xD7, 0x37, 0x3F, 0x28, 0x44, 0x00, 0x33, 0xF3, 0x12, 0x00, 0x03, 0x5D, 0xFC, 0xFF, 0xF4, 0x8B, 0xD0, 0xFF, 0xEF, 0xDC, 0x01, 0x01, 0xAC, 0x3B, 0x12, 0xFF, 0xFF, 0x10, 0x03, 0x00, 0x22, 0x00, 0x2E, 0x00, 0x24, 0x05, 0x48, 0x10, 0x5E, 0x17, 0x1E, 0x59, 0xCB, 0x01, 0x05, 0x05, 0x10, 0x22, 0xD6, 0xDA, 0x3A, 0x13, 0x00, 0x42, 0x0C, 0x00, 0x00, 0x0B, 0x00, 0x42, 0x0E, 0x00, 0x42, 0x06, 0x00, 0x42, 0x04, 0x02, 0x00, 0x14, 0x00, 0x42, 0x05, 0x00, 0x42, 0xC3, 0x04, 0x00, 0x11, 0x00, 0x42, 0xC7, 0x04, 0x00, 0xC2, 0x04, 0x00, 0x10, 0x02, 0x00, 0x12, 0x02, 0x00, 0x03, 0x02, 0x00, 0x0F, 0x02, 0x00, 0x89, 0x01, 0x00, 0x7F, 0x01, 0x00, 0x80, 0x01, 0x00, 0x08, 0x03};
+    char c = tempppp[inc++];
+    {
+    static bool _data_looks_like_rawdata = false, _rawdata_requested = true;
+    static uint16_t _term_offset = 0, _sentence_type = 0, _rawdata_message_length = 0;
+    static uint16_t byte_number = 0;
+    static uint8_t computed_checksum = 0;
+    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "C[%u] = %02x; checksum = %u", inc-1, c, computed_checksum);
+    if (_sentence_type == 20) {
+        const uint8_t RAW_msg_contents = 10;
+        const uint8_t RAW_msg_byte_start[RAW_msg_contents]  = {9,  11, 15, 17, 24, 30, 36, 40, 44, 48};  // start byte location of each message in RAWDATA sentence
+        const uint8_t RAW_msg_byte_length[RAW_msg_contents] = {2,   4,  1,  1,  6,  6,  4,  4,  4,  4};  // length of each message in RAWDATA sentence
+        const uint8_t RAW_msg_byte_split[RAW_msg_contents]  = {16, 32,  8,  8,  8,  9, 20, 11, 11, 11};  // integer|decimal split bit from start for each item in RAWDATA sentence
+        static unsigned char RAW_message_bytes[300];
+
+        _term_offset++;
+        if (_term_offset < _rawdata_message_length) {
+            computed_checksum += (uint8_t)c;
+        }
+        RAW_message_bytes[byte_number++] = c;
+
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "RAWDATA message storing for b[%u] = %02x; _term_offset = %u", byte_number-1, c, _term_offset);
+        if (_term_offset == _rawdata_message_length+1 && c == 0x03) {
+            uint8_t msg_num = 0, motion_state = 0, sats_num_used_in_solution = 0, int_bits = 0, dec_bits = 0;
+            uint16_t checksum = 0, week_num = 0;
+            uint32_t gpsmsec = 0;
+            uint64_t temp = 0;
+            double temp_val = 0.0f, latitude = 0.0f, longitude = 0.0f, altitude = 0.0f, north_vel = 0.0f, east_vel = 0.0f, up_vel = 0.0f;
+
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "RAWDATA message processing started");
+            msg_num = 1; // Week number
+            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                week_num = (week_num << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
+            }
+
+            msg_num = 2; // Milliseconds of the GPS week
+            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                gpsmsec = (gpsmsec << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
+            }
+
+            msg_num = 3; // Receiver Motion State
+            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                motion_state = (motion_state << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
+            }
+
+            msg_num = 4; // Number of satellites used in the solution
+            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                sats_num_used_in_solution = (sats_num_used_in_solution << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
+            }
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "wn = %u, gpsm = %u, mot_state = %u, suins = %u", week_num, gpsmsec, motion_state, sats_num_used_in_solution);
+
+            msg_num = 5; // Latitude
+            temp = 0;
+            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                temp = ((temp << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+            }
+            int_bits = RAW_msg_byte_split[msg_num-1];
+            dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
+            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+            if (temp_val > pow(2,int_bits-1)) {
+                temp_val = temp_val - pow(2,int_bits);
+            }
+            latitude = temp_val;
+
+            msg_num = 6; // Longitude
+            temp = 0;
+            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                temp = ((temp << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+            }
+            int_bits = RAW_msg_byte_split[msg_num-1];
+            dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
+            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+            if (temp_val > pow(2,int_bits-1)) {
+                temp_val = temp_val - pow(2,int_bits);
+            }
+            longitude = temp_val;
+
+            msg_num = 7; // Altitude
+            temp = 0;
+            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                temp = ((temp << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+            }
+            int_bits = RAW_msg_byte_split[msg_num-1];
+            dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
+            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+            if (temp_val > pow(2,int_bits-1)) {
+                temp_val = temp_val - pow(2,int_bits);
+            }
+            altitude = temp_val;
+
+            msg_num = 8; // North velocity
+            temp = 0;
+            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                temp = ((temp << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+            }
+            int_bits = RAW_msg_byte_split[msg_num-1];
+            dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
+            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+            if (temp_val > pow(2,int_bits-1)) {
+                temp_val = temp_val - pow(2,int_bits);
+            }
+            north_vel = temp_val;
+
+            msg_num = 9; // East velocity
+            temp = 0;
+            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                temp = ((temp << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+            }
+            int_bits = RAW_msg_byte_split[msg_num-1];
+            dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
+            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+            if (temp_val > pow(2,int_bits-1)) {
+                temp_val = temp_val - pow(2,int_bits);
+            }
+            east_vel = temp_val;
+
+            msg_num = 10; // Up velocity
+            temp = 0;
+            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                temp = ((temp << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+            }
+            int_bits = RAW_msg_byte_split[msg_num-1];
+            dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
+            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+            if (temp_val > pow(2,int_bits-1)) {
+                temp_val = temp_val - pow(2,int_bits);
+            }
+            up_vel = temp_val;
+
+            // The checksum term
+            checksum = RAW_message_bytes[_rawdata_message_length+4];
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "chk = %u, comp_chk = %u", checksum, computed_checksum);
+            
+            static uint32_t dropped_raw_msg_count = 0;
+            if (computed_checksum == checksum) {
+                // checksum matches
+                dropped_raw_msg_count = 0;
+
+#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LL = %0.9f,%0.9f", latitude, longitude);
+#else
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LL = %0.9lf,%0.9lf", latitude, longitude);
+#endif
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "HVels = %0.3f,%0.3f,%0.3f,%0.3f", altitude, north_vel, east_vel, up_vel);
+            } else {
+                dropped_raw_msg_count++;
+                if (dropped_raw_msg_count%10 == 5) {
+#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%i RAWDATA messages dropped", dropped_raw_msg_count);
+#else
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%li RAWDATA messages dropped", dropped_raw_msg_count);
+#endif
+                }
+            }
+            _sentence_type = 0;
+            _rawdata_requested = false;
+        }
+
+    } else if (true) {
+        // RAWDATA type 29 message detection
+        switch (byte_number) 
+        {
+            case 0:
+                _data_looks_like_rawdata = c == (uint8_t)0x02;
+                break;
+            case 1:
+                _data_looks_like_rawdata = c == (uint8_t)0x08;
+                break;
+            case 2:
+                _data_looks_like_rawdata = c == (uint8_t)0x57;
+                break;
+            case 3:
+                _rawdata_message_length = (uint8_t)c;
+                break;
+            case 4:
+                _data_looks_like_rawdata = c == (uint8_t)0x07;
+                break;
+            default:
+                _data_looks_like_rawdata = false;
+                break;
+        }
+        if (_data_looks_like_rawdata) {
+            if (byte_number != 0) {
+                computed_checksum += (uint8_t)c;
+            }
+            if (byte_number == 4) {
+                _sentence_type = 20;
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "RAWDATA response received now; byte len = %u %u", _rawdata_message_length, (uint8_t)_rawdata_requested);
+                byte_number++;
+            } else {
+                byte_number++;
+            }
+        } else {
+            computed_checksum = 0;
+            _rawdata_message_length = 0;
+            byte_number = 0;
+        }
+    } else {
+        computed_checksum = 0;
+        _rawdata_message_length = 0;
+        byte_number = 0;
+    }
+    }
+
     /////////// method 1
     uint64_t temp = 0b110101010000001010101000010010101011101010010000;
     int8_t int_bits = 8, dec_bits = 40, multiplier = 1, comp_bits, shift_bits;
