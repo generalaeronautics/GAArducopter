@@ -9,6 +9,70 @@ This document includes highlights of custom changes done over and above 4.1.1 fo
 ============================================================================================================
 
 
+GA Copter 4.1.1 v10
+------------------------------------------------------------------------------------------------------------
+Functionality:
+1. In basic Rangefinder measurements checks after take-off: Increased the allowed altitude error between 
+    Rangefinder-Alt & EKF-estimated-Alt (from 0.5meters) to 1.5meters.
+2. Mission-ID info for each log is now stored in a TXT file having the same filename as the log BIN file.
+	This log info can be requested using GA_GET_PARAM_EXT mavlink message as,
+	 a. To request for Mission-ID info, use  Param_ID:		"FCS_LOG_INFO_MIS_ID"
+											 Param_aux_ID1:	[LOG_ID_of_required_logfile]
+	 b. To request for log-size info, use 	 Param_ID:		"FCS_LOG_INFO_SIZE"
+											 Param_aux_ID1:	[LOG_ID_of_required_logfile]
+	 c. To request for log-time info, use 	 Param_ID:		"FCS_LOG_INFO_TIME"
+											 Param_aux_ID1:	[LOG_ID_of_required_logfile]
+		Note: 1. 'Param_aux_ID2' can be kept blank for all the above requests.
+			  2. All these messages are only active while in disarmed status, 
+			  	  to prevent affecting any file-read/write access.
+3. Yaw message timeout Failsafe now triggers RTL instead of LAND
+	Note: This Failsafe is triggered only if the system is not in AltHold mode
+4. After arming the vehicle, "Mission_ID", "Log timestamp", "Drone_ID", "UUID" & "CC_Version" (if available) 
+    are shown in messages
+5. Added logging of surface-tracking health & offsets as 'SURF'
+6. Added logging of secondary AHRS info as 'AH2I'
+7. Original (uncorrected) GPS Latitude, Longitude and Altitude data is also logged in 'GPD'
+8. Only in MAVC logs, and only while logging, the 'current' & 'autocontinue' variables are used to store the 
+	sender's sysid & compid
+9. Added parameters to store Vehicle_type and some other extra data
+	a. SYS_VEH_TYPE : GA Vehicle type => String data as ASCII (max. 3 characters)
+	b. SYS_INFO_1   : Can store any information related to the Vehicle/System => Numeric data (16bit)
+	c. SYS_INFO_2   : Can store any information related to the Vehicle/System => Numeric data (16bit)
+	d. SYS_TST_FTR  : Test feature bitmask (enable/disable 15 test features)
+10. Following MAVLink message is added (in the MAVLink submodule currently linked to GA’s MAVLink repo):
+	a. Message ID = 7006; Name = GA_GET_PARAM_EXT
+Prototype feature:
+11. (TST_FTR 3) The Baro data is rate-limited to prevent sudden dips in pressure which is observed both 
+	 during take-off & landing. Pressure data is rate-limited during these mentioned scenarios.
+		Note: This implementation does not affect any existing functionality, as only the required 
+			   processing is done and then logged as 'BARM'.
+Temporarily disabled: 
+12. Added mandatory GPS yaw pre-arm check (compared with Compass heading)
+     The allowed yaw deviation between GPS heading & Compass heading is set using the parameter
+     "GPS_ARM_YAW_BIAS" : here, =-1 disables the check; >0 enables the check
+		Note: "GPS_ARM_YAW_BIAS" : is the allowed error in degrees between GPS heading & Compass/DCM heading
+			   during the pre-arm check. 
+			   Range is [10,120]deg.
+    Parameter-wise, this functionlaity is temporarily disabled (i.e. GPS_ARM_YAW_BIAS setup = -1), due to 
+	 compass calibration requirement. Will be enabled in the near future.
+13. (Code-wise disabled; TST_FTR 2) The delta value (added to smooth out jumps due to GPS status 
+	 switch from 5->4) will slowly decay to zero in under 10 seconds after a delay of 5 seconds
+14. (Code-wise disabled; TST_FTR 1) The 'ArduPilot log renaming' functionality that was introduced in v9
+
+Parameter:
+1. Appended some more (non-critical but required) parameters to param_file.param
+2. Added: 	 COMPASS_USE  -> 0
+		  	 COMPASS_USE2 -> 0
+		  	 COMPASS_USE3 -> 0
+			 GPS_ARM_YAW_BIAS -> -1 (disabled, but mostly found to be <50deg.)
+			 SYS_VEH_TYPE -> 756583 (ASCII code for "KAS")			
+3. Modified: GPS_MSG_TIMEOUT -> 3 (this setup avoids 70% of the common yaw-timeout occurences)
+			 SERIAL0_BAUD -> 921
+			 SERIAL2_BAUD -> 921
+			 SR0_POSITION -> 50
+			 SR1_POSITION -> 50
+
+
 GA Copter 4.1.1 v9
 ------------------------------------------------------------------------------------------------------------
 Functionality:
