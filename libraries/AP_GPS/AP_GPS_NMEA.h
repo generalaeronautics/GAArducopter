@@ -82,6 +82,15 @@ private:
         _GPS_SENTENCE_OTHER = 0
     };
 
+    int64_t power(int32_t a, int32_t b) {
+        int64_t value = 1;
+        if (b != 0) {
+            for (int32_t i = 0; i < b; i++) {
+                value *= a;
+            }
+        }
+        return value;
+    }
     /// Update the decode state machine with a new character
     ///
     /// @param	c		The next character in the NMEA input stream
