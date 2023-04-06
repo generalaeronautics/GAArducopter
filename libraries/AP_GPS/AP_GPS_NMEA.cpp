@@ -66,7 +66,6 @@ bool AP_GPS_NMEA::read(void)
         port->write((uint8_t)0x03); // end of request
         last_RAWDATA_request_ms = now;
         _rawdata_requested = true;
-        //GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Requested RAWDATA now");
     }
 
     numc = port->available();
@@ -79,49 +78,6 @@ bool AP_GPS_NMEA::read(void)
             parsed = true;
         }
     }
-
-/*/////////////////////////////////////////////////////////
-// copter_ga/libraries/AP_Beacon/AP_Beacon_Nooploop.cpp
-
-    port->write((uint8_t)0x54);
-    port->write((uint8_t)0);
-    port->write((uint8_t)1);
-    for (uint8_t i = 0; i < 124; i++) {
-        port->write((uint8_t)0); //manual states filled with any char, but in fact only 0 works
-    }
-    port->write((uint8_t)0x55);
-
-///////////////////////////////////////////////////////////
-// copter_ga/libraries/AP_Camera/AP_RunCam.cpp
-// void AP_RunCam::send_packet(Command command, uint8_t param)
-    
-    if (!uart) {
-        return;
-    }
-
-    uint8_t buffer[4];
-
-    bool have_param = param > 0 || command == 0x01;
-    uint8_t buffer_len = have_param ? 4 : 3;
-
-    buffer[0] = 0xCC;
-    buffer[1] = uint8_t(command);
-    if (have_param) {
-        buffer[2] = param;
-    }
-
-    uint8_t crc = 0;
-    for (uint8_t i = 0; i < buffer_len - 1; i++) {
-        crc = crc8_dvb_s2(crc, buffer[i]);
-    }
-
-    buffer[buffer_len - 1] = crc;
-
-    // send data if possible
-    port->write(buffer, buffer_len);
-    port->flush();
-
-/////////////////////////////////////////////////////////*/
 
     return parsed;
 }
@@ -183,9 +139,9 @@ bool AP_GPS_NMEA::_decode(char c)
             }
             int_bits = RAW_msg_byte_split[msg_num-1];
             dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
-            temp_val = (double)((uint64_t)(temp))/power(2,dec_bits);
-            if (temp_val > power(2,int_bits-1)) {
-                temp_val = temp_val - power(2,int_bits);
+            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+            if (temp_val > pow(2,int_bits-1)) {
+                temp_val = temp_val - pow(2,int_bits);
             }
             latitude = temp_val;
 
@@ -196,9 +152,9 @@ bool AP_GPS_NMEA::_decode(char c)
             }
             int_bits = RAW_msg_byte_split[msg_num-1];
             dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
-            temp_val = (double)((uint64_t)(temp))/power(2,dec_bits);
-            if (temp_val > power(2,int_bits-1)) {
-                temp_val = temp_val - power(2,int_bits);
+            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+            if (temp_val > pow(2,int_bits-1)) {
+                temp_val = temp_val - pow(2,int_bits);
             }
             longitude = temp_val;
 
@@ -209,9 +165,9 @@ bool AP_GPS_NMEA::_decode(char c)
             }
             int_bits = RAW_msg_byte_split[msg_num-1];
             dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
-            temp_val = (double)((uint64_t)(temp))/power(2,dec_bits);
-            if (temp_val > power(2,int_bits-1)) {
-                temp_val = temp_val - power(2,int_bits);
+            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+            if (temp_val > pow(2,int_bits-1)) {
+                temp_val = temp_val - pow(2,int_bits);
             }
             altitude = temp_val;
 
@@ -222,9 +178,9 @@ bool AP_GPS_NMEA::_decode(char c)
             }
             int_bits = RAW_msg_byte_split[msg_num-1];
             dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
-            temp_val = (double)((uint64_t)(temp))/power(2,dec_bits);
-            if (temp_val > power(2,int_bits-1)) {
-                temp_val = temp_val - power(2,int_bits);
+            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+            if (temp_val > pow(2,int_bits-1)) {
+                temp_val = temp_val - pow(2,int_bits);
             }
             north_vel = temp_val;
 
@@ -235,9 +191,9 @@ bool AP_GPS_NMEA::_decode(char c)
             }
             int_bits = RAW_msg_byte_split[msg_num-1];
             dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
-            temp_val = (double)((uint64_t)(temp))/power(2,dec_bits);
-            if (temp_val > power(2,int_bits-1)) {
-                temp_val = temp_val - power(2,int_bits);
+            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+            if (temp_val > pow(2,int_bits-1)) {
+                temp_val = temp_val - pow(2,int_bits);
             }
             east_vel = temp_val;
 
@@ -248,9 +204,9 @@ bool AP_GPS_NMEA::_decode(char c)
             }
             int_bits = RAW_msg_byte_split[msg_num-1];
             dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
-            temp_val = (double)((uint64_t)(temp))/power(2,dec_bits);
-            if (temp_val > power(2,int_bits-1)) {
-                temp_val = temp_val - power(2,int_bits);
+            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+            if (temp_val > pow(2,int_bits-1)) {
+                temp_val = temp_val - pow(2,int_bits);
             }
             up_vel = temp_val;
 
@@ -280,16 +236,11 @@ bool AP_GPS_NMEA::_decode(char c)
                 _parity = (nibble_high << 4u) | nibble_low;
 
 #if CONFIG_HAL_BOARD == HAL_BOARD_SITL
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LL = %0.9f,%0.9f", latitude, longitude);
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LLH = %0.9f,%0.9f,%0.3f", latitude, longitude, altitude);
 #else
-                //GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LLH = %0.9lf,%0.9lf,%0.3f", latitude, longitude, altitude);
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LLH = %0.9lf,%0.9lf,%0.3f", latitude, longitude, altitude);
 #endif
-                //GCS_SEND_TEXT(MAV_SEVERITY_INFO, "HVels = %0.3f,%0.3f,%0.3f,%0.3f", altitude, _vel_x, _vel_y, _vel_z);
-                if (false) {
-                    latitude = latitude;
-                    longitude = longitude;
-                    altitude = altitude;
-                }
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "HVels = %0.3f,%0.3f,%0.3f", _vel_x, _vel_y, _vel_z);
 
                 valid_sentence = _term_complete();
             } else {
@@ -343,7 +294,6 @@ bool AP_GPS_NMEA::_decode(char c)
                 _gps_data_good = false;
                 _sentence_length = 1;
                 _sentence_done = false;
-                //GCS_SEND_TEXT(MAV_SEVERITY_INFO, "RAWDATA response now %lu; byte len = %u", AP_HAL::millis(), _rawdata_message_length);
                 byte_number++;
                 return valid_sentence;
             } else {
@@ -731,7 +681,6 @@ bool AP_GPS_NMEA::_term_complete()
                 uint32_t now = AP_HAL::millis();
                 switch (_sentence_type) {
                 case _GPS_SENTENCE_RMC:
-                    //GCS_SEND_TEXT(MAV_SEVERITY_INFO, "RMC message");
                     _last_RMC_ms = now;
                     //time                        = _new_time;
                     //date                        = _new_date;
@@ -747,7 +696,6 @@ bool AP_GPS_NMEA::_term_complete()
                     // }
                     break;
                 case _GPS_SENTENCE_GGA:
-                    //GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GGA message");
                     _last_GGA_ms = now;
                     _last_pos_lat = state.location.lat;
                     _last_pos_lng = state.location.lng;
@@ -815,7 +763,6 @@ bool AP_GPS_NMEA::_term_complete()
                     state.location.orig_alt = _new_altitude;  
                     break;
                 case _GPS_SENTENCE_VTG:
-                    //GCS_SEND_TEXT(MAV_SEVERITY_INFO, "VTG message");
                     _last_VTG_ms = now;
                     state.ground_speed  = _new_speed*0.01f;
                     state.ground_course = wrap_360(_new_course*0.01f);
@@ -825,8 +772,6 @@ bool AP_GPS_NMEA::_term_complete()
                     // VTG has no fix indicator, can't change fix status
                     break;
                 case _GPS_SENTENCE_HDT:
-                    //GCS_SEND_TEXT(MAV_SEVERITY_INFO, "HDT message");
-                    FALLTHROUGH;
                 case _GPS_SENTENCE_THS:
                     if(_have_gps_yaw){
                         if (wrap_360(_new_gps_yaw*0.01f) >= 0) {
@@ -851,8 +796,6 @@ bool AP_GPS_NMEA::_term_complete()
                     break;
                 case _GPS_SENTENCE_PBN:
                 case _GPS_SENTENCE_RAWDATA:
-                    //GCS_SEND_TEXT(MAV_SEVERITY_INFO, "RAWDATA message");
-                    FALLTHROUGH;
                 case _GPS_SENTENCE_VEL:
                     if(_have_gps_vel){
                         _last_vel_x = state.velocity.x;
