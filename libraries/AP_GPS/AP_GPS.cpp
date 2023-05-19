@@ -415,6 +415,13 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("_ARM_YAW_BIAS", 36, AP_GPS, _prearm_yaw_bias, 60),
 
+    // @Param: _TYPE_BD992
+    // @DisplayName: Enable BD992 GPS type messages
+    // @Description: When set, i.e. _enable_bd992_rawdata > 0, allows RAWDATA request and response processing
+    // @Values: 0:Disabled, 1:Enabled
+    // @User: Advanced
+    AP_GROUPINFO("_BD992_MSG_EN", 37, AP_GPS, _enable_bd992_messages, 0),
+
     AP_GROUPEND
 };
 
@@ -2159,6 +2166,10 @@ void AP_GPS::setup_gps_timeout(bool check_status)
                 if (drivers[i]->enable_timeout_checks != check_status) {
                     drivers[i]->enable_timeout_checks = check_status;
                     drivers[i]->enable_timeout_checks ? GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Enabled status/NMEA-msg timeout checks",i+1) : GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Disabled status/NMEA-msg timeout checks",i+1);
+                }
+
+                if (drivers[i]->enable_RAWDATA_request != _enable_bd992_messages) {
+                    drivers[i]->enable_RAWDATA_request = _enable_bd992_messages;
                 }
             }
         }

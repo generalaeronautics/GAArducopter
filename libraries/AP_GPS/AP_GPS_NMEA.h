@@ -133,7 +133,6 @@ private:
     bool _have_gps_vel = false;
     bool _have_gps_yaw = false;
 
-    bool enable_RAWDATA_request = true;                         // enable requesting for RAWDATA info from Trimble BD992 module
     bool _rawdata_requested = false;                            // requested RAWDATA info
     bool _data_looks_like_rawdata = false;                      // verifying whether response is RAWDATA type 29
     uint8_t _rawdata_message_length = 0;

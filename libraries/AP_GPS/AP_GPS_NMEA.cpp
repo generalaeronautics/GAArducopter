@@ -53,7 +53,7 @@ bool AP_GPS_NMEA::read(void)
 
     uint32_t now = AP_HAL::millis();
     static uint32_t last_RAWDATA_request_ms = 0;
-    if (enable_RAWDATA_request && !_rawdata_requested && now - last_RAWDATA_request_ms > 100) {
+    if (enable_RAWDATA_request && !_rawdata_requested && (now - last_RAWDATA_request_ms) > 80) {
         // RAWDATA request
         port->write((uint8_t)0x02); // start of request
         port->write((uint8_t)0x00);
@@ -66,6 +66,10 @@ bool AP_GPS_NMEA::read(void)
         port->write((uint8_t)0x03); // end of request
         last_RAWDATA_request_ms = now;
         _rawdata_requested = true;
+    } else if (_rawdata_requested && _sentence_type != _GPS_SENTENCE_RAWDATA && (now - last_RAWDATA_request_ms) > 240) {
+        // have been waiting too long for a RAWDATA response, 
+        // therefore initiate a new request by resetting the flag to false
+        _rawdata_requested = false;
     }
 
     numc = port->available();
@@ -220,9 +224,9 @@ bool AP_GPS_NMEA::_decode(char c)
                 _have_gps_vel = true;
                 _gps_data_good = true;
 
-                _vel_x = north_vel;  // ECEF-XYZ to North velocity
-                _vel_y = east_vel;   // ECEF-XYZ to East velocity
-                _vel_z = -1*up_vel;  // ECEF-XYZ to Down velocity
+                _vel_x = north_vel;  // North velocity
+                _vel_y = east_vel;   // East velocity
+                _vel_z = -1*up_vel;  // Down velocity
 
                 // modifying to comply with _term_complete() function runs
                 _is_checksum_term = true;
@@ -235,12 +239,11 @@ bool AP_GPS_NMEA::_decode(char c)
                 }
                 _parity = (nibble_high << 4u) | nibble_low;
 
-#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LLH = %0.9f,%0.9f,%0.3f", latitude, longitude, altitude);
-#else
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LLH = %0.9lf,%0.9lf,%0.3f", latitude, longitude, altitude);
-#endif
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "HVels = %0.3f,%0.3f,%0.3f", _vel_x, _vel_y, _vel_z);
+                if (false) { // this 'if' part is to avoid "variables are not used" compiler error
+                    latitude = latitude;
+                    longitude = longitude;
+                    altitude = altitude;
+                }
 
                 valid_sentence = _term_complete();
             } else {
@@ -256,6 +259,11 @@ bool AP_GPS_NMEA::_decode(char c)
             }
             _sentence_type = _GPS_SENTENCE_OTHER;
             _rawdata_requested = false;
+        } else if (_term_offset > _rawdata_message_length+1) {
+            // abort RAWDATA processing
+            // because, sentence length has gone beyond the defined length and still End of Transmission byte (0x03) is yet to be received
+            _sentence_type = _GPS_SENTENCE_OTHER;
+            _rawdata_requested = false;
         }
         return valid_sentence; 
 
@@ -267,7 +275,8 @@ bool AP_GPS_NMEA::_decode(char c)
                 _data_looks_like_rawdata = c == (uint8_t)0x02;
                 break;
             case 1:
-                _data_looks_like_rawdata = c == (uint8_t)0x08;
+                _data_looks_like_rawdata = true; // because sometimes GPS reply status comes as 28 instead of 08; therefore, ignoring this
+                // _data_looks_like_rawdata = c == (uint8_t)0x08;
                 break;
             case 2:
                 _data_looks_like_rawdata = c == (uint8_t)0x57;
@@ -313,7 +322,7 @@ bool AP_GPS_NMEA::_decode(char c)
     ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 
-    // NMEA-like messages processing
+    // PBN (an NMEA-like message) processing
     ////////////////////////////////////////////////////////////////////////////////////////////////////
     if (c != '$' && _sentence_type == _GPS_SENTENCE_PBN) { // if not a new sentence and if it is a PBN sentence
         const uint8_t PBN_msg_contents = 12;
@@ -391,15 +400,6 @@ bool AP_GPS_NMEA::_decode(char c)
                     return false;
                 }
                 _parity = (nibble_high << 4u) | nibble_low;
-
-#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LL = %i,%i", state.location.lat, state.location.lng);
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LLm = %0.9f,%0.9f", Latitude, Longitude);
-#else
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LL = %li,%li", state.location.lat, state.location.lng);
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "LLm = %0.9lf,%0.9lf", Latitude, Longitude);
-#endif
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Vels = %0.3f,%0.3f,%0.3f,%0.3f,%0.3f,%0.3f", navXdot, navYdot, navZdot, _vel_x, _vel_y, _vel_z);
 
                 valid_sentence = _term_complete();
             } else {
