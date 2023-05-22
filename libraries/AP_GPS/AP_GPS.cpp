@@ -415,6 +415,13 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("_ARM_YAW_BIAS", 36, AP_GPS, _prearm_yaw_bias, 60),
 
+    // @Param: _TYPE_BD992
+    // @DisplayName: Enable BD992 GPS type messages
+    // @Description: When set, i.e. _enable_bd992_rawdata > 0, allows RAWDATA request and response processing
+    // @Values: 0:Disabled, 1:Enabled
+    // @User: Advanced
+    AP_GROUPINFO("_BD992_MSG_EN", 37, AP_GPS, _enable_bd992_messages, 0),
+
     AP_GROUPEND
 };
 
@@ -1972,6 +1979,7 @@ void AP_GPS::Write_GPS(uint8_t i)
 {
     const uint64_t time_us = AP_HAL::micros64();
     const struct Location &loc = location(i);
+    const Vector3f &vel = velocity(i);
 
     float yaw_deg=0, yaw_accuracy_deg=0;
     uint32_t yaw_time_ms;
@@ -2017,17 +2025,30 @@ void AP_GPS::Write_GPS(uint8_t i)
     };
     AP::logger().WriteBlock(&pkt2, sizeof(pkt2));
 
-    AP::logger().Write( "GPD", "TimeUS, OrigLat, OrigLng, OrigAlt, delLat, delLng, delAlt",
-                        "sDUmDUm",
-                        "FGGBGGB",
-                        "QLLeLLe",
+    AP::logger().Write( "GPD", "TimeUS, I, OrigLat, OrigLng, OrigAlt, delLat, delLng, delAlt",
+                        "s#DUmDUm",
+                        "F-GGBGGB",
+                        "QBLLeLLe",
                         time_us,
+                        i,
                         (int32_t)loc.orig_lat,
                         (int32_t)loc.orig_lng,
                         (int32_t)loc.orig_alt,
                         (int32_t)loc.delta_lat,
                         (int32_t)loc.delta_lng,
                         (int32_t)loc.delta_alt
+                        );
+
+    AP::logger().Write( "GPV", "TimeUS, I, VelXY, VelX, VelY, VelZ",
+                        "s#nnnn",
+                        "F-0000",
+                        "QBffff",
+                        time_us,
+                        i,
+                        vel.xy().length(),
+                        vel.x,
+                        vel.y,
+                        vel.z
                         );
 }
 
@@ -2150,6 +2171,10 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning)
                 if (drivers[i]->enable_timeout_failsafe != enable_failsafe) {
                     drivers[i]->enable_timeout_failsafe = enable_failsafe;
                     drivers[i]->enable_timeout_failsafe ? GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Enabled status/NMEA-msg timeout failsafes",i+1) : GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Disabled status/NMEA-msg timeout failsafes",i+1);
+                }
+                
+                if (drivers[i]->enable_RAWDATA_request != _enable_bd992_messages) {
+                    drivers[i]->enable_RAWDATA_request = _enable_bd992_messages;
                 }
             }
         }
