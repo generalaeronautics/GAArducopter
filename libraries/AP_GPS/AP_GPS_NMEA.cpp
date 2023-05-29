@@ -599,18 +599,12 @@ bool AP_GPS_NMEA::_have_new_message()
             //state.have_xyz_position = false;
             static uint32_t msg_printed_time = 0;
             if (enable_timeout_checks && (msg_printed_time == 0 || (now - msg_printed_time > 3000))) {
-                GCS_SEND_TEXT(MAV_SEVERITY_ALERT,"Switch to AltHold: GPSpos timeout");
+                GCS_SEND_TEXT(MAV_SEVERITY_WARNING,"Switch to AltHold: GPSpos timeout");
                 msg_printed_time = now;
             }
 
             if (enable_timeout_failsafe && (fs_msg_timeout_dur_ms > 0) && (now - _last_pos_changed_ms > fs_msg_timeout_dur_ms)) {
                 pos_fs_trigger = true; // trigger Land
-                bool current_status = pos_fs_trigger;
-                static bool last_status = false;
-                if (!last_status && current_status) {
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPSpos timeout");
-                }
-                last_status = current_status;
             }
             //return false;
         }
@@ -621,18 +615,12 @@ bool AP_GPS_NMEA::_have_new_message()
             //state.have_vertical_velocity = false;
             static uint32_t msg_printed_time = 0;
             if (enable_timeout_checks && (msg_printed_time == 0 || (now - msg_printed_time > 3000))) {
-                GCS_SEND_TEXT(MAV_SEVERITY_ALERT,"Switch to AltHold: GPSvel timeout");
+                GCS_SEND_TEXT(MAV_SEVERITY_WARNING,"Switch to AltHold: GPSvel timeout");
                 msg_printed_time = now;
             }
 
             if (enable_timeout_failsafe && (fs_msg_timeout_dur_ms > 0) && (now - _last_vel_changed_ms > fs_msg_timeout_dur_ms)) {
                 vel_fs_trigger = true; // trigger Land
-                bool current_status = vel_fs_trigger;
-                static bool last_status = false;
-                if (!last_status && current_status) {
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPSvel timeout");
-                }
-                last_status = current_status;
             }
             //return false;
         }
@@ -642,18 +630,12 @@ bool AP_GPS_NMEA::_have_new_message()
             //state.have_gps_yaw = false;
             static uint32_t msg_printed_time = 0;
             if (enable_timeout_checks && (msg_printed_time == 0 || (now - msg_printed_time > 3000))) {
-                GCS_SEND_TEXT(MAV_SEVERITY_ALERT,"Switch to AltHold: GPSyaw timeout");
+                GCS_SEND_TEXT(MAV_SEVERITY_WARNING,"Switch to AltHold: GPSyaw timeout");
                 msg_printed_time = now;
             }
                       
             if (enable_timeout_failsafe && (fs_msg_timeout_dur_ms > 0) && (now - _last_yaw_changed_ms > fs_msg_timeout_dur_ms)) {
                 yaw_fs_trigger = true; // trigger RTL
-                bool current_status = yaw_fs_trigger;
-                static bool last_status = false;
-                if (!last_status && current_status) {
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPSyaw timeout");
-                }
-                last_status = current_status;
             }
             //return false;
         }
@@ -661,16 +643,12 @@ bool AP_GPS_NMEA::_have_new_message()
         if (enable_timeout_failsafe && _add_pos_delta && (fs_status_timeout_dur_ms > 0) && (now - _last_gps_status_as_five_ms > fs_status_timeout_dur_ms)) {
         // GPS status reduced from 5 to 4 and therefore, timeout check is being performed
             gps_status_fs_trigger = true; // trigger RTL
-            bool current_status = gps_status_fs_trigger;
-            static bool last_status = false;
-            if (!last_status && current_status) {
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPSstatus timeout");
-            }
-            last_status = current_status;
         }
 
         // handling Failsafe priority (therefore, prioritizes Landing over RTL mode)
-        if (pos_fs_trigger || vel_fs_trigger) {
+        if (pos_fs_trigger) {
+            gps_fs_trigger = 4;
+        } else if (vel_fs_trigger) {
             gps_fs_trigger = 3;
         } else if (yaw_fs_trigger) {
             gps_fs_trigger = 2;
