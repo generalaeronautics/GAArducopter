@@ -98,6 +98,18 @@ void Copter::SurfaceTracking::log_surface_tracking()
                 (rf_state.alt_cm * 0.01f),
                 _surf_tracking_offset
                 );
+
+            AP::logger().Write( "SURD", "TimeUS,DelA,DelRfA,DelposXY,DelTime,DelSpdXY",
+                "smmmsn",
+                "F---C-",
+                "QfffIf",
+                AP_HAL::micros64(),
+                (copter.delta.alt * 0.01f),
+                (float)(copter.delta.rfnd_alt * 0.01f),
+                (copter.delta.pos.xy().length() * 0.01f),
+                 copter.delta.time,
+                (copter.delta.spd * 0.01f)
+                );
     }
 }
 
