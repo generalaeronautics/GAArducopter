@@ -112,10 +112,16 @@ void Copter::read_rangefinder(void)
             }
         }
 
-        if (rf_state.enabled &&
-            (now - last_valid_rfnd_meas_ms >= rfnd_bad_tmout_ms) &&
-            ((now - last_valid_rfnd_meas_ms <= rfnd_bad_tmout_ms+40) || is_equal(fmod(now - last_valid_rfnd_meas_ms, rfnd_bad_tmout_ms),(double)0))) {
-            GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: Check measurements!", i+1);
+        if (rf_state.enabled) {
+            static bool flag_set = true;
+            if (now - last_valid_rfnd_meas_ms >= rfnd_bad_tmout_ms) {
+                if (flag_set) {
+                    GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: Check measurements!", i+1);
+                    flag_set = false;
+                } 
+            } else {
+                flag_set = true;
+            }
         }
 
         // glitch handling.  rangefinder readings more than RANGEFINDER_GLITCH_ALT_CM from the last good reading
