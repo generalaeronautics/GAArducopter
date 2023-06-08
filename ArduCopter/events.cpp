@@ -447,8 +447,9 @@ void Copter::failsafe_gps_off_event(void)
 void Copter::failsafe_terrain_check()
 {
     // trigger within <n> milliseconds of failures while in various modes
+    bool is_pilot_safe = copter.delta.time >= 15000 || copter.delta.alt >= 300 || copter.delta.rfnd_alt >= 300; // checks to ensure pilot safety, if triggering Failsafe
     bool timeout = (failsafe.terrain_last_failure_ms - failsafe.terrain_first_failure_ms) > FS_TERRAIN_TIMEOUT_MS;
-    bool trigger_event = timeout && flightmode->requires_terrain_failsafe();
+    bool trigger_event = timeout && flightmode->requires_terrain_failsafe() && is_pilot_safe;
 
     // check for clearing of event
     if (trigger_event != failsafe.terrain) {

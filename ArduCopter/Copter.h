@@ -273,12 +273,12 @@ private:
     } rangefinder_state, rangefinder_up_state;
 
     struct SensorsEpoch {
-        int32_t  time;         // time in milliseconds
-        float    alt = 0;      // AHRS altitude
-        int16_t  rfnd_alt = 0; // Rangefinder altitude
-        Vector3f pos{0,0,0};   // AHRS position
-        float    spd = 0;      // AHRS Speed (X & Y normalized)
-        Vector3f vel{0,0,0};   // AHRS Speed (X & Y separate)
+        uint32_t  time;        // time in milliseconds
+        float    alt = 0;      // AHRS altitude (in cm)
+        int16_t  rfnd_alt = 0; // Rangefinder altitude (in cm)
+        Vector3f pos{0,0,0};   // AHRS position wrt Home (in cm)
+        float    spd = 0;      // AHRS Speed (X & Y normalized) (in cm/s)
+        Vector3f vel{0,0,0};   // AHRS Speed (X & Y separate) (in cm/s)
     } rfnd_epoch, delta;
 
     uint32_t last_good_rfnd_status_ms; // recent timestamp when rangefinder status was good
