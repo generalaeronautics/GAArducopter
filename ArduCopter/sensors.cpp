@@ -77,7 +77,7 @@ void Copter::read_rangefinder(void)
                 rfnd_epoch.rfnd_alt = rf_state.alt_cm;
             } else {
                 delta.time = now - rfnd_epoch.time;
-                delta.spd = abs(inertial_nav.get_speed_xy() - rfnd_epoch.spd); 
+                delta.spd = inertial_nav.get_speed_xy() - rfnd_epoch.spd; 
                 delta.vel = inertial_nav.get_velocity() - rfnd_epoch.vel;
                 delta.pos = inertial_nav.get_position() - rfnd_epoch.pos;
                 delta.alt = inertial_nav.get_altitude() - rfnd_epoch.alt;
