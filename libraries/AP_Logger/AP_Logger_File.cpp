@@ -1331,7 +1331,7 @@ void AP_Logger_File::io_timer(void)
     //  - custom_log_name is the mission_id
     //  - request for CC_VERSION, the reply message/value will automatically be displayed
     const uint8_t  display_every_n_seconds = 10;
-    const uint8_t  display_n_times = 3;
+    const uint8_t  display_n_times = 2;
 
     // format date_time string, Date & Time of log in UTC
     char dtstring[20];
@@ -1356,8 +1356,13 @@ void AP_Logger_File::io_timer(void)
                 gcs().request_cc_for((char*)"DRONE_ID");
                 hal.scheduler->delay(300);
                 gcs().request_cc_for((char*)"UUID");
-                // hal.scheduler->delay(300);
-                // gcs().request_cc_for((char*)"AVB_ID");
+                hal.scheduler->delay(300);
+                gcs().request_cc_for((char*)"BATT_NAME");
+                hal.scheduler->delay(300);
+                gcs().request_cc_for((char*)"BATT_ID");
+                hal.scheduler->delay(300);
+                gcs().request_cc_for((char*)"AVB_ID");
+                hal.scheduler->delay(300);
             }
             count++;
         }

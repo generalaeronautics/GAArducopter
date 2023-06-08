@@ -3685,6 +3685,12 @@ void GCS_MAVLINK::handle_ga_param(const mavlink_message_t &msg)
         } else if(strcmp(packet.param_id,"AVB_ID")==0) {
             GCS_SEND_TEXT(MAV_SEVERITY_INFO,"AVB_ID = %s",set_value);
             return;
+        } else if(strcmp(packet.param_id,"BATT_NAME")==0) {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"BATT_NAME = %s",set_value);
+            return;
+        } else if(strcmp(packet.param_id,"BATT_ID")==0) {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"BATT_ID = %s",set_value);
+            return;
         }
     }
 }
