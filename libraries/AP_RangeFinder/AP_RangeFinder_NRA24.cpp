@@ -107,12 +107,14 @@ bool AP_RangeFinder_NRA24::detect_version(void)
 bool AP_RangeFinder_NRA24::get_reading(uint16_t &reading_cm)
 {
     if (uart == nullptr) {
+        gcs().send_text(MAV_SEVERITY_WARNING, "NRA24: uart not setup");
         return false;
     }
 
     
     if (!detect_version()) {
         // return false if uLanding version check failed
+        gcs().send_text(MAV_SEVERITY_WARNING, "NRA24: could not deletect version");
         return false;
     }
 
@@ -162,6 +164,7 @@ bool AP_RangeFinder_NRA24::get_reading(uint16_t &reading_cm)
     }
 
     if (count == 0) {
+        gcs().send_text(MAV_SEVERITY_WARNING, "NRA24: No data");
         return false;
     }
 
