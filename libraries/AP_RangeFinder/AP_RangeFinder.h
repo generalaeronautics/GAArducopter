@@ -88,6 +88,7 @@ public:
         GYUS42v2 = 31,
         MSP = 32,
         USD1_CAN = 33,
+        NRA24 = 34,
         SITL = 100,
     };
 
