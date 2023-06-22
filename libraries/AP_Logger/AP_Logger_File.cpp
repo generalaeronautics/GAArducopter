@@ -167,6 +167,20 @@ void AP_Logger_File::periodic_1Hz()
         _write_fd = -1;
         _initialised = false;
     }
+
+    if (_initialised) {
+        AP::logger().Write( "FLOG", "TimeUS,SDTot (MB),SDFree (MB),BufTot (B),BufFree (B), Active",
+            "s----s",
+            "F-----",
+            "Qqqqqf",
+            AP_HAL::micros64(),
+            (int64_t)disk_space()/1048576,
+            (int64_t)disk_space_avail()/1048576,
+            _writebuf.get_size(),
+            _writebuf.space(),
+            (float)_io_timer_heartbeat/1000
+            );
+    }
 }
 
 void AP_Logger_File::periodic_fullrate()
@@ -1375,6 +1389,7 @@ bool AP_Logger_File::io_thread_alive() const
 {
     if (!hal.scheduler->is_system_initialized()) {
         // the system has long pauses during initialisation
+        GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Scheduler: Not initialised");
         return false;
     }
     // if the io thread hasn't had a heartbeat in a while then it is
