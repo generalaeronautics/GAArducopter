@@ -83,6 +83,7 @@ private:
     bool _need_rtc_update;
 #endif
     
+    char sdstring[30];
     int _read_fd = -1;
     uint16_t _read_fd_log_num;
     uint32_t _read_offset;

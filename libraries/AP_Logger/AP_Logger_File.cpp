@@ -169,13 +169,11 @@ void AP_Logger_File::periodic_1Hz()
     }
 
     if (_initialised) {
-        AP::logger().Write( "FLOG", "TimeUS,SDTot (MB),SDFree (MB),BufTot (B),BufFree (B), Active",
-            "s----s",
-            "F-----",
-            "Qqqqqf",
+        AP::logger().Write( "FLOG", "TimeUS, BufTot (B), BufFree (B), Active",
+            "s--s",
+            "F---",
+            "Qqqf",
             AP_HAL::micros64(),
-            (int64_t)disk_space()/1048576,
-            (int64_t)disk_space_avail()/1048576,
             _writebuf.get_size(),
             _writebuf.space(),
             (float)_io_timer_heartbeat/1000
@@ -1348,11 +1346,13 @@ void AP_Logger_File::io_timer(void)
     const uint8_t  display_n_times = 2;
 
     // format date_time string, Date & Time of log in UTC
-    char dtstring[20];
+    char dtstring[25];
+    bool valid_year = false;
     const time_t ist_offset_time_sec = (5*60+30)*60; // Indian Standard Time (GMT+5:30) offset
     const time_t time_sec = _get_log_time(find_last_log())+ist_offset_time_sec;
     struct tm* tm = gmtime(&time_sec);
-    snprintf(dtstring, sizeof(dtstring), "%04u/%02u/%02u %02u:%02u:%02u", (tm->tm_year % 100)+2000, tm->tm_mon+1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
+    snprintf(dtstring, sizeof(dtstring), "%04u/%02u/%02u %02u:%02u:%02u IST", (tm->tm_year % 100)+2000, tm->tm_mon+1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
+    valid_year = ((tm->tm_year % 100) >= 19) && ((tm->tm_year % 100) <= 51);
 
     static uint16_t count = 0;
     if (hal.util->get_soft_armed() && (tnow > (hal.util->get_last_armed_change()+5000UL))) {
@@ -1364,7 +1364,12 @@ void AP_Logger_File::io_timer(void)
                 } else {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "No MISSION_ID");
                 }
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Log timestamp = %s IST", dtstring);
+                if (valid_year) {
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Log timestamp = %s", dtstring);
+                }
+                if (_initialised && strlen(sdstring) != 0) {
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "SDCard status = %s", sdstring);
+                }
                 gcs().request_cc_for((char*)"CC_VERSION");
                 hal.scheduler->delay(300);
                 gcs().request_cc_for((char*)"DRONE_ID");
@@ -1382,6 +1387,11 @@ void AP_Logger_File::io_timer(void)
         }
     } else if (!hal.util->get_soft_armed()) {
         count = 0;
+#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
+        snprintf(sdstring, sizeof(sdstring), "%u/%u MB is free", (uint32_t)(disk_space_avail()/1048576), (uint32_t)(disk_space()/1048576));
+#else
+        snprintf(sdstring, sizeof(sdstring), "%lu/%lu MB is free", (uint32_t)(disk_space_avail()/1048576), (uint32_t)(disk_space()/1048576));
+#endif
     }
 }
 
