@@ -22,7 +22,7 @@ protected:
     }
 
     uint16_t read_timeout_ms() const override {
-        return 400;
+        return 500;
     }
 
     uint16_t rx_bufsize() const override { return 128; }
