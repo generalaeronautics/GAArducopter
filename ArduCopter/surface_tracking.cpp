@@ -95,7 +95,7 @@ void Copter::SurfaceTracking::log_surface_tracking()
                 (int32_t)surface,
                 (int32_t)rf_state.alt_healthy,
                 (int32_t)rf_state.glitch_count,
-                (rf_state.alt_cm * 0.01f),
+                (rf_state.alt_cm_filt.get() * 0.01f),
                 _surf_tracking_offset
                 );
 
