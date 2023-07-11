@@ -34,7 +34,7 @@ public:
     // something better (according to source_type), this set will be
     // ignored.
     void set_utc_usec(uint64_t time_utc_usec, source_type type);
-
+    bool allow_utc_usec_from_MAV = false;
     /*
       get time in UTC hours, minutes, seconds and milliseconds
      */

@@ -1352,12 +1352,18 @@ void AP_Logger_File::io_timer(void)
                 } else {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "No MISSION_ID");
                 }
+
                 if (valid_year) {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Log timestamp = %s", dtstring);
+                } else {
+                    AP::rtc().allow_utc_usec_from_MAV = true;
+                    gcs().request_cc_for((char*)"CC_UTC");
                 }
+
                 if (_initialised && strlen(sdstring) != 0) {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "SDCard status = %s", sdstring);
                 }
+
                 gcs().request_cc_for((char*)"CC_VERSION");
                 hal.scheduler->delay(300);
                 gcs().request_cc_for((char*)"DRONE_ID");
