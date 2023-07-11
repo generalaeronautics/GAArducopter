@@ -167,18 +167,6 @@ void AP_Logger_File::periodic_1Hz()
         _write_fd = -1;
         _initialised = false;
     }
-
-    if (_initialised) {
-        AP::logger().Write( "FLOG", "TimeUS, BufTot (B), BufFree (B), Active",
-            "s--s",
-            "F---",
-            "Qqqf",
-            AP_HAL::micros64(),
-            _writebuf.get_size(),
-            _writebuf.space(),
-            (float)_io_timer_heartbeat/1000
-            );
-    }
 }
 
 void AP_Logger_File::periodic_fullrate()
@@ -1364,12 +1352,18 @@ void AP_Logger_File::io_timer(void)
                 } else {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "No MISSION_ID");
                 }
+
                 if (valid_year) {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Log timestamp = %s", dtstring);
+                } else {
+                    AP::rtc().allow_utc_usec_from_MAV = true;
+                    gcs().request_cc_for((char*)"CC_UTC");
                 }
+
                 if (_initialised && strlen(sdstring) != 0) {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "SDCard status = %s", sdstring);
                 }
+
                 gcs().request_cc_for((char*)"CC_VERSION");
                 hal.scheduler->delay(300);
                 gcs().request_cc_for((char*)"DRONE_ID");
@@ -1451,6 +1445,7 @@ void AP_Logger_File::erase_next(void)
     AP::FS().unlink(fname);
     free(fname);
 
+    erase_other_files_next(3);
     erase.log_num++;
     if (erase.log_num <= MAX_LOG_FILES) {
         return;
@@ -1464,7 +1459,52 @@ void AP_Logger_File::erase_next(void)
 
     _cached_oldest_log = 0;
 
+    erase_other_files_next(-1);
     erase.log_num = 0;
+}
+
+/*
+  erase another file in async erase operation
+ */
+void AP_Logger_File::erase_other_files_next(int iter_times)
+{
+    static uint32_t gps_log_num = 0;
+    if (iter_times == -1) {
+        gps_log_num = 0;
+        return;
+    }
+
+    // deleting respective TXT file
+    char *txtfname = nullptr;  
+    if (asprintf(&txtfname, "%s/%08u.TXT", _log_directory, (unsigned)erase.log_num) == -1) {
+        return; 
+    }
+    if (txtfname == nullptr) {
+        return;
+    }
+    if (file_exists(txtfname)) {
+        AP::FS().unlink(txtfname);
+    }
+    free(txtfname);
+
+    // deleting gps raw logs sequentially
+
+    for(int i = 0; i < iter_times; i++) {
+        gps_log_num++;
+        
+        char *gpsfname = nullptr;  
+        if (asprintf(&gpsfname, "%s/gps1_%05u_raw.log", _log_directory, (unsigned)gps_log_num) == -1) {
+            return; 
+        }
+        if (gpsfname == nullptr) {
+            return;
+        }
+        if (file_exists(gpsfname)) {
+            AP::FS().unlink(gpsfname);
+        }
+        free(gpsfname);
+    }
+    return;
 }
 
 #endif // HAL_LOGGING_FILESYSTEM_ENABLED

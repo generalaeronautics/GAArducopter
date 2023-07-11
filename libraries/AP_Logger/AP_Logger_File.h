@@ -148,6 +148,7 @@ private:
         uint16_t log_num;
     } erase;
     void erase_next(void);
+    void erase_other_files_next(int iter_times);
 
     const char *last_io_operation = "";
 

@@ -58,6 +58,15 @@ void AP_RTC::set_utc_usec(uint64_t time_utc_usec, source_type type)
         return;
     }
 
+    // don't allow sytem time from MAVLink, unless allowed
+    if (type == SOURCE_MAVLINK_SYSTEM_TIME) {
+        if (allow_utc_usec_from_MAV) {
+            allow_utc_usec_from_MAV = false;
+        } else {
+            return;            
+        }
+    }
+
     const uint64_t now = AP_HAL::micros64();
     const int64_t tmp = int64_t(time_utc_usec) - int64_t(now);
     if (tmp < rtc_shift) {
