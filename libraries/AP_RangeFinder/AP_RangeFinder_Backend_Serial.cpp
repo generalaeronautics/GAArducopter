@@ -68,6 +68,8 @@ void AP_RangeFinder_Backend_Serial::update(void)
         update_status();
     } else if (AP_HAL::millis() - state.last_reading_ms > read_timeout_ms()) {
         set_status(RangeFinder::Status::NoData);
-        gcs().send_text(MAV_SEVERITY_WARNING, "RangeFinder: timeout %u msec", (uint16_t)(AP_HAL::millis() - state.last_reading_ms));
+        if ((AP_HAL::millis() - state.last_reading_ms) >= 2950) {
+            gcs().send_text(MAV_SEVERITY_WARNING, "RangeFinder: timeout %u msec", (uint16_t)(AP_HAL::millis() - state.last_reading_ms));
+        }
     }
 }
