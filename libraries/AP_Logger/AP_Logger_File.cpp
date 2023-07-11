@@ -167,18 +167,6 @@ void AP_Logger_File::periodic_1Hz()
         _write_fd = -1;
         _initialised = false;
     }
-
-    if (_initialised) {
-        AP::logger().Write( "FLOG", "TimeUS, BufTot (B), BufFree (B), Active",
-            "s--s",
-            "F---",
-            "Qqqf",
-            AP_HAL::micros64(),
-            _writebuf.get_size(),
-            _writebuf.space(),
-            (float)_io_timer_heartbeat/1000
-            );
-    }
 }
 
 void AP_Logger_File::periodic_fullrate()
