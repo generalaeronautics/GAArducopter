@@ -61,8 +61,8 @@ public:
         const float RATE_LIM_VAL_NORMAL     = 100;      // Pascals/second
         const float RATE_LIM_VAL_RESTRICTED = 3.5;      // Pascals/second
         const float TRANSITION_TIMEOUT      = 3*1e6;    // slew-rate transition timeout in microseconds
-        const float TRANSITION_ALT_START    = 85;       // slew-rate transition start altitude in cm
-        const float TRANSITION_ALT_END      = 200;      // slew-rate transition end altitude in cm
+        const float TRANSITION_ALT_START    = 120;       // slew-rate transition start altitude in cm
+        const float TRANSITION_ALT_END      = 250;      // slew-rate transition end altitude in cm
         const float ALT_HEALTH_TIMEOUT      = 3*1e6;    // timeout for altitude value is not healthy in microseconds
 
         float prev_press;  // in Pascals
@@ -118,7 +118,7 @@ public:
                     ref_alt = altitude*100; // converting alitude from m to cm
                 } else { // else forcing do at medium rate limits
                     alt_source = NONE;
-                    ref_alt = (TRANSITION_ALT_START + TRANSITION_ALT_END)/2;
+                    ref_alt = TRANSITION_ALT_START + (TRANSITION_ALT_END - TRANSITION_ALT_START)/3;
                 }
             } else {
                 alt_source = RANGEFINDER;
