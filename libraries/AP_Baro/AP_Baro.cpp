@@ -850,10 +850,10 @@ void AP_Baro::update(void)
                 if (baro_data[i].last_logged_time - timenow > 100) {
                     float home_alt_amsl = get_altitude_difference(101325, sensors[i].ground_pressure);
 
-                    AP::logger().Write( "BARM", "TimeUS,I,Press,RLStat,RLAltSrc,RLVal,Home,Alt,RfAlt,AltOff,SAlt",
-                                        "s#----mmmmm",
-                                        "F----------",
-                                        "QBfiiffffff",
+                    AP::logger().Write( "BARM", "TimeUS,I,Press,LStat,LAltSrc,LVal,Home,Alt,RfAlt,AltOff,SAlt,CRt",
+                                        "s#----mmmmmn",
+                                        "F-----------",
+                                        "QBfiifffffff",
                                         AP_HAL::micros64(),
                                         i,
                                         baro_data[i].pres_press,
@@ -864,7 +864,8 @@ void AP_Baro::update(void)
                                         baro_data[i].altitude,
                                         (float)rfnd_alt/100,
                                         baro_data[i].rf_to_baro_alt_offset,
-                                        baro_data[i].get_altitude()
+                                        baro_data[i].get_altitude(),
+					                    baro_data[i].climb_rate
                                         );
 
                     baro_data[i].last_logged_time = timenow;
