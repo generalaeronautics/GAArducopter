@@ -60,10 +60,10 @@ public:
 
         const float RATE_LIM_VAL_NORMAL     = 100;      // Pascals/second
         const float RATE_LIM_VAL_RESTRICTED = 3.5;      // Pascals/second
-        const float TRANSITION_TIMEOUT      = 3*1e6;    // slew-rate transition timeout in microseconds
-        const float TRANSITION_ALT_START    = 120;       // slew-rate transition start altitude in cm
+        const float TRANSITION_TIMEOUT      = 3000;     // slew-rate transition timeout in milliseconds
+        const float TRANSITION_ALT_START    = 120;      // slew-rate transition start altitude in cm
         const float TRANSITION_ALT_END      = 250;      // slew-rate transition end altitude in cm
-        const float ALT_HEALTH_TIMEOUT      = 3*1e6;    // timeout for altitude value is not healthy in microseconds
+        const float ALT_HEALTH_TIMEOUT      = 3000;     // timeout for altitude value is not healthy in milliseconds
 
         float prev_press;  // in Pascals
         float pres_press;  // in Pascals
@@ -71,15 +71,15 @@ public:
         float home_altitude;
         float altitude;
 
-        float rf_to_baro_alt_offset;        // keeps track of altitude difference (in m) between Rangefinder and Barometer readings
+        float rf_to_baro_alt_offset;            // keeps track of altitude difference (in m) between Rangefinder and Barometer readings
 
-        uint32_t prev_sample_time;          // in microseconds
-        uint32_t pres_sample_time;          // in microseconds
-        uint32_t last_logged_time;          // in microseconds
-        uint32_t alt_last_updated_time;     // in microseconds
+        uint32_t prev_sample_time;              // in milliseconds
+        uint32_t pres_sample_time;              // in milliseconds
+        uint32_t last_logged_time;              // in milliseconds
+        uint32_t alt_last_updated_time;         // in milliseconds
         
         float slew_rate_value;
-        uint32_t last_slew_rate_limited_time;  // in microseconds
+        uint32_t last_slew_rate_limited_time;   // in milliseconds
 
         enum slew_rate_status {
             INITIALISED,
@@ -138,7 +138,7 @@ public:
 
             float factor = MAX(factor1, factor2);
             slew_rate_value = factor*RATE_LIM_VAL_NORMAL + (1-factor)*RATE_LIM_VAL_RESTRICTED;
-            float rate_lim_val = slew_rate_value * (pres_sample_time - prev_sample_time)/1e6;           
+            float rate_lim_val = slew_rate_value * (pres_sample_time - prev_sample_time)/1000.0f;           
 
             if (pres_press > prev_press+rate_lim_val) {
                 pres_press = prev_press + rate_lim_val;
