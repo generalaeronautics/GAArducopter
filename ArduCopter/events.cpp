@@ -334,35 +334,35 @@ void Copter::failsafe_cc_off_event(void)
 // copy/reuse of failsafe_gcs_check()
 void Copter::failsafe_gps_check()
 {
-    uint8_t gps_fs_status = 0;
-    uint8_t gps_fs_status_ret = copter.gps.gps_failsafe_status();
+    gps_fs_category = copter.gps.gps_failsafe_status();
 
     // If message timeout warning & not in AltHold mode, then the appropriate failsafe is triggered
-    if ((gps_fs_status_ret >= 2) && (copter.get_mode() != (uint8_t)Mode::Number::ALT_HOLD)) {
-        if (gps_fs_status_ret >= 3) {        // if pos/vel message timeout, then trigger LAND
-            gps_fs_status = 2;
-        } else if (gps_fs_status_ret == 2) { // if yaw message timeout, then trigger RTL
-            gps_fs_status = 1;
+    uint8_t gps_fs_type = 0;
+    if ((gps_fs_category >= 2) && (copter.get_mode() != (uint8_t)Mode::Number::ALT_HOLD)) {
+        if (gps_fs_category >= 3) {        // if pos/vel message timeout, then trigger LAND
+            gps_fs_type = 2;
+        } else if (gps_fs_category == 2) { // if yaw message timeout, then trigger RTL
+            gps_fs_type = 1;
         }
     // If its a GPS status timeout, then trigger RTL
-    } else if (gps_fs_status_ret == 1) {
-        gps_fs_status = 1;
+    } else if (gps_fs_category == 1) {
+        gps_fs_type = 1;
     }
 
-    // Determine which event to trigger => gps_fs_status == 1, triggers RTL (minor gps failsafe)
-    //                                     gps_fs_status == 2, triggers Land (gps failsafe)
-    if (!gps_fs_status && (failsafe.gps || failsafe.gps_minor)) {
+    // Determine which event to trigger => gps_fs_type == 1, triggers RTL (minor gps failsafe)
+    //                                     gps_fs_type == 2, triggers Land (gps failsafe)
+    if (!gps_fs_type && (failsafe.gps || failsafe.gps_minor)) {
         // Recovery from a GPS failsafe
         set_failsafe_gps(false, 0);
         failsafe_gps_off_event();
 
-    } else if (!gps_fs_status && !failsafe.gps && !failsafe.gps_minor) {
+    } else if (!gps_fs_type && !failsafe.gps && !failsafe.gps_minor) {
         // No problem, do nothing
 
-    } else if (((gps_fs_status == 1) && failsafe.gps_minor) || ((gps_fs_status == 2) && failsafe.gps)) {
+    } else if (((gps_fs_type == 1) && failsafe.gps_minor) || ((gps_fs_type == 2) && failsafe.gps)) {
         // Already in failsafe, do nothing
 
-    } else if (((gps_fs_status == 1) && !failsafe.gps_minor) || ((gps_fs_status == 2) && !failsafe.gps)) {
+    } else if (((gps_fs_type == 1) && !failsafe.gps_minor) || ((gps_fs_type == 2) && !failsafe.gps)) {
         bool trigger_ON = false;
         bool elevate_ON = false;
         
@@ -374,10 +374,9 @@ void Copter::failsafe_gps_check()
             elevate_ON = true;
         }
 
-        set_failsafe_gps(true, gps_fs_status);
+        set_failsafe_gps(true, gps_fs_type);
         if (trigger_ON || elevate_ON) {
-            failsafe_gps_on_event(gps_fs_status);
-            AP::logger().Write_Event(LogEvent(200+gps_fs_status_ret)); // Writing the Failsafe category as an EVENT starting with ID = 201
+            failsafe_gps_on_event(gps_fs_type);
         }
     }
 }
@@ -398,10 +397,26 @@ void Copter::failsafe_gps_on_event(uint8_t failsafe_type)
    
     if (failsafe_type == 1) {
         desired_action = Failsafe_Action_RTL;
-        memcpy(fs_category, "status/yaw timeout", sizeof "status/yaw timeout");
     } else if (failsafe_type == 2) {
         desired_action = Failsafe_Action_Land;
-        memcpy(fs_category, "pos/vel timeout", sizeof "pos/vel timeout");
+    }
+
+    switch (gps_fs_category) {
+    case 1:
+        memcpy(fs_category, "status timeout", sizeof "status timeout");
+        break;
+    case 2:
+        memcpy(fs_category, "yaw timeout", sizeof "yaw timeout");
+        break;
+    case 3:
+        memcpy(fs_category, "vel timeout", sizeof "vel timeout");
+        break;
+    case 4:
+        memcpy(fs_category, "pos timeout", sizeof "pos timeout");
+        break;
+    default:
+        memcpy(fs_category, "unknown", sizeof "unknown");
+        break;
     }
 
     // Conditions to deviate from desired_action
