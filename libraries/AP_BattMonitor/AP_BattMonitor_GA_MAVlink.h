@@ -25,7 +25,8 @@ public:
     void handle_ga_mavlink_msg(int voltage, int current, int mah) override;
 
 protected:
-    float batt_voltage=0.0f;
-    float batt_current=0.0f;
-    float batt_consumed_mah=0.0f;
+    float batt_voltage = 0.0f;
+    float batt_current = 0.0f;
+    float batt_consumed_mah = 0.0f;
+    uint32_t batt_data_updated_time = 0;
 };
