@@ -432,6 +432,8 @@ private:
         uint8_t adsb                : 1; // true if an adsb related failsafe has occurred
     } failsafe;
 
+    uint8_t gps_fs_category = 0;         // GPS failsafe category, i.e. Position, Velocity, Yaw or Status Failsafe
+
     bool any_failsafe_triggered() const {
         return failsafe.radio || battery.has_failsafed() || failsafe.gcs || failsafe.ekf || failsafe.terrain || failsafe.adsb || failsafe.cc || failsafe.gps || failsafe.gps_minor;
     }
