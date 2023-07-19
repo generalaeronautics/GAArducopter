@@ -1358,6 +1358,7 @@ void AP_Logger_File::io_timer(void)
                 } else {
                     AP::rtc().allow_utc_usec_from_MAV = true;
                     gcs().request_cc_for((char*)"CC_UTC");
+                    hal.scheduler->delay(300);
                 }
 
                 if (_initialised && strlen(sdstring) != 0) {
