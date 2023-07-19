@@ -60,26 +60,27 @@ public:
 
         const float RATE_LIM_VAL_NORMAL     = 100;      // Pascals/second
         const float RATE_LIM_VAL_RESTRICTED = 3.5;      // Pascals/second
-        const float TRANSITION_TIMEOUT      = 3*1e6;    // slew-rate transition timeout in microseconds
-        const float TRANSITION_ALT_START    = 85;       // slew-rate transition start altitude in cm
-        const float TRANSITION_ALT_END      = 200;      // slew-rate transition end altitude in cm
-        const float ALT_HEALTH_TIMEOUT      = 3*1e6;    // timeout for altitude value is not healthy in microseconds
+        const float TRANSITION_TIMEOUT      = 3000;     // slew-rate transition timeout in milliseconds
+        const float TRANSITION_ALT_START    = 120;      // slew-rate transition start altitude in cm
+        const float TRANSITION_ALT_END      = 250;      // slew-rate transition end altitude in cm
+        const float ALT_HEALTH_TIMEOUT      = 3000;     // timeout for altitude value is not healthy in milliseconds
 
         float prev_press;  // in Pascals
         float pres_press;  // in Pascals
 
         float home_altitude;
         float altitude;
+        float climb_rate;
 
-        float rf_to_baro_alt_offset;        // keeps track of altitude difference (in m) between Rangefinder and Barometer readings
+        float rf_to_baro_alt_offset;            // keeps track of altitude difference (in m) between Rangefinder and Barometer readings
 
-        uint32_t prev_sample_time;          // in microseconds
-        uint32_t pres_sample_time;          // in microseconds
-        uint32_t last_logged_time;          // in microseconds
-        uint32_t alt_last_updated_time;     // in microseconds
+        uint32_t prev_sample_time;              // in milliseconds
+        uint32_t pres_sample_time;              // in milliseconds
+        uint32_t last_logged_time;              // in milliseconds
+        uint32_t alt_last_updated_time;         // in milliseconds
         
         float slew_rate_value;
-        uint32_t last_slew_rate_limited_time;  // in microseconds
+        uint32_t last_slew_rate_limited_time;   // in milliseconds
 
         enum slew_rate_status {
             INITIALISED,
@@ -94,6 +95,13 @@ public:
             BAROMETER
         } alt_source;
 
+        enum climbing_state {
+            NOT_INITIALIZED,
+            ZERO,
+            POSITIVE,
+            NEGATIVE
+        } non_zero_climb_state;
+
         void init(float value, uint32_t timenow, uint8_t baro_instance) {
             prev_press = value;
             prev_sample_time = timenow;
@@ -104,6 +112,8 @@ public:
             initialised_alt = false;
             limit_slew_rate = INITIALISED;
             alt_source = NONE;
+            climb_rate = 0;
+            non_zero_climb_state = NOT_INITIALIZED;
         }
 
         void process(float curr_value, uint32_t timenow, float ref_alt) {           
@@ -118,7 +128,7 @@ public:
                     ref_alt = altitude*100; // converting alitude from m to cm
                 } else { // else forcing do at medium rate limits
                     alt_source = NONE;
-                    ref_alt = (TRANSITION_ALT_START + TRANSITION_ALT_END)/2;
+                    ref_alt = TRANSITION_ALT_START + (TRANSITION_ALT_END - TRANSITION_ALT_START)/3;
                 }
             } else {
                 alt_source = RANGEFINDER;
@@ -130,15 +140,46 @@ public:
                 last_slew_rate_limited_time = timenow;
             }
 
-            float factor1 = MIN(MAX(0,(timenow - last_slew_rate_limited_time)/TRANSITION_TIMEOUT),1); // factor based on time
-            float factor2 = 0; // based on altitude
-            if (ref_alt >= 0) {
-                factor2 = MIN(MAX(0,(ref_alt - TRANSITION_ALT_START)/(TRANSITION_ALT_END -TRANSITION_ALT_START)),1);
+            // computing climb rate based on reference alt
+            // and also updating the latest climb state (whenever climb rate is non-zero)
+            {
+                static float prev_ref_alt = 0;                      // previous ref_alt
+                static uint32_t prev_ref_alt_updated_time = 0;      // previous ref_alt updated time (in milliseconds)
+                static bool climb_rate_updated = false;             // flag that states whether climb_rate was updated within the last 1 second
+                const uint16_t ALT_FILT_UPDATE_TIME_MS = 1000;
+
+                // updating prev reference altitude every 1 second, and calculating climb_rate sometime after this update
+                // basically this acts a filter in climb rate computation and prevents discontinuities in computed "factor" due to noise in ref_alt
+                if (timenow - prev_ref_alt_updated_time >= ALT_FILT_UPDATE_TIME_MS) {
+                    prev_ref_alt = ref_alt;
+                    prev_ref_alt_updated_time = timenow;
+                    climb_rate_updated = false;
+                }
+                if (!climb_rate_updated && timenow - prev_ref_alt_updated_time >= (ALT_FILT_UPDATE_TIME_MS/2)) {
+                    climb_rate = ref_alt - prev_ref_alt;
+                    if (non_zero_climb_state == NOT_INITIALIZED || !is_zero(climb_rate)) {
+                        non_zero_climb_state = is_positive(climb_rate) ? POSITIVE : NEGATIVE;
+                    }
+                    climb_rate_updated = true;
+                }
             }
 
-            float factor = MAX(factor1, factor2);
+            float factor1 = MIN(MAX(0,(timenow - last_slew_rate_limited_time)/TRANSITION_TIMEOUT),1); // factor based on time
+            float factor2 = 0;                                                                        // factor based on altitude
+            if (ref_alt >= 0) {
+                factor2 = MIN(MAX(0,(ref_alt - TRANSITION_ALT_START)/(TRANSITION_ALT_END - TRANSITION_ALT_START)),1);
+            }
+
+            float factor = 0;                                                                         // final factor based on altitude & time
+            if (climb_rate < 0 || non_zero_climb_state == NEGATIVE) {
+                factor = MIN(1 - factor1, factor2);             
+            } else if (climb_rate > 0 || non_zero_climb_state == POSITIVE) {
+                factor = MAX(factor1, factor2);
+            }
+            factor = MIN(MAX(0,factor),1);
+
             slew_rate_value = factor*RATE_LIM_VAL_NORMAL + (1-factor)*RATE_LIM_VAL_RESTRICTED;
-            float rate_lim_val = slew_rate_value * (pres_sample_time - prev_sample_time)/1e6;           
+            float rate_lim_val = slew_rate_value * (pres_sample_time - prev_sample_time)/1000.0f;           
 
             if (pres_press > prev_press+rate_lim_val) {
                 pres_press = prev_press + rate_lim_val;

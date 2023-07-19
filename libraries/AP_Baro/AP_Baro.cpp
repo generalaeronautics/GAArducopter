@@ -839,7 +839,7 @@ void AP_Baro::update(void)
             float corrected_pressure = sensors[i].pressure + sensors[i].p_correction;
 
             if (i < 2) {
-                uint32_t timenow = AP_HAL::micros64();
+                uint32_t timenow = AP_HAL::millis();
                 if (baro_data[i].this_instance == -1) {
                     baro_data[i].init(corrected_pressure, timenow, i);
                 }
@@ -847,13 +847,13 @@ void AP_Baro::update(void)
                 baro_data[i].process(corrected_pressure, timenow, rfnd_alt);
                 baro_data[i].set_altitude(get_altitude_difference(sensors[i].ground_pressure, baro_data[i].pres_press), timenow);
 
-                if (baro_data[i].last_logged_time - timenow > (0.1f*1e6)) {
+                if (baro_data[i].last_logged_time - timenow > 100) {
                     float home_alt_amsl = get_altitude_difference(101325, sensors[i].ground_pressure);
 
-                    AP::logger().Write( "BARM", "TimeUS,I,Press,RLStat,RLAltSrc,RLVal,Home,Alt,RfAlt,AltOff,SAlt",
-                                        "s#----mmmmm",
-                                        "F----------",
-                                        "QBfiiffffff",
+                    AP::logger().Write( "BARM", "TimeUS,I,Press,LStat,LAltSrc,LVal,Home,Alt,RfAlt,AltOff,SAlt,CRt",
+                                        "s#----mmmmmn",
+                                        "F-----------",
+                                        "QBfiifffffff",
                                         AP_HAL::micros64(),
                                         i,
                                         baro_data[i].pres_press,
@@ -864,7 +864,8 @@ void AP_Baro::update(void)
                                         baro_data[i].altitude,
                                         (float)rfnd_alt/100,
                                         baro_data[i].rf_to_baro_alt_offset,
-                                        baro_data[i].get_altitude()
+                                        baro_data[i].get_altitude(),
+					                    baro_data[i].climb_rate
                                         );
 
                     baro_data[i].last_logged_time = timenow;
