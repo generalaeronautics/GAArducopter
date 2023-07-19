@@ -62,14 +62,19 @@ bool AP_RangeFinder_Backend_Serial::detect(uint8_t serial_instance)
 */
 void AP_RangeFinder_Backend_Serial::update(void)
 {
+    uint32_t tnow = AP_HAL::millis();
+
     if (get_reading(state.distance_cm)) {
         // update range_valid state based on distance measured
-        state.last_reading_ms = AP_HAL::millis();
+        state.last_reading_ms = tnow;
         update_status();
-    } else if (AP_HAL::millis() - state.last_reading_ms > read_timeout_ms()) {
+    } else if (tnow - state.last_reading_ms > read_timeout_ms()) {
         set_status(RangeFinder::Status::NoData);
-        if ((AP_HAL::millis() - state.last_reading_ms) >= 2950) {
-            gcs().send_text(MAV_SEVERITY_WARNING, "RangeFinder: timeout %u msec", (uint16_t)(AP_HAL::millis() - state.last_reading_ms));
+
+        static uint32_t last_notified_time = 0;
+        if ((tnow - state.last_reading_ms) >= 3000 && (tnow - last_notified_time) >= 5000) {
+            gcs().send_text(MAV_SEVERITY_WARNING, "RangeFinder: timeout %u msec", (uint16_t)(tnow - state.last_reading_ms));
+            last_notified_time = tnow;
         }
     }
 }
