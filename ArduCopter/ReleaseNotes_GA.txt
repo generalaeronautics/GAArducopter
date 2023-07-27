@@ -102,12 +102,14 @@ GA Copter 4.1.1 v8
 ------------------------------------------------------------------------------------------------------------
 Functionality:
 1. GPS status switch from 5->4 will be made smooth by storing delta jump value.
-2. If GPS status stays 4 for GPS_STA_TMOUT_FS, RTL will be triggered
-3. Parameter changes
-GPS_STA_TMOUT_FS -> 30
-GPS_AUTO_CONFIG -> 0
-GPS_MSG_TIMEOUT -> 1
-GPS_MSG_TMOUT_FS -> 10
+2. If GPS status reduces from 5 and stays less than 5 for GPS_STA_TMOUT_FS duration, then RTL will be triggered
+	"GPS_STA_TMOUT_FS" : =0 disables functionality; >0 enables functionality
+						 Range is [10,60]seconds.
+3. Parameter changes:
+			 GPS_STA_TMOUT_FS -> 30
+			 GPS_AUTO_CONFIG -> 0
+			 GPS_MSG_TIMEOUT -> 1
+			 GPS_MSG_TMOUT_FS -> 10
 
 
 GA Copter 4.1.1 v7
@@ -117,6 +119,8 @@ Functionality:
 	and just before land.
 2. If pilot don't react after warning to switch to althold and issues persist, the vehicle will trigger failsafe.
 	This will result in aircraft to land. Parameter to control time to trigger failsafe is GPS_MSG_TMOUT_FS.
+	"GPS_MSG_TMOUT_FS" : =0 disables functionality; >0 enables functionality
+						 Range is [5,20]seconds.
 3. Parameter file version control is changed to .param file rather than .json file
 
 
