@@ -33,6 +33,13 @@ const AP_Param::GroupInfo AP_Mission::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("OPTIONS",  2, AP_Mission, _options, AP_MISSION_OPTIONS_DEFAULT),
 
+    // @Param: WAYP_REP_OPT
+    // @DisplayName: Mission waypoint repetition options bitmask
+    // @Description: Bitmask of what options/checks to consider as a waypoint repetition in missions.
+    // @Bitmask: Bit0:Lat&Lon, Bit1:Alt, Bit2:delay, Bit3:prolix1, Bit4:prolix2, Bit5:prolix3 (repetition checks is disabled if all bits are 0)
+    // @User: Advanced
+    AP_GROUPINFO("WAYP_REP_OPT",  3, AP_Mission, _wayp_rep_options, AP_MISSION_OPTIONS_DEFAULT),
+
     AP_GROUPEND
 };
 
@@ -648,7 +655,7 @@ assert_storage_size<PackedContent, 15> assert_storage_size_PackedContent;
 
 /// load_cmd_from_storage - load command from storage
 ///     true is return if successful
-bool AP_Mission::read_cmd_from_storage(uint16_t index, Mission_Command& cmd) const
+bool AP_Mission::read_cmd_from_storage(uint16_t index, Mission_Command& cmd, bool check_repeated_wayp) const
 {
     WITH_SEMAPHORE(_rsem);
 
@@ -707,6 +714,24 @@ bool AP_Mission::read_cmd_from_storage(uint16_t index, Mission_Command& cmd) con
             cmd.content.location.prolix1 = packed_content.location.wayp_prlx1;
             cmd.content.location.prolix2 = packed_content.location.wayp_prlx2;
             cmd.content.location.prolix3 = packed_content.location.wayp_prlx3;
+
+            if (check_repeated_wayp && _wayp_rep_options) {
+                bool same_wayp_location = false; 
+                
+                same_wayp_location = (  ((_wayp_rep_options & 1U<<0) && cmd.content.location.lat == _nav_cmd.content.location.lat
+                                                                     && cmd.content.location.lng == _nav_cmd.content.location.lng) && 
+                                        ((_wayp_rep_options & 1U<<1) && cmd.content.location.alt == _nav_cmd.content.location.alt) &&
+                                        ((_wayp_rep_options & 1U<<2) && cmd.p1 == _nav_cmd.p1) && 
+                                        ((_wayp_rep_options & 1U<<3) && cmd.content.location.prolix1 == _nav_cmd.content.location.prolix1) && 
+                                        ((_wayp_rep_options & 1U<<4) && cmd.content.location.prolix2 == _nav_cmd.content.location.prolix2) && 
+                                        ((_wayp_rep_options & 1U<<5) && cmd.content.location.prolix3 == _nav_cmd.content.location.prolix3) );
+
+                if (same_wayp_location) {
+                    gcs().send_text(MAV_SEVERITY_INFO, "skip CMD%u: repeated (mask:%u)", index, (uint8_t)_wayp_rep_options);
+                    read_cmd_from_storage(index++, cmd, true);
+                    index = cmd.index;
+                }
+            }
         }
     } else {
         // all other options in Content are assumed to be packed:
@@ -1817,7 +1842,7 @@ bool AP_Mission::get_next_cmd(uint16_t start_index, Mission_Command& cmd, bool i
     uint8_t max_loops = 64;
     while (cmd_index < (unsigned)_cmd_total) {
         // load the next command
-        if (!read_cmd_from_storage(cmd_index, temp_cmd)) {
+        if (!read_cmd_from_storage(cmd_index, temp_cmd, true)) {
             // this should never happen because of check above but just in case
             return false;
         }
