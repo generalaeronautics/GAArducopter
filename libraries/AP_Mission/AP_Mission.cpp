@@ -655,7 +655,7 @@ assert_storage_size<PackedContent, 15> assert_storage_size_PackedContent;
 
 /// load_cmd_from_storage - load command from storage
 ///     true is return if successful
-bool AP_Mission::read_cmd_from_storage(uint16_t index, Mission_Command& cmd) const
+bool AP_Mission::read_cmd_from_storage(uint16_t index, Mission_Command& cmd, bool print_skip) const
 {
     WITH_SEMAPHORE(_rsem);
 
@@ -716,39 +716,37 @@ bool AP_Mission::read_cmd_from_storage(uint16_t index, Mission_Command& cmd) con
             cmd.content.location.prolix3 = packed_content.location.wayp_prlx3;
 
             if (_wayp_rep_options) {
-                bool same_wayp_location = true; 
+                bool same_wayp_location = (index != _nav_cmd.index); 
                 
                 if (_wayp_rep_options & 1U<<0) {
                     same_wayp_location = same_wayp_location && (cmd.content.location.lat == _nav_cmd.content.location.lat && cmd.content.location.lng == _nav_cmd.content.location.lng);
-                    hal.console->printf("1U<<0 = %u\n", (uint8_t)same_wayp_location);
                 }
                 if (_wayp_rep_options & 1U<<1) {
                     same_wayp_location = same_wayp_location && cmd.content.location.alt == _nav_cmd.content.location.alt;
-                    hal.console->printf("1U<<1 = %u\n", (uint8_t)same_wayp_location);
                 }
                 if (_wayp_rep_options & 1U<<2) {
                     same_wayp_location = same_wayp_location && cmd.p1 == _nav_cmd.p1;
-                    hal.console->printf("1U<<2 = %u\n", (uint8_t)same_wayp_location);
                 }
                 if (_wayp_rep_options & 1U<<3) {
                     same_wayp_location = same_wayp_location && cmd.content.location.prolix1 == _nav_cmd.content.location.prolix1;
-                    hal.console->printf("1U<<3 = %u\n", (uint8_t)same_wayp_location);
                 }
                 if (_wayp_rep_options & 1U<<4) {
                     same_wayp_location = same_wayp_location && cmd.content.location.prolix2 == _nav_cmd.content.location.prolix2;
-                    hal.console->printf("1U<<4 = %u\n", (uint8_t)same_wayp_location);
                 }
                 if (_wayp_rep_options & 1U<<5) {
                     same_wayp_location = same_wayp_location && cmd.content.location.prolix3 == _nav_cmd.content.location.prolix3;
-                    hal.console->printf("1U<<5 = %u\n", (uint8_t)same_wayp_location);
                 }
 
                 if (same_wayp_location) {
-                    gcs().send_text(MAV_SEVERITY_INFO, "skip CMD #%u: repeated (mask:%u)", index, (uint8_t)_wayp_rep_options);
+                    if (print_skip) {
+                        gcs().send_text(MAV_SEVERITY_INFO, "skip CMD #%u: repeated (mask:%u)", index, (uint8_t)_wayp_rep_options);
+                    }
                     if ((unsigned)(index+1) >= (unsigned)_cmd_total) {
                         return false;
                     }
-                    read_cmd_from_storage(index+1, cmd);
+                    if (!read_cmd_from_storage(index+1, cmd, print_skip)) {
+                        return false;
+                    }
                     index = cmd.index;
                 }
             }
@@ -1862,7 +1860,7 @@ bool AP_Mission::get_next_cmd(uint16_t start_index, Mission_Command& cmd, bool i
     uint8_t max_loops = 64;
     while (cmd_index < (unsigned)_cmd_total) {
         // load the next command
-        if (!read_cmd_from_storage(cmd_index, temp_cmd)) {
+        if (!read_cmd_from_storage(cmd_index, temp_cmd, increment_jump_num_times_if_found)) {
             // this should never happen because of check above but just in case
             return false;
         }
