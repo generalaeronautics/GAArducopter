@@ -36,7 +36,7 @@ const AP_Param::GroupInfo AP_Mission::var_info[] = {
     // @Param: WAYP_REP_OPT
     // @DisplayName: Mission waypoint repetition options bitmask
     // @Description: Bitmask of what options/checks to consider as a waypoint repetition in missions.
-    // @Bitmask: Bit0:Lat&Lon, Bit1:Alt, Bit2:delay, Bit3:prolix1, Bit4:prolix2, Bit5:prolix3 (repetition checks is disabled if all bits are 0)
+    // @Bitmask: Bit0:Lat&Lon, Bit1:Alt, Bit2:param1, Bit3:param2, Bit4:param3, Bit5:param4 (Waypoint repetition checks is disabled if all the bits are 0)
     // @User: Advanced
     AP_GROUPINFO("WAYP_REP_OPT",  3, AP_Mission, _wayp_rep_options, AP_MISSION_OPTIONS_DEFAULT),
 
@@ -720,6 +720,21 @@ bool AP_Mission::read_cmd_from_storage(uint16_t index, Mission_Command& cmd, boo
                 
                 if (_wayp_rep_options & 1U<<0) {
                     same_wayp_location = same_wayp_location && (cmd.content.location.lat == _nav_cmd.content.location.lat && cmd.content.location.lng == _nav_cmd.content.location.lng);
+                    
+                    if (_wayp_rep_options & 1U<<6) { // Bit6: shows info regarding xy distance between two waypoints
+                        Vector2f loc1, loc2;
+                        if (cmd.content.location.get_vector_xy_from_origin_NE(loc1) && _nav_cmd.content.location.get_vector_xy_from_origin_NE(loc2)) {
+                            bool valid_dist = true;
+                            if (_nav_cmd.id != MAV_CMD_NAV_WAYPOINT) {
+                                Location position;
+                                valid_dist = AP::ahrs().get_position(position) ? position.get_vector_xy_from_origin_NE(loc2) : false;
+                            }
+                            if (valid_dist && print_skip) {
+                                Vector2f dist = loc2 - loc1;
+                                gcs().send_text(MAV_SEVERITY_INFO, "CMD #(%u,%u) xy distance = %0.2fm", _nav_cmd.index, index, dist.length()/100.0f); 
+                            }
+                        } 
+                    }
                 }
                 if (_wayp_rep_options & 1U<<1) {
                     same_wayp_location = same_wayp_location && cmd.content.location.alt == _nav_cmd.content.location.alt;
