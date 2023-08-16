@@ -106,13 +106,22 @@ bool AP_RangeFinder_NRA24::detect_version(void)
 // read - return last value measured by sensor
 bool AP_RangeFinder_NRA24::get_reading(uint16_t &reading_cm)
 {
+    uint32_t tnow = AP_HAL::millis();
+
     if (uart == nullptr) {
         return false;
     }
 
-    
+
     if (!detect_version()) {
         // return false if uLanding version check failed
+
+        static uint32_t last_notified_time = 0;
+        if (tnow - last_notified_time >= 10000) {
+            gcs().send_text(MAV_SEVERITY_WARNING, "RFND: ver_id error, do power reboot");
+            last_notified_time = tnow;
+        }
+
         return false;
     }
 
