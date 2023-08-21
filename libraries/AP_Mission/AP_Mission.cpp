@@ -249,6 +249,8 @@ void AP_Mission::truncate(uint16_t index)
 ///     should be called at 10hz or higher
 void AP_Mission::update()
 {
+    _wayp_mask_val = _wayp_rep_options; // replicating _wayp_rep_options for use in external function (but still keeping the main variable private)
+
     // exit immediately if not running or no mission commands
     if (_flags.state != MISSION_RUNNING || _cmd_total == 0) {
         return;

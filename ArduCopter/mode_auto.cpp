@@ -1886,6 +1886,9 @@ bool ModeAuto::verify_nav_wp(const AP_Mission::Mission_Command& cmd)
         if (loiter_time_max > 0) {
             // play a tone
             AP_Notify::events.waypoint_complete = 1;
+            if (mission._wayp_mask_val & 1U<<7) {
+                gcs().send_text(MAV_SEVERITY_INFO, "Initiated waypoint delay");
+            }
         }
     }
 
