@@ -1363,6 +1363,10 @@ void AP_Logger_File::io_timer(void)
 
                 if (_initialised && strlen(sdstring) != 0) {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "SDCard status = %s", sdstring);
+                } else if (!_initialised) {
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Logger not initialised");
+                } else {
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "SDCard status unknown");
                 }
 
                 gcs().request_cc_for((char*)"CC_VERSION");
