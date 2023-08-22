@@ -145,22 +145,27 @@ public:
             {
                 static float prev_ref_alt = 0;                      // previous ref_alt
                 static uint32_t prev_ref_alt_updated_time = 0;      // previous ref_alt updated time (in milliseconds)
-                static bool climb_rate_updated = false;             // flag that states whether climb_rate was updated within the last 1 second
-                const uint16_t ALT_FILT_UPDATE_TIME_MS = 1000;
+                static bool climb_rate_updated = true;             // flag that states whether climb_rate was updated within the last 1 second
+                const uint16_t ALT_FILT_UPDATE_TIME_MS = 500;
 
                 // updating prev reference altitude every 1 second, and calculating climb_rate sometime after this update
                 // basically this acts a filter in climb rate computation and prevents discontinuities in computed "factor" due to noise in ref_alt
-                if (timenow - prev_ref_alt_updated_time >= ALT_FILT_UPDATE_TIME_MS) {
+                if ((timenow - prev_ref_alt_updated_time) >= (0.75f * ALT_FILT_UPDATE_TIME_MS)) {
                     prev_ref_alt = ref_alt;
                     prev_ref_alt_updated_time = timenow;
                     climb_rate_updated = false;
                 }
-                if (!climb_rate_updated && timenow - prev_ref_alt_updated_time >= (ALT_FILT_UPDATE_TIME_MS/2)) {
-                    climb_rate = ref_alt - prev_ref_alt;
-                    if (non_zero_climb_state == NOT_INITIALIZED || !is_zero(climb_rate)) {
-                        non_zero_climb_state = is_positive(climb_rate) ? POSITIVE : NEGATIVE;
+                if (!climb_rate_updated && (timenow - prev_ref_alt_updated_time) >= (0.5f * ALT_FILT_UPDATE_TIME_MS)) {
+                    if ((timenow - prev_ref_alt_updated_time) > 0) {
+                        climb_rate = (ref_alt - prev_ref_alt)/(timenow - prev_ref_alt_updated_time)*1000; // climb rate in cm/sec
+
+                        if (non_zero_climb_state == NOT_INITIALIZED || !is_zero(climb_rate)) {
+                            non_zero_climb_state = is_positive(climb_rate) ? POSITIVE : NEGATIVE;
+                        }
+                        climb_rate_updated = true;
+                    } else {
+                        climb_rate_updated = false;
                     }
-                    climb_rate_updated = true;
                 }
             }
 
