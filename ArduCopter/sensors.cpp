@@ -99,15 +99,17 @@ void Copter::read_rangefinder(void)
 
         uint32_t rfnd_bad_tmout_ms = 3*RANGEFINDER_TIMEOUT_MS; // bad rangefinder status timeout in ms
 
+        static uint32_t last_notified_time = 0;
         if (rf_state.enabled &&
             (inertial_nav.get_altitude() >= rfnd_min+50) &&
-            (now - last_good_rfnd_status_ms >= rfnd_bad_tmout_ms) &&
-            ((now - last_good_rfnd_status_ms <= rfnd_bad_tmout_ms+40) || is_equal(fmod(now - last_good_rfnd_status_ms, rfnd_bad_tmout_ms),(double)0))) {
+            (now - last_good_rfnd_status_ms >= rfnd_bad_tmout_ms) && (now - last_notified_time >= 30000)) {
             if (rangefinder.status_orient(rf_orient) < RangeFinder::Status::Good) {
                 if (rangefinder.status_orient(rf_orient) <= RangeFinder::Status::NoData) {
                     GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: No data", i+1);
+                    last_notified_time = now;
                 } else {
                     GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: Out of range data", i+1);
+                    last_notified_time = now;
                 }
             }
         }
@@ -118,7 +120,7 @@ void Copter::read_rangefinder(void)
                 if (flag_set) {
                     GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: Check measurements!", i+1);
                     flag_set = false;
-                } 
+                }
             } else {
                 flag_set = true;
             }
