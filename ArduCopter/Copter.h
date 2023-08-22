@@ -273,6 +273,7 @@ private:
     } rangefinder_state, rangefinder_up_state;
 
     struct SensorsEpoch {
+        bool initialised = false;
         uint32_t  time;        // time in milliseconds
         float    alt = 0;      // AHRS altitude (in cm)
         int16_t  rfnd_alt = 0; // Rangefinder altitude (in cm)

@@ -19,6 +19,7 @@
 
 #define ULANDING_HDR 254   // Header Byte from uLanding (0xFE)
 #define ULANDING_HDR_V0 72 // Header Byte for beta V0 of uLanding (0x48)
+#define NRA24_ULANDING_VER_KNOWN 1   // 1 -> We know NRA24's uLanding version
 
 extern const AP_HAL::HAL& hal;
 
@@ -34,6 +35,12 @@ bool AP_RangeFinder_NRA24::detect_version(void)
         return false;
     }
 
+#if NRA24_ULANDING_VER_KNOWN == 1
+    _version = 0;
+    _header = ULANDING_HDR_V0;
+    _version_known = true;
+    return true;
+#else
     bool hdr_found = false;
     uint8_t byte1 = 0;
     uint8_t count = 0;
@@ -100,19 +107,29 @@ bool AP_RangeFinder_NRA24::detect_version(void)
      * and haven't detected a uLanding firmware version
      */
     return false;
+#endif
 }
 
 
 // read - return last value measured by sensor
 bool AP_RangeFinder_NRA24::get_reading(uint16_t &reading_cm)
 {
+    uint32_t tnow = AP_HAL::millis();
+
     if (uart == nullptr) {
         return false;
     }
 
-    
+
     if (!detect_version()) {
         // return false if uLanding version check failed
+
+        static uint32_t last_notified_time = 0;
+        if (tnow - last_notified_time >= 10000) {
+            gcs().send_text(MAV_SEVERITY_WARNING, "RFND: ver_id error, do power reboot");
+            last_notified_time = tnow;
+        }
+
         return false;
     }
 

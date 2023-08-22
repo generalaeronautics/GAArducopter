@@ -72,8 +72,8 @@ void AP_RangeFinder_Backend_Serial::update(void)
         set_status(RangeFinder::Status::NoData);
 
         static uint32_t last_notified_time = 0;
-        if ((tnow - state.last_reading_ms) >= 3000 && (tnow - last_notified_time) >= 5000) {
-            gcs().send_text(MAV_SEVERITY_WARNING, "RangeFinder: timeout %u msec", (uint16_t)(tnow - state.last_reading_ms));
+        if ((tnow - state.last_reading_ms) >= 10000 && (tnow - last_notified_time) >= 300000) {
+            gcs().send_text(MAV_SEVERITY_WARNING, "RangeFinder: timeout %u sec", (uint16_t)((tnow - state.last_reading_ms)/1000));
             last_notified_time = tnow;
         }
     }

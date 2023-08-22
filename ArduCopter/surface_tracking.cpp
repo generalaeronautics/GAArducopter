@@ -100,16 +100,16 @@ void Copter::SurfaceTracking::log_surface_tracking()
     // log surface tracking related info
     if (copter.rangefinder_state.enabled && copter.rangefinder.has_orientation(ROTATION_PITCH_270)) {
             RangeFinderState &rf_state = copter.rangefinder_state;
-            AP::logger().Write( "SURF", "TimeUS,SurfType,S_RFhlth,S_RFglt,S_RFalt,SurfOff",
-                "s---mm",
-                "F-----",
-                "Qiiiff",
+            AP::logger().Write( "SURF", "TimeUS,SurfType,S_RFhlth,S_RFglt,S_RFalt,valTime",
+                "s---ms",
+                "F----C",
+                "QiiifI",
                 AP_HAL::micros64(),
                 (int32_t)surface,
                 (int32_t)rf_state.alt_healthy,
                 (int32_t)rf_state.glitch_count,
                 (rf_state.alt_cm_filt.get() * 0.01f),
-                _surf_tracking_offset
+                copter.last_valid_rfnd_meas_ms
                 );
 
             AP::logger().Write( "SURD", "TimeUS,DelA,DelRfA,DelposXY,DelTime,DelSpdXY",
