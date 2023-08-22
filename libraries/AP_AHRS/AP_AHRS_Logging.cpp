@@ -30,7 +30,7 @@ void AP_AHRS::Write_AHRS2() const
     };
     AP::logger().WriteBlock(&pkt, sizeof(pkt));
 
-    log_secondary_ahrs_info();
+    // log_secondary_ahrs_info();
 }
 
 // Write AOA and SSA
