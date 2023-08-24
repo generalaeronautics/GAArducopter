@@ -69,20 +69,21 @@ definitions:
           - echo "Copying/archiving the build files..."
           - 7z a Ardupilot_$RELEASE_NAME.zip Ardupilot_$RELEASE_NAME
           - echo "Moving release folder contents to artifacts folder"
-          - mkdir -p arti/S3_release
+          - mkdir -p arti/S3_release/firmwares
+          - mkdir -p arti/S3_release/parameters
           - mv Ardupilot_$RELEASE_NAME arti
           - mv Ardupilot_$RELEASE_NAME.zip arti
-          - cp arti/Ardupilot_$RELEASE_NAME/CubeOrange/arducopter.apj arti/S3_release/${FILE_NAME}_KAS.apj
-          - cp arti/Ardupilot_$RELEASE_NAME/CubeOrangePlus/arducopter.apj arti/S3_release/${FILE_NAME}_KEN.apj
-          - cp arti/Ardupilot_$RELEASE_NAME/${PARAM_FNAME}_KAS.param arti/S3_release/${PARAM_FNAME}_KAS.param
-          - cp arti/Ardupilot_$RELEASE_NAME/${PARAM_FNAME}_KEN.param arti/S3_release/${PARAM_FNAME}_KEN.param
+          - cp arti/Ardupilot_$RELEASE_NAME/CubeOrange/arducopter.apj arti/S3_release/firmwares/${FILE_NAME}_KAS.apj
+          - cp arti/Ardupilot_$RELEASE_NAME/CubeOrangePlus/arducopter.apj arti/S3_release/firmwares/${FILE_NAME}_KEN.apj
+          - cp arti/Ardupilot_$RELEASE_NAME/${PARAM_FNAME}_KAS.param arti/S3_release/parameters/${PARAM_FNAME}_KAS.param
+          - cp arti/Ardupilot_$RELEASE_NAME/${PARAM_FNAME}_KEN.param arti/S3_release/parameters/${PARAM_FNAME}_KEN.param
         artifacts:
             - arti/**
     - step: &UploadBuildToBitbucketDownloads
         name: 'Upload the ArduCopter build to Bitbucket downloads'
         script:
           - echo "Uploading to Bitbucket downloads..."
-          - pipe: atlassian/bitbucket-upload-file:0.3.3
+          - pipe: atlassian/bitbucket-upload-file:0.5.0
             variables:
               BITBUCKET_USERNAME: $BITBUCKET_USERNAME
               BITBUCKET_APP_PASSWORD: $BITBUCKET_APP_PASSWORD
@@ -92,13 +93,25 @@ definitions:
         deployment: Production
         script:
           - echo "Deploy the ArduCopter build to AWS S3..."
-          - pipe: atlassian/aws-s3-deploy:1.1.0
+          - echo "AWS access ID = $AWS_ACCESS_KEY_ID"
+          - pipe: atlassian/aws-s3-deploy:1.2.0
             variables:
               AWS_ACCESS_KEY_ID: $AWS_ACCESS_KEY_ID
               AWS_SECRET_ACCESS_KEY: $AWS_SECRET_ACCESS_KEY
-              AWS_DEFAULT_REGION: 'ap-south-1'
+              AWS_DEFAULT_REGION: $AWS_REGION
+              AWS_REGION: $AWS_REGION
               S3_BUCKET: 'ga-iris/FIRMWARE/Ardupilot'
-              LOCAL_PATH: 'arti/S3_release'
+              LOCAL_PATH: 'arti/S3_release/firmwares'
+          - echo "Deploy the ArduCopter params to AWS S3..."
+          - echo "AWS access ID = $AWS_ACCESS_KEY_ID"
+          - pipe: atlassian/aws-s3-deploy:1.2.0
+            variables:
+              AWS_ACCESS_KEY_ID: $AWS_ACCESS_KEY_ID
+              AWS_SECRET_ACCESS_KEY: $AWS_SECRET_ACCESS_KEY
+              AWS_DEFAULT_REGION: $AWS_REGION
+              AWS_REGION: $AWS_REGION
+              S3_BUCKET: 'ga-iris/FIRMWARE/Ardupilot_Param'
+              LOCAL_PATH: 'arti/S3_release/parameters'
 
 
 
@@ -163,9 +176,11 @@ pipelines:
             - 7z a Ardupilot_${BITBUCKET_BRANCH}_\(${BITBUCKET_COMMIT:0:8}\)_UpldTst.zip Ardupilot_$BITBUCKET_BRANCH
             - mv Ardupilot_${BITBUCKET_BRANCH}_\(${BITBUCKET_COMMIT:0:8}\)_UpldTst.zip Ardupilot_$BITBUCKET_BRANCH
             - echo "Moving release folder contents to artifacts folder"
-            - mkdir -p arti/S3_release
+            - mkdir -p arti/S3_release/firmwares
+            - mkdir -p arti/S3_release/parameters
             - mv Ardupilot_$BITBUCKET_BRANCH arti
-            - cp arti/Ardupilot_$BITBUCKET_BRANCH/Ardupilot_${BITBUCKET_BRANCH}_\(${BITBUCKET_COMMIT:0:8}\)_UpldTst.zip arti/S3_release/test_upload.zip
+            - cp arti/Ardupilot_$BITBUCKET_BRANCH/Ardupilot_${BITBUCKET_BRANCH}_\(${BITBUCKET_COMMIT:0:8}\)_UpldTst.zip arti/S3_release/firmwares/test_upload.zip
+            - cp arti/Ardupilot_$BITBUCKET_BRANCH/Ardupilot_${BITBUCKET_BRANCH}_\(${BITBUCKET_COMMIT:0:8}\)_UpldTst.zip arti/S3_release/parameters/test_upload.zip
           artifacts:
             - arti/**
       - step: *DeployBuildToAWSS3
