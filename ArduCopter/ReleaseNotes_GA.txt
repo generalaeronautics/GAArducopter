@@ -9,6 +9,65 @@ This document includes highlights of custom changes done over and above 4.1.1 fo
 ============================================================================================================
 
 
+GA Copter 4.1.1 v11
+------------------------------------------------------------------------------------------------------------
+Functionality:
+1. Added support for CubeOrangePlus autopilot board.
+2. Added support for BD992 GNSS module (mainly for acquiring Velocity data).
+	Towards this, a new parameter GPS_BD992_MSG_EN was added.
+	"GPS_BD992_MSG_EN" : =0 disables BD992 velocity data request; =1 enables BD992 velocity data request
+3. Added support for NRA24 Altimeter (New driver similar to Ainstein was created)
+	To enable NRA24 driver, use RNGFND1_TYPE = 34
+4. On clearing (BIN) logs, the TXT and GPSraw logs in the SDcard logs/. folder are also deleted.
+5. Added requesting for BatteryID & Battery manufacturer info from CC (after arming the vehicle).
+6. After arming the vehicle, SDcard storage availability status is shown in GCS.
+7. If GPS time is not available, (due to bad reception, during Load test) after arming the vehicle, 
+	AP requests for the current Internet time from CC.
+8. Notifying CC (using GA_PARAM message) before executing a Pre-flight/Soft reboot.
+9. On GPS Failsafe, the exact category of Failsafe message is printed in the GCS.
+10. Warnings are shown if no Battery update/info is received from CC for 10sec.
+11. Rangefinder measurements checks after take-off: The parameters related to this are logged under 'SURD'
+12. In 'SURF', SurfaceOffset(SurfOff) is replaced with time of last proper rangefinder data(valTime).
+13. Fixed 'oldest acceptable Unix time in microsec' bug (existant in original V4.1.1), where the unix time 
+	 was incorrectly provided in milliseconds instead of microseconds.
+14. Disabled 'AH2I' (Secondary AHRS info) logging.
+Prototype feature:
+15. (TST_FTR 3) Fixed the Baro data processing logic where rate-limiting was not proper while landing.
+		Note: This implementation does not affect any existing functionality, as only the required 
+			   processing is done and then logged as 'BARM'.
+
+Controls:
+1. Fixed Surface tracking bug (existant in original V4.1.1) where rangefinder glitches results in 
+	Altitude changes.
+2. Fixed the Hovering issue due to multiple waypoints stacked at the same location.
+	Towards this, a new bitmask parameter MIS_WAYP_REP_OPT was added.
+	Here, 	bit0 - PositionXY
+			bit1 - PositionZ
+			bit2 - Param1 (delay)
+			bit3 - Param2 (currenlty, being used for turning spray ON/OFF)
+			bit4 - Param3
+			bit5 - Param4
+			bit6 - To print the horizontal distance between current & next waypoint
+			bit7 - To print the start of a waypoint delay command
+
+Parameters:
+1. Separate parameter files maintained for Krishak V1 & V2. Common items are moved to a generic file and
+	values specific to each system are maintained in their respective parameter file.
+2. Added:
+	 Common: MIS_WAYP_REP_OPT -> 139
+		 V2: GPS_BD992_MSG_EN -> 1
+3. Modified: 
+	 Common: ACRO_YAW_P -> 1.5
+			 BRD_RTC_TYPES -> 3
+			 GUID_OPTIONS -> 64
+			 WPNAV_ACCEL -> 300
+			 WPNAV_JERK -> 3
+		 V1: PSC_JERK_XY -> 3
+		 V2: SERIAL4_BAUD -> 115
+			 RNGFND1_TYPE -> 34
+			 SYS_VEH_TYPE -> 756978 (ASCII code for "KEN", converted to decimal)
+
+
 GA Copter 4.1.1 v10
 ------------------------------------------------------------------------------------------------------------
 Functionality:
@@ -65,7 +124,7 @@ Parameter:
 		  	 COMPASS_USE2 -> 0
 		  	 COMPASS_USE3 -> 0
 			 GPS_ARM_YAW_BIAS -> -1 (disabled, but mostly found to be <50deg.)
-			 SYS_VEH_TYPE -> 756583 (ASCII code for "KAS")			
+			 SYS_VEH_TYPE -> 756583 (ASCII code for "KAS", converted to decimal)
 3. Modified: GPS_MSG_TIMEOUT -> 3 (this setup avoids 70% of the common yaw-timeout occurences)
 			 SERIAL0_BAUD -> 921
 			 SERIAL2_BAUD -> 921
