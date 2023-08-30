@@ -1342,6 +1342,7 @@ void AP_Logger_File::io_timer(void)
     snprintf(dtstring, sizeof(dtstring), "%04u/%02u/%02u %02u:%02u:%02u IST", (tm->tm_year % 100)+2000, tm->tm_mon+1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
     valid_year = ((tm->tm_year % 100) >= 19) && ((tm->tm_year % 100) <= 51);
 
+    static uint32_t last_updated_sdcard_status_ms = 0;
     static uint16_t count = 0;
     if (hal.util->get_soft_armed() && (tnow > (hal.util->get_last_armed_change()+5000UL))) {
         if (count < (display_n_times*display_every_n_seconds*10)) { // *10 because this function is called at 10Hz
@@ -1361,7 +1362,7 @@ void AP_Logger_File::io_timer(void)
                     hal.scheduler->delay(300);
                 }
 
-                if (_initialised && strlen(sdstring) != 0) {
+                if (_initialised && sdstring_updated) {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "SDCard status = %s", sdstring);
                 } else if (!_initialised) {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Logger not initialised");
@@ -1386,11 +1387,20 @@ void AP_Logger_File::io_timer(void)
         }
     } else if (!hal.util->get_soft_armed()) {
         count = 0;
+        if (tnow - last_updated_sdcard_status_ms > 10000) {
+            memset(&sdstring[0], 0, sizeof(sdstring));
 #if CONFIG_HAL_BOARD == HAL_BOARD_SITL
-        snprintf(sdstring, sizeof(sdstring), "%u/%u MB is free", (uint32_t)(disk_space_avail()/1048576), (uint32_t)(disk_space()/1048576));
+            int str_written = hal.util->snprintf(sdstring, sizeof(sdstring), "%u/%u MB is free", (uint32_t)(disk_space_avail()/1048576), (uint32_t)(disk_space()/1048576));
 #else
-        snprintf(sdstring, sizeof(sdstring), "%lu/%lu MB is free", (uint32_t)(disk_space_avail()/1048576), (uint32_t)(disk_space()/1048576));
+            int str_written = hal.util->snprintf(sdstring, sizeof(sdstring), "%lu/%lu MB is free", (uint32_t)(disk_space_avail()/1048576), (uint32_t)(disk_space()/1048576));
 #endif
+            if (str_written > 0) {
+                last_updated_sdcard_status_ms = tnow;
+                sdstring_updated = true;
+            } else {
+                last_updated_sdcard_status_ms = tnow - 4500; // to retry string writing 500ms from now
+            }
+        }
     }
 }
 
@@ -1418,6 +1428,12 @@ bool AP_Logger_File::io_thread_alive() const
 
 bool AP_Logger_File::logging_failed() const
 {
+    static uint32_t last_shown_ms = 0;
+    if ((AP_HAL::millis() - last_shown_ms > 300000) && sdstring_updated) {
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "SDCard status = %s", sdstring);
+        last_shown_ms = AP_HAL::millis();
+    }
+
     if (!_initialised) {
         return true;
     }
