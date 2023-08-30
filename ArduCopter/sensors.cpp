@@ -69,7 +69,7 @@ void Copter::read_rangefinder(void)
         if (rf_orient == ROTATION_PITCH_270) {
 
             if (ap.land_complete || ap.land_complete_maybe) {
-                if (rf_state.alt_healthy && rf_state.alt_cm <= 0.5) {
+                if (rf_state.alt_healthy && rf_state.alt_cm <= 50) {
                     rfnd_epoch.time = now;
                     rfnd_epoch.spd = inertial_nav.get_speed_xy();
                     rfnd_epoch.vel = inertial_nav.get_velocity();
@@ -103,9 +103,9 @@ void Copter::read_rangefinder(void)
         uint32_t rfnd_bad_tmout_ms = 3*RANGEFINDER_TIMEOUT_MS; // bad rangefinder status timeout in ms
 
         static uint32_t last_notified_time = 0;
-        if (rf_state.enabled &&
-            (inertial_nav.get_altitude() >= rfnd_min+50) &&
-            (now - last_good_rfnd_status_ms >= rfnd_bad_tmout_ms) && (now - last_notified_time >= 30000)) {
+        if  (rf_state.enabled &&
+            (now - last_good_rfnd_status_ms >= rfnd_bad_tmout_ms) && 
+            (now - last_notified_time >= 30000)) {
             if (rangefinder.status_orient(rf_orient) < RangeFinder::Status::Good) {
                 if (rangefinder.status_orient(rf_orient) <= RangeFinder::Status::NoData) {
                     GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: No data", i+1);
