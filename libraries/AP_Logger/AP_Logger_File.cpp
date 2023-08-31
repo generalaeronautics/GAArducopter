@@ -1205,12 +1205,29 @@ void AP_Logger_File::flush(void)
 
 void AP_Logger_File::io_timer(void)
 {
+    uint32_t tnow = AP_HAL::millis();
+
+    static uint32_t last_updated_sdcard_status_ms = 0;
+    if (!hal.util->get_soft_armed() && (tnow - last_updated_sdcard_status_ms) > 10000) {
+        memset(&sdstring[0], 0, sizeof(sdstring));
+#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
+        int str_written = hal.util->snprintf(sdstring, sizeof(sdstring), "%u/%u MB is free", (uint32_t)(disk_space_avail()/1048576), (uint32_t)(disk_space()/1048576));
+#else
+        int str_written = hal.util->snprintf(sdstring, sizeof(sdstring), "%lu/%lu MB is free", (uint32_t)(disk_space_avail()/1048576), (uint32_t)(disk_space()/1048576));
+#endif
+        if (str_written > 0) {
+            last_updated_sdcard_status_ms = tnow;
+            sdstring_updated = true;
+        } else {
+            last_updated_sdcard_status_ms = tnow - 4500; // to retry string writing 500ms from now
+        }
+    }
+
     if (start_new_log_pending) {
         start_new_log();
         start_new_log_pending = false;
     }
 
-    uint32_t tnow = AP_HAL::millis();
     _io_timer_heartbeat = tnow;
 
     if (erase.log_num != 0) {
@@ -1342,7 +1359,6 @@ void AP_Logger_File::io_timer(void)
     snprintf(dtstring, sizeof(dtstring), "%04u/%02u/%02u %02u:%02u:%02u IST", (tm->tm_year % 100)+2000, tm->tm_mon+1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
     valid_year = ((tm->tm_year % 100) >= 19) && ((tm->tm_year % 100) <= 51);
 
-    static uint32_t last_updated_sdcard_status_ms = 0;
     static uint16_t count = 0;
     if (hal.util->get_soft_armed() && (tnow > (hal.util->get_last_armed_change()+5000UL))) {
         if (count < (display_n_times*display_every_n_seconds*10)) { // *10 because this function is called at 10Hz
@@ -1364,8 +1380,6 @@ void AP_Logger_File::io_timer(void)
 
                 if (_initialised && sdstring_updated) {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "SDCard status = %s", sdstring);
-                } else if (!_initialised) {
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Logger not initialised");
                 } else {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "SDCard status unknown");
                 }
@@ -1387,20 +1401,6 @@ void AP_Logger_File::io_timer(void)
         }
     } else if (!hal.util->get_soft_armed()) {
         count = 0;
-        if (tnow - last_updated_sdcard_status_ms > 10000) {
-            memset(&sdstring[0], 0, sizeof(sdstring));
-#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
-            int str_written = hal.util->snprintf(sdstring, sizeof(sdstring), "%u/%u MB is free", (uint32_t)(disk_space_avail()/1048576), (uint32_t)(disk_space()/1048576));
-#else
-            int str_written = hal.util->snprintf(sdstring, sizeof(sdstring), "%lu/%lu MB is free", (uint32_t)(disk_space_avail()/1048576), (uint32_t)(disk_space()/1048576));
-#endif
-            if (str_written > 0) {
-                last_updated_sdcard_status_ms = tnow;
-                sdstring_updated = true;
-            } else {
-                last_updated_sdcard_status_ms = tnow - 4500; // to retry string writing 500ms from now
-            }
-        }
     }
 }
 
@@ -1435,17 +1435,21 @@ bool AP_Logger_File::logging_failed() const
     }
 
     if (!_initialised) {
+        GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: not initialised");
         return true;
     }
     if (recent_open_error()) {
+        GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: open error");
         return true;
     }
     if (!io_thread_alive()) {
         // No heartbeat in a second.  IO thread is dead?! Very Not
         // Good.
+        GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: IO thread dead");
         return true;
     }
     if (_last_write_failed) {
+        GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: write failed");
         return true;
     }
 
