@@ -64,6 +64,7 @@ public:
         const float TRANSITION_ALT_START    = 120;      // slew-rate transition start altitude in cm
         const float TRANSITION_ALT_END      = 250;      // slew-rate transition end altitude in cm
         const float ALT_HEALTH_TIMEOUT      = 3000;     // timeout for altitude value is not healthy in milliseconds
+        const float FILT_CUTOFF_FREQ_HZ     = 0.25;     // LPF cutoff frequency in Hz for baro alt processing
 
         float prev_press;  // in Pascals
         float pres_press;  // in Pascals
@@ -146,18 +147,18 @@ public:
                 static float prev_ref_alt = 0;                      // previous ref_alt
                 static uint32_t prev_ref_alt_updated_time = 0;      // previous ref_alt updated time (in milliseconds)
                 static bool climb_rate_updated = true;             // flag that states whether climb_rate was updated within the last 1 second
-                const uint16_t ALT_FILT_UPDATE_TIME_MS = 500;
+                const uint16_t ALT_FILT_UPDATE_TIME_MS = 360;
 
                 // updating prev reference altitude every 1 second, and calculating climb_rate sometime after this update
                 // basically this acts a filter in climb rate computation and prevents discontinuities in computed "factor" due to noise in ref_alt
                 if ((timenow - prev_ref_alt_updated_time) >= (0.75f * ALT_FILT_UPDATE_TIME_MS)) {
-                    prev_ref_alt = ref_alt;
+                    prev_ref_alt = altitude;
                     prev_ref_alt_updated_time = timenow;
                     climb_rate_updated = false;
                 }
                 if (!climb_rate_updated && (timenow - prev_ref_alt_updated_time) >= (0.5f * ALT_FILT_UPDATE_TIME_MS)) {
                     if ((timenow - prev_ref_alt_updated_time) > 0) {
-                        climb_rate = (ref_alt - prev_ref_alt)/(timenow - prev_ref_alt_updated_time)*1000; // climb rate in cm/sec
+                        climb_rate = (altitude - prev_ref_alt)/(timenow - prev_ref_alt_updated_time)*100000; // climb rate in cm/sec (original compuation is in m/msec)
 
                         if (non_zero_climb_state == NOT_INITIALIZED || !is_zero(climb_rate)) {
                             non_zero_climb_state = is_positive(climb_rate) ? POSITIVE : NEGATIVE;
@@ -201,7 +202,12 @@ public:
                 home_altitude = alt;
                 initialised_alt = true;
             }
-            altitude = alt - home_altitude;
+            float prev_altitude = altitude;
+            float curr_altitude = alt - home_altitude;
+
+            float dt = 0.1f;
+            float rc = 1.0f/(M_2PI * FILT_CUTOFF_FREQ_HZ);
+            altitude = prev_altitude + ((curr_altitude - prev_altitude) * constrain_float(dt/(dt+rc), 0.0f, 1.0f));
             alt_last_updated_time = timenow;
         }
 
