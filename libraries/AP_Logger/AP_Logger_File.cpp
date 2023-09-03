@@ -1219,7 +1219,7 @@ void AP_Logger_File::io_timer(void)
             last_updated_sdcard_status_ms = tnow;
             sdstring_updated = true;
         } else {
-            last_updated_sdcard_status_ms = tnow - 4500; // to retry string writing 500ms from now
+            last_updated_sdcard_status_ms = tnow - 9500; // to retry string writing 500ms from now
         }
     }
 
@@ -1428,10 +1428,15 @@ bool AP_Logger_File::io_thread_alive() const
 
 bool AP_Logger_File::logging_failed() const
 {
+    uint32_t tnow_ms = AP_HAL::millis();
     static uint32_t last_shown_ms = 0;
-    if ((AP_HAL::millis() - last_shown_ms > 300000) && sdstring_updated) {
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "SDCard status = %s", sdstring);
-        last_shown_ms = AP_HAL::millis();
+    if (tnow_ms - last_shown_ms > 300000) {
+        if (sdstring_updated) {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "SDCard status = %s", sdstring);
+            last_shown_ms = tnow_ms;
+        } else {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "SDCard status unknown");
+        }
     }
 
     if (!_initialised) {
