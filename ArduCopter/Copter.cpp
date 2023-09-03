@@ -787,9 +787,10 @@ AP_HAL_MAIN_CALLBACKS(&copter);
 
 void Copter::toggle_gain_reduc()
 {
+    uint32_t tnow_ms = AP_HAL::millis();
     int16_t en_tkoff_gain_reduc = constrain_int16(g2.enable_tkoff_gains_reduc.get(),0,1); // enable limiting attitude controller's I-gain during take-off
     int16_t gain_reduc_altmax_cm = constrain_int16(g2.gain_reduc_alt_max_cm.get(),10,300); // altitude till which the I-gain is limited after take-off
-    int32_t inavAlt = copter.flightmode->get_alt_above_ground_cm();
+    int32_t inavAlt = copter.flightmode->get_alt_above_ground_cm(); // inavAlt's 1st priority is RFND Alt (in cm)
 
     if (en_tkoff_gain_reduc != (int16_t)g2.enable_tkoff_gains_reduc.get()) {
         g2.enable_tkoff_gains_reduc.set_and_notify(en_tkoff_gain_reduc); // setting the parameter back within contraints if greater than the range defined
@@ -798,9 +799,19 @@ void Copter::toggle_gain_reduc()
         g2.gain_reduc_alt_max_cm.set_and_notify(gain_reduc_altmax_cm); // setting the parameter back within contraints if greater than the range defined
     } 
 
+    // time-based switch over is added to make sure that de-limiting happens even if armed_alt initialisations fails due to improper readings from inavAlt,
+    // the else-if makes sure the system switches to de-limited I gains as soon as possible (and not wait for 4sec), once you start getting good readings from inavAlt
+    const uint16_t DE_LIMIT_TIMEOUT_MS = 4000; // worst-case, de-limiting will happen after this timeout duration from NOT_LANDED status
+    static uint32_t last_land_complete_stat_ev_ms = 0;
+    if (ap.land_complete) {
+        last_land_complete_stat_ev_ms = tnow_ms;
+    } else if ((tnow_ms - last_land_complete_stat_ev_ms < DE_LIMIT_TIMEOUT_MS) && armed_alt_cm > 50 && inavAlt >= 0 && inavAlt <= 50) {
+        armed_alt_cm = inavAlt;
+    }
+
     bool go_true =  ap.land_complete && 
                     ((attitude_control->get_rate_roll_pid()._enable_gain_reduc == false) || (attitude_control->get_rate_pitch_pid()._enable_gain_reduc == false));
-    bool go_false = (inavAlt > (gain_reduc_altmax_cm + armed_alt_cm)) && 
+    bool go_false = ((inavAlt > (gain_reduc_altmax_cm + armed_alt_cm)) || (tnow_ms - last_land_complete_stat_ev_ms >= DE_LIMIT_TIMEOUT_MS)) && 
                     ((attitude_control->get_rate_roll_pid()._enable_gain_reduc == true) || (attitude_control->get_rate_pitch_pid()._enable_gain_reduc == true));
 
     if ((prev_armed_state == 0) && (copter.motors->armed())) {
