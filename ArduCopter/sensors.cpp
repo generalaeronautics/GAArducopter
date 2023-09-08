@@ -69,11 +69,11 @@ void Copter::read_rangefinder(void)
         if (rf_orient == ROTATION_PITCH_270) {
 
             if (ap.land_complete || ap.land_complete_maybe) {
-                if (rf_state.alt_healthy && rf_state.alt_cm <= 0.5) {
                     rfnd_epoch.time = now;
                     rfnd_epoch.spd = inertial_nav.get_speed_xy();
                     rfnd_epoch.vel = inertial_nav.get_velocity();
                     rfnd_epoch.pos = inertial_nav.get_position();
+                if (rf_state.alt_healthy && rf_state.alt_cm <= 50) {                    
                     rfnd_epoch.alt = inertial_nav.get_altitude();
                     rfnd_epoch.rfnd_alt = rf_state.alt_cm;
                     rfnd_epoch.initialised = true;
@@ -86,7 +86,7 @@ void Copter::read_rangefinder(void)
                 delta.alt = inertial_nav.get_altitude() - rfnd_epoch.alt;
                 delta.rfnd_alt = rf_state.alt_cm - rfnd_epoch.rfnd_alt;
 
-                if (rf_state.alt_healthy && abs(delta.pos.xy().length()) <= 200 && delta.alt >= rfnd_min+50 && delta.time <= 120000) { // checks are done and validated only in the first 2min after take-off
+                if (rf_state.alt_healthy && abs(delta.pos.xy().length()) <= 150 && delta.alt >= rfnd_min+50 && delta.time <= 90000) { // checks are done and validated only in the first 90sec after take-off
                     if (abs(delta.alt - delta.rfnd_alt) > DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM) {
                         rangefinder_alt_invalid = true;
                     }
@@ -103,9 +103,9 @@ void Copter::read_rangefinder(void)
         uint32_t rfnd_bad_tmout_ms = 3*RANGEFINDER_TIMEOUT_MS; // bad rangefinder status timeout in ms
 
         static uint32_t last_notified_time = 0;
-        if (rf_state.enabled &&
-            (inertial_nav.get_altitude() >= rfnd_min+50) &&
-            (now - last_good_rfnd_status_ms >= rfnd_bad_tmout_ms) && (now - last_notified_time >= 30000)) {
+        if  (rf_state.enabled &&
+            (now - last_good_rfnd_status_ms >= rfnd_bad_tmout_ms) && 
+            (now - last_notified_time >= 30000)) {
             if (rangefinder.status_orient(rf_orient) < RangeFinder::Status::Good) {
                 if (rangefinder.status_orient(rf_orient) <= RangeFinder::Status::NoData) {
                     GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: No data", i+1);
