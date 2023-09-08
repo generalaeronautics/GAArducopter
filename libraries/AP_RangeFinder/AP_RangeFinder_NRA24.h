@@ -2,6 +2,7 @@
 
 #include "AP_RangeFinder.h"
 #include "AP_RangeFinder_Backend_Serial.h"
+#include <AP_HAL/utility/txt_datalogger.h>
 
 class AP_RangeFinder_NRA24 : public AP_RangeFinder_Backend_Serial
 {
@@ -40,4 +41,6 @@ private:
     bool     _version_known;
     uint8_t  _header;
     uint8_t  _version;
+
+    TXTLogger raw_logs;
 };
