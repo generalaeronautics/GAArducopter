@@ -232,6 +232,7 @@ protected:
     AP_Float    _wp_accel_z_cmss;       // vertical acceleration in cm/s/s during missions
     AP_Float    _wp_jerk;               // maximum jerk used to generate scurve trajectories in m/s/s/s
     AP_Float    _terrain_margin;        // terrain following altitude margin. vehicle will stop if distance from target altitude is larger than this margin
+    AP_Int8     _notify_change_speed;   // Change Speed status notifications enable/disable
 
     float _last_wp_speed_cms;  // last recorded WPNAV_SPEED, used for changing speed in-flight
 

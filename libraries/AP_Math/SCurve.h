@@ -91,6 +91,35 @@ public:
 
     // time has reached the end of the sequence
     bool finished() const WARN_IF_UNUSED;
+    
+    struct request_speed_change {
+        int8_t prev_status = 0;
+        int8_t status = 0;
+        float speed_xy; 
+        float speed_up; 
+        float speed_down;
+
+        void init(float spd_xy, float spd_up, float spd_dn) {
+            prev_status = status;
+            status = 0;
+            speed_xy = spd_xy; 
+            speed_up = spd_up; 
+            speed_down = spd_dn;  
+        }
+
+        int8_t stat() {
+            if ((prev_status != status) && (status != 0)) {
+                if (status > 0) {
+                    return 1;
+                } else if (status < 0) {
+                    return -1;
+                }
+            }
+            return 0;
+        }
+    };
+
+    request_speed_change get_speed_change_status() const {  return spd_change_req; }
 
 private:
 
@@ -171,6 +200,8 @@ private:
     // debugging messages
     void debug() const;
 #endif
+
+    request_speed_change spd_change_req;
 
     // segment types
     enum class SegmentType {
