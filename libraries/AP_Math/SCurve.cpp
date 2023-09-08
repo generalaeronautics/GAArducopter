@@ -109,8 +109,11 @@ void SCurve::calculate_track(const Vector3f &origin, const Vector3f &destination
 // set maximum velocity and re-calculate the path using these limits
 void SCurve::set_speed_max(float speed_xy, float speed_up, float speed_down)
 {
+    spd_change_req.init(speed_xy, speed_up, speed_down);
+
     // return immediately if zero length path
     if (num_segs != segments_max) {
+        spd_change_req.status = -4;
         return;
     }
 
@@ -119,16 +122,19 @@ void SCurve::set_speed_max(float speed_xy, float speed_up, float speed_down)
 
     if (is_equal(vel_max, track_speed_max)) {
         // new speed is equal to current speed maximum so no need to change anything
+        spd_change_req.status = -3;        
         return;
     }
 
     if (is_zero(track_speed_max)) {
         // new speed is zero which is not supported
+        spd_change_req.status = -2;
         return;
     }
     vel_max = track_speed_max;
 
     if (time >= segment[SEG_CONST].end_time) {
+        spd_change_req.status = -1;
         return;
     }
 
@@ -145,6 +151,7 @@ void SCurve::set_speed_max(float speed_xy, float speed_up, float speed_down)
         add_segments(Pend);
         set_origin_speed_max(Vstart);
         set_destination_speed_max(Vend);
+        spd_change_req.status = 1;
         return;
     }
 
@@ -325,6 +332,7 @@ void SCurve::set_speed_max(float speed_xy, float speed_up, float speed_down)
         segment[i].end_time += t15;
         segment[i].end_pos += dP;
     }
+    spd_change_req.status = 2;
 
     // catch calculation errors
     if (!valid()) {
