@@ -58,6 +58,15 @@ void Copter::read_rangefinder(void)
             last_good_rfnd_status_ms = now;
         }
 
+        if (hal.util->get_soft_armed() && 
+            (now - hal.util->get_last_armed_change() > 3000) &&
+            (now - hal.util->get_last_armed_change() < 3055) &&
+            rf_orient == ROTATION_PITCH_270 &&
+            rangefinder.last_reading_ms(rf_orient) == 0) {
+                // checking not working status of downward facing RFND (to avoid terrain failsafes)
+                GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Not working!", i+1);
+        }
+
         // tilt corrected but unfiltered, not glitch protected alt
         rf_state.alt_cm = tilt_correction * rangefinder.distance_cm_orient(rf_orient);
 
