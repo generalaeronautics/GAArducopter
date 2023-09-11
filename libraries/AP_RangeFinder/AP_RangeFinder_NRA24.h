@@ -42,5 +42,5 @@ private:
     uint8_t  _header;
     uint8_t  _version;
 
-    TXTLogger raw_logs;
+    // TXTLogger raw_logs;
 };
