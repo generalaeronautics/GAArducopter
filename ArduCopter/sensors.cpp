@@ -58,15 +58,6 @@ void Copter::read_rangefinder(void)
             last_good_rfnd_status_ms = now;
         }
 
-        if (hal.util->get_soft_armed() && 
-            (now - hal.util->get_last_armed_change() > 3000) &&
-            (now - hal.util->get_last_armed_change() < 3055) &&
-            rf_orient == ROTATION_PITCH_270 &&
-            rangefinder.last_reading_ms(rf_orient) == 0) {
-                // checking not working status of downward facing RFND (to avoid terrain failsafes)
-                GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Not working!", i+1);
-        }
-
         // tilt corrected but unfiltered, not glitch protected alt
         rf_state.alt_cm = tilt_correction * rangefinder.distance_cm_orient(rf_orient);
 
@@ -109,32 +100,43 @@ void Copter::read_rangefinder(void)
             last_valid_rfnd_meas_ms = now;
         }
 
-        uint32_t rfnd_bad_tmout_ms = 3*RANGEFINDER_TIMEOUT_MS; // bad rangefinder status timeout in ms
+        // handling Rangefinder status messages here...
+        if (hal.util->get_soft_armed()) {
+            uint32_t rfnd_bad_tmout_ms = 3*RANGEFINDER_TIMEOUT_MS; // bad rangefinder status timeout in ms
+            uint32_t last_armed_time_ms = hal.util->get_last_armed_change();
 
-        static uint32_t last_notified_time = 0;
-        if  (rf_state.enabled &&
-            (now - last_good_rfnd_status_ms >= rfnd_bad_tmout_ms) && 
-            (now - last_notified_time >= 30000)) {
-            if (rangefinder.status_orient(rf_orient) < RangeFinder::Status::Good) {
-                if (rangefinder.status_orient(rf_orient) <= RangeFinder::Status::NoData) {
-                    GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: No data", i+1);
-                    last_notified_time = now;
-                } else {
-                    GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: Out of range data", i+1);
-                    last_notified_time = now;
-                }
+            if ((now - last_armed_time_ms > 3000) &&
+                (now - last_armed_time_ms < 3055) &&
+                rf_orient == ROTATION_PITCH_270 &&
+                rangefinder.last_reading_ms(rf_orient) == 0) {
+                // checking not working status of downward facing RFND (to avoid terrain failsafes)
+                GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Not working!", i+1);
             }
-        }
 
-        if (rf_state.enabled) {
-            static bool flag_set = true;
-            if (now - last_valid_rfnd_meas_ms >= rfnd_bad_tmout_ms) {
-                if (flag_set) {
-                    GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: Check measurements!", i+1);
-                    flag_set = false;
+            if (rf_state.enabled && !copter.ap.land_complete) {
+                static uint32_t last_notified_time = last_armed_time_ms + 30000;
+                if ((now - last_good_rfnd_status_ms >= rfnd_bad_tmout_ms) && 
+                    (now - last_notified_time >= 60000)) {
+                    if (rangefinder.status_orient(rf_orient) < RangeFinder::Status::Good) {
+                        if (rangefinder.status_orient(rf_orient) <= RangeFinder::Status::NoData) {
+                            GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: No data", i+1);
+                            last_notified_time = now;
+                        } else {
+                            GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: Out of range data", i+1);
+                            last_notified_time = now;
+                        }
+                    }
                 }
-            } else {
-                flag_set = true;
+
+                static bool flag_set = true;
+                if (now - last_valid_rfnd_meas_ms >= rfnd_bad_tmout_ms) {
+                    if (flag_set) {
+                        GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: Check measurements!", i+1);
+                        flag_set = false;
+                    }
+                } else {
+                    flag_set = true;
+                }
             }
         }
 
