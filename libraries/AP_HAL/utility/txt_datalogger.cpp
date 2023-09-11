@@ -18,7 +18,7 @@ int TXTLogger::create_thread(uint16_t txtlog_id, uint16_t log_rate_ms, char* nam
         hal.scheduler->thread_create(FUNCTOR_BIND_MEMBER_LOC(&TXTLogger::logging_loop, void), tname, 4096, AP_HAL::Scheduler::PRIORITY_IO, 0);
         log_interval_ms = log_rate_ms;
         logger_id = txtlog_id;
-        asprintf(&log_metadata, "%s", name);
+        if (asprintf(&log_metadata, "%s", name)) { /* do nothing */ };
         thread_alive = true;
         return 1;
     } else {
