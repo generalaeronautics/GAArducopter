@@ -1450,7 +1450,10 @@ bool AP_Logger_File::logging_failed() const
     if (!io_thread_alive()) {
         // No heartbeat in a second.  IO thread is dead?! Very Not
         // Good.
-        GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: IO thread dead");
+        if ((AP_HAL::millis() - _io_timer_heartbeat) >= 10000) {
+            // Print IO thread is dead only after 10 seconds of inactivity
+            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: IO thread dead");
+        }
         return true;
     }
     if (_last_write_failed) {
