@@ -1,6 +1,6 @@
 #include "Copter.h"
 
-# define DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM 150 // acceptable error between del_EKFAlt & del_RFNDAlt in cm
+# define DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM 175 // acceptable error between del_EKFAlt & del_RFNDAlt in cm
 
 // return barometric altitude in centimeters
 void Copter::read_barometer(void)
@@ -69,15 +69,16 @@ void Copter::read_rangefinder(void)
         if (rf_orient == ROTATION_PITCH_270) {
 
             if (ap.land_complete || ap.land_complete_maybe) {
-                    rfnd_epoch.time = now;
-                    rfnd_epoch.spd = inertial_nav.get_speed_xy();
-                    rfnd_epoch.vel = inertial_nav.get_velocity();
-                    rfnd_epoch.pos = inertial_nav.get_position();
-                if (rf_state.alt_healthy && rf_state.alt_cm <= 50) {                    
-                    rfnd_epoch.alt = inertial_nav.get_altitude();
-                    rfnd_epoch.rfnd_alt = rf_state.alt_cm;
-                    rfnd_epoch.initialised = true;
-                }
+                rfnd_epoch.time = now;
+                rfnd_epoch.spd = inertial_nav.get_speed_xy();
+                rfnd_epoch.vel = inertial_nav.get_velocity();
+                rfnd_epoch.pos = inertial_nav.get_position();
+                rfnd_epoch.alt = inertial_nav.get_altitude();                
+            } else if ((now - rfnd_epoch.time < 1200) && rf_state.alt_healthy && rf_state.alt_cm <= 50) {
+                rfnd_epoch.pos = inertial_nav.get_position();
+                rfnd_epoch.alt = inertial_nav.get_altitude();
+                rfnd_epoch.rfnd_alt = rf_state.alt_cm;
+                rfnd_epoch.initialised = true;
             } else if (rfnd_epoch.initialised) {
                 delta.time = now - rfnd_epoch.time;
                 delta.spd = inertial_nav.get_speed_xy() - rfnd_epoch.spd; 
@@ -86,7 +87,7 @@ void Copter::read_rangefinder(void)
                 delta.alt = inertial_nav.get_altitude() - rfnd_epoch.alt;
                 delta.rfnd_alt = rf_state.alt_cm - rfnd_epoch.rfnd_alt;
 
-                if (rf_state.alt_healthy && abs(delta.pos.xy().length()) <= 150 && delta.alt >= rfnd_min+50 && delta.time <= 90000) { // checks are done and validated only in the first 90sec after take-off
+                if (rf_state.alt_healthy && abs(delta.pos.xy().length()) < 150 && delta.alt >= rfnd_min+50 && delta.time <= 90000) { // checks are done and validated only in the first 90sec after take-off
                     if (abs(delta.alt - delta.rfnd_alt) > DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM) {
                         rangefinder_alt_invalid = true;
                     }
@@ -100,32 +101,43 @@ void Copter::read_rangefinder(void)
             last_valid_rfnd_meas_ms = now;
         }
 
-        uint32_t rfnd_bad_tmout_ms = 3*RANGEFINDER_TIMEOUT_MS; // bad rangefinder status timeout in ms
+        // handling Rangefinder status messages here...
+        if (hal.util->get_soft_armed()) {
+            uint32_t rfnd_bad_tmout_ms = 3*RANGEFINDER_TIMEOUT_MS; // bad rangefinder status timeout in ms
+            uint32_t last_armed_time_ms = hal.util->get_last_armed_change();
 
-        static uint32_t last_notified_time = 0;
-        if  (rf_state.enabled &&
-            (now - last_good_rfnd_status_ms >= rfnd_bad_tmout_ms) && 
-            (now - last_notified_time >= 30000)) {
-            if (rangefinder.status_orient(rf_orient) < RangeFinder::Status::Good) {
-                if (rangefinder.status_orient(rf_orient) <= RangeFinder::Status::NoData) {
-                    GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: No data", i+1);
-                    last_notified_time = now;
-                } else {
-                    GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: Out of range data", i+1);
-                    last_notified_time = now;
-                }
+            if ((now - last_armed_time_ms > 3000) &&
+                (now - last_armed_time_ms < 3055) &&
+                rf_orient == ROTATION_PITCH_270 &&
+                rangefinder.last_reading_ms(rf_orient) == 0) {
+                // checking not working status of downward facing RFND (to avoid terrain failsafes)
+                GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Not working!", i+1);
             }
-        }
 
-        if (rf_state.enabled) {
-            static bool flag_set = true;
-            if (now - last_valid_rfnd_meas_ms >= rfnd_bad_tmout_ms) {
-                if (flag_set) {
-                    GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: Check measurements!", i+1);
-                    flag_set = false;
+            if (rf_state.enabled && !copter.ap.land_complete) {
+                static uint32_t last_notified_time = last_armed_time_ms + 30000;
+                if ((now - last_good_rfnd_status_ms >= rfnd_bad_tmout_ms) && 
+                    (now - last_notified_time >= 60000)) {
+                    if (rangefinder.status_orient(rf_orient) < RangeFinder::Status::Good) {
+                        if (rangefinder.status_orient(rf_orient) <= RangeFinder::Status::NoData) {
+                            GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: No data", i+1);
+                            last_notified_time = now;
+                        } else {
+                            GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: Out of range data", i+1);
+                            last_notified_time = now;
+                        }
+                    }
                 }
-            } else {
-                flag_set = true;
+
+                static bool flag_set = true;
+                if (now - last_valid_rfnd_meas_ms >= rfnd_bad_tmout_ms) {
+                    if (flag_set) {
+                        GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: Check measurements!", i+1);
+                        flag_set = false;
+                    }
+                } else {
+                    flag_set = true;
+                }
             }
         }
 
