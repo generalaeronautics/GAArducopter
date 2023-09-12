@@ -1,6 +1,6 @@
 #include "Copter.h"
 
-# define DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM 150 // acceptable error between del_EKFAlt & del_RFNDAlt in cm
+# define DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM 175 // acceptable error between del_EKFAlt & del_RFNDAlt in cm
 
 // return barometric altitude in centimeters
 void Copter::read_barometer(void)
@@ -69,15 +69,16 @@ void Copter::read_rangefinder(void)
         if (rf_orient == ROTATION_PITCH_270) {
 
             if (ap.land_complete || ap.land_complete_maybe) {
-                    rfnd_epoch.time = now;
-                    rfnd_epoch.spd = inertial_nav.get_speed_xy();
-                    rfnd_epoch.vel = inertial_nav.get_velocity();
-                    rfnd_epoch.pos = inertial_nav.get_position();
-                if (rf_state.alt_healthy && rf_state.alt_cm <= 50) {                    
-                    rfnd_epoch.alt = inertial_nav.get_altitude();
-                    rfnd_epoch.rfnd_alt = rf_state.alt_cm;
-                    rfnd_epoch.initialised = true;
-                }
+                rfnd_epoch.time = now;
+                rfnd_epoch.spd = inertial_nav.get_speed_xy();
+                rfnd_epoch.vel = inertial_nav.get_velocity();
+                rfnd_epoch.pos = inertial_nav.get_position();
+                rfnd_epoch.alt = inertial_nav.get_altitude();                
+            } else if ((now - rfnd_epoch.time < 1200) && rf_state.alt_healthy && rf_state.alt_cm <= 50) {
+                rfnd_epoch.pos = inertial_nav.get_position();
+                rfnd_epoch.alt = inertial_nav.get_altitude();
+                rfnd_epoch.rfnd_alt = rf_state.alt_cm;
+                rfnd_epoch.initialised = true;
             } else if (rfnd_epoch.initialised) {
                 delta.time = now - rfnd_epoch.time;
                 delta.spd = inertial_nav.get_speed_xy() - rfnd_epoch.spd; 
@@ -86,7 +87,7 @@ void Copter::read_rangefinder(void)
                 delta.alt = inertial_nav.get_altitude() - rfnd_epoch.alt;
                 delta.rfnd_alt = rf_state.alt_cm - rfnd_epoch.rfnd_alt;
 
-                if (rf_state.alt_healthy && abs(delta.pos.xy().length()) <= 150 && delta.alt >= rfnd_min+50 && delta.time <= 90000) { // checks are done and validated only in the first 90sec after take-off
+                if (rf_state.alt_healthy && abs(delta.pos.xy().length()) < 150 && delta.alt >= rfnd_min+50 && delta.time <= 90000) { // checks are done and validated only in the first 90sec after take-off
                     if (abs(delta.alt - delta.rfnd_alt) > DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM) {
                         rangefinder_alt_invalid = true;
                     }
