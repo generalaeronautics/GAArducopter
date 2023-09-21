@@ -1439,27 +1439,38 @@ bool AP_Logger_File::logging_failed() const
         }
     }
 
+    static uint8_t counter[3];
+    const uint8_t counter_limit = 100;
     if (!_initialised) {
-        GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: not initialised");
+        if (++counter[0] > counter_limit) {
+            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: not initialised");
+        }
         return true;
     }
+    counter[0] = 0;
     if (recent_open_error()) {
+        if (++counter[1] > counter_limit) {
         GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: open error");
+        }
         return true;
     }
+    counter[1] = 0;
     if (!io_thread_alive()) {
         // No heartbeat in a second.  IO thread is dead?! Very Not
         // Good.
-        if ((AP_HAL::millis() - _io_timer_heartbeat) >= 10000) {
+        if ((tnow_ms - _io_timer_heartbeat) >= 10000) {
             // Print IO thread is dead only after 10 seconds of inactivity
             GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: IO thread dead");
         }
         return true;
     }
     if (_last_write_failed) {
+        if (++counter[2] > counter_limit) {
         GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: write failed");
+        }
         return true;
     }
+    counter[2] = 0;
 
     return false;
 }
