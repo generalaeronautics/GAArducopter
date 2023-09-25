@@ -1208,7 +1208,7 @@ void AP_Logger_File::io_timer(void)
     uint32_t tnow = AP_HAL::millis();
 
     static uint32_t last_updated_sdcard_status_ms = 0;
-    if (!hal.util->get_soft_armed() && (tnow - last_updated_sdcard_status_ms) > 10000) {
+    if (!hal.util->get_soft_armed() && (tnow - last_updated_sdcard_status_ms) > 60000) {
         memset(&sdstring[0], 0, sizeof(sdstring));
 #if CONFIG_HAL_BOARD == HAL_BOARD_SITL
         int str_written = hal.util->snprintf(sdstring, sizeof(sdstring), "%u/%u MB is free", (uint32_t)(disk_space_avail()/1048576), (uint32_t)(disk_space()/1048576));
