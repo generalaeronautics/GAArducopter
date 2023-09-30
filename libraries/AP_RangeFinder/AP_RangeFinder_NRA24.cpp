@@ -36,7 +36,9 @@ bool AP_RangeFinder_NRA24::detect_version(void)
     }
 
 #if NRA24_ULANDING_VER_KNOWN == 1
-    // raw_logs.create_thread(0, 1000, (char*)"rfnd");
+#if ENABLE_NRA24_LOGGER
+    raw_logs.create_thread(0, 1000, (char*)"rfnd");
+#endif
 
     _version = 0;
     _header = ULANDING_HDR_V0;
@@ -144,7 +146,9 @@ bool AP_RangeFinder_NRA24::get_reading(uint16_t &reading_cm)
 
     while (nbytes-- > 0) {
         uint8_t c = uart->read();
-        // raw_logs.write_buf((const uint8_t *)&c, 1);
+#if ENABLE_NRA24_LOGGER
+        raw_logs.write_buf((const uint8_t *)&c, 1);
+#endif
 
         if ((c == _header) && !hdr_found) {
             // located header byte
