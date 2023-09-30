@@ -14,6 +14,10 @@ extern const AP_HAL::HAL& hal;
 
 
 int TXTLogger::create_thread(uint16_t txtlog_id, uint16_t log_rate_ms, char* name) {
+    if (txtlog_id < 0 || txtlog_id > 9) {
+        GCS_SEND_TEXT(MAV_SEVERITY_ERROR, "Textlogger_id %u changed to 0", txtlog_id);
+        txtlog_id = 0;
+    }
     if (asprintf(&tname, "txtlog_%02u", txtlog_id) > 0 && !thread_alive) {
         hal.scheduler->thread_create(FUNCTOR_BIND_MEMBER_LOC(&TXTLogger::logging_loop, void), tname, 1536, AP_HAL::Scheduler::PRIORITY_IO, 0);
         log_interval_ms = log_rate_ms;
@@ -22,7 +26,7 @@ int TXTLogger::create_thread(uint16_t txtlog_id, uint16_t log_rate_ms, char* nam
         thread_alive = true;
         return 1;
     } else {
-        GCS_SEND_TEXT(MAV_SEVERITY_ERROR, "Could not create logger thread - txtlog_%u", txtlog_id);
+        GCS_SEND_TEXT(MAV_SEVERITY_ERROR, "Could not create logger thread - txtlog_%02u", txtlog_id);
     }
     return 0;
 }

@@ -1513,8 +1513,11 @@ void AP_Logger_File::erase_next(void)
 void AP_Logger_File::erase_other_files_next(int iter_times)
 {
     static uint32_t gps_log_num = 0;
+    static uint32_t tlg_log_num = 0;
+
     if (iter_times == -1) {
         gps_log_num = 0;
+        tlg_log_num = 0;
         return;
     }
 
@@ -1532,11 +1535,9 @@ void AP_Logger_File::erase_other_files_next(int iter_times)
     free(txtfname);
 
     // deleting gps raw logs sequentially
-
     for(int i = 0; i < iter_times; i++) {
         gps_log_num++;
-        
-        char *gpsfname = nullptr;  
+        char *gpsfname = nullptr;
         if (asprintf(&gpsfname, "%s/gps1_%05u_raw.log", _log_directory, (unsigned)gps_log_num) == -1) {
             return; 
         }
@@ -1547,6 +1548,21 @@ void AP_Logger_File::erase_other_files_next(int iter_times)
             AP::FS().unlink(gpsfname);
         }
         free(gpsfname);
+
+        tlg_log_num++;
+        for(int id = 0; id < 10; id++) {
+            char *tlgfname = nullptr;
+            if (asprintf(&tlgfname, "%s/tlg%01u_%05u_raw.log", _log_directory, (unsigned)id, (unsigned)tlg_log_num) == -1) {
+                return; 
+            }
+            if (tlgfname == nullptr) {
+                return;
+            }
+            if (file_exists(tlgfname)) {
+                AP::FS().unlink(tlgfname);
+            }
+            free(tlgfname);
+        }
     }
     return;
 }
