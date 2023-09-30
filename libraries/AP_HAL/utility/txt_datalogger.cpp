@@ -14,7 +14,7 @@ extern const AP_HAL::HAL& hal;
 
 
 int TXTLogger::create_thread(uint16_t txtlog_id, uint16_t log_rate_ms, char* name) {
-    if (txtlog_id < 0 || txtlog_id > 9) {
+    if (txtlog_id > 9) {
         GCS_SEND_TEXT(MAV_SEVERITY_ERROR, "Textlogger_id %u changed to 0", txtlog_id);
         txtlog_id = 0;
     }
@@ -33,7 +33,7 @@ int TXTLogger::create_thread(uint16_t txtlog_id, uint16_t log_rate_ms, char* nam
 
 void TXTLogger::write_buf(const uint8_t *data, uint32_t len) {
     if (thread_alive) {
-        buf.write((const uint8_t *)&data, len);
+        buf.write(data, len);
     }
 }
 
