@@ -415,7 +415,7 @@ void AP_GPS_Backend::log_data(const uint8_t *data, uint16_t length)
     }
     if (!log_thread_created) {
         log_thread_created = true;
-        hal.scheduler->thread_create(FUNCTOR_BIND_MEMBER(&AP_GPS_Backend::logging_start, void), "gps_log", 1536, AP_HAL::Scheduler::PRIORITY_IO, 0);
+        hal.scheduler->thread_create(FUNCTOR_BIND_MEMBER(&AP_GPS_Backend::logging_start, void), "gps_log", 1712, AP_HAL::Scheduler::PRIORITY_IO, 0);
     }
 }
 
