@@ -93,6 +93,13 @@ const AP_Param::GroupInfo AC_WPNav::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("TER_MARGIN",  12, AC_WPNav, _terrain_margin, 10.0),
 
+    // @Param: SPDMOD_INF
+    // @DisplayName: Waypoint Change XY Speed request state
+    // @Description: The state of the Change_XY_Speed requests between Waypoints is notified. Shows whether the DO_CHANGE_SPEED requests are acknowledged or not acknowledged.
+    // @Values: 0:Disable,1:Enable
+    // @User: Advanced
+    AP_GROUPINFO("SPDMOD_INF",  13, AC_WPNav, _notify_change_speed, 0),
+
     AP_GROUPEND
 };
 
@@ -538,12 +545,16 @@ bool AC_WPNav::advance_wp_target_along_track(float dt)
 /// recalculate path with update speed and/or acceleration limits
 void AC_WPNav::update_track_with_speed_accel_limits()
 {
+    int8_t this_leg_spd_stat = -20;
+    int8_t next_leg_spd_stat = -20;
+
     // update this leg
     if (_this_leg_is_spline) {
         _spline_this_leg.set_speed_accel(_pos_control.get_max_speed_xy_cms(), _pos_control.get_max_speed_up_cms(), _pos_control.get_max_speed_down_cms(),
                                          _wp_accel_cmss, _wp_accel_z_cmss);
     } else {
         _scurve_this_leg.set_speed_max(_pos_control.get_max_speed_xy_cms(), _pos_control.get_max_speed_up_cms(), _pos_control.get_max_speed_down_cms());
+        this_leg_spd_stat = _scurve_this_leg.get_speed_change_status().stat();
     }
 
     // update next leg
@@ -552,6 +563,53 @@ void AC_WPNav::update_track_with_speed_accel_limits()
                                          _wp_accel_cmss, _wp_accel_z_cmss);
     } else {
         _scurve_next_leg.set_speed_max(_pos_control.get_max_speed_xy_cms(), _pos_control.get_max_speed_up_cms(), _pos_control.get_max_speed_down_cms());
+        next_leg_spd_stat = _scurve_next_leg.get_speed_change_status().stat();
+    }
+
+    if (_notify_change_speed >= 1) {
+        AP::logger().Write( "WCS", "TimeUS, XYspd, UPspd, DNspd, curlgStat, nxtlgStat",
+                            "snnn--",
+                            "F-----",
+                            "Qfffii",
+                            AP_HAL::micros64(),
+                            _pos_control.get_max_speed_xy_cms()/100.0f,
+                            _pos_control.get_max_speed_up_cms()/100.0f,
+                            _pos_control.get_max_speed_down_cms()/100.0f,
+                            _scurve_this_leg.get_speed_change_status().status,
+                            _scurve_next_leg.get_speed_change_status().status
+                            );
+
+        if ((this_leg_spd_stat || next_leg_spd_stat) && this_leg_spd_stat != -20 && next_leg_spd_stat != -20 && _notify_change_speed >= 2) {
+            float spd = _scurve_this_leg.get_speed_change_status().speed_xy;
+
+            int8_t this_leg_spd_status = _scurve_this_leg.get_speed_change_status().status;
+            int8_t next_leg_spd_status = _scurve_next_leg.get_speed_change_status().status;
+            int8_t this_leg_spd_pre_status = _scurve_this_leg.get_speed_change_status().prev_status;
+            int8_t next_leg_spd_pre_status = _scurve_next_leg.get_speed_change_status().prev_status;        
+
+            if ((this_leg_spd_stat < 0) || (this_leg_spd_stat == 0 && this_leg_spd_pre_status < 0)) {
+                this_leg_spd_stat = -1;
+            }
+            if ((this_leg_spd_stat > 0) || (this_leg_spd_stat == 0 && this_leg_spd_pre_status > 0)) {
+                this_leg_spd_stat = 1;
+            }
+            if ((next_leg_spd_stat < 0) || (next_leg_spd_stat == 0 && next_leg_spd_pre_status < 0)) {
+                next_leg_spd_stat = -1;
+            }
+            if ((next_leg_spd_stat > 0) || (next_leg_spd_stat == 0 && next_leg_spd_pre_status > 0)) {
+                next_leg_spd_stat = 1;
+            }
+
+            if (this_leg_spd_stat < 0 && next_leg_spd_stat < 0) {
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "chn_spd(%0.1f) state altered: NAK(%i), NAK(%i)", spd/100.0f, this_leg_spd_status, next_leg_spd_status);
+            } else if (this_leg_spd_stat < 0 && next_leg_spd_stat > 0) {
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "chn_spd(%0.1f) state altered: NAK(%i), ACK(%i)", spd/100.0f, this_leg_spd_status, next_leg_spd_status);
+            } else if (this_leg_spd_stat > 0 && next_leg_spd_stat < 0) {
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "chn_spd(%0.1f) state altered: ACK(%i), NAK(%i)", spd/100.0f, this_leg_spd_status, next_leg_spd_status);
+            } else if (this_leg_spd_stat > 0 && next_leg_spd_stat > 0) {
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "chn_spd(%0.1f) state altered: ACK(%i), ACK(%i)", spd/100.0f, this_leg_spd_status, next_leg_spd_status);
+            }
+        }
     }
 }
 

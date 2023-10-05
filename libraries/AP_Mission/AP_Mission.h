@@ -495,7 +495,7 @@ public:
 
     /// load_cmd_from_storage - load command from storage
     ///     true is return if successful
-    bool read_cmd_from_storage(uint16_t index, Mission_Command& cmd) const;
+    bool read_cmd_from_storage(uint16_t index, Mission_Command& cmd, bool print_skip = false) const;
 
     /// write_cmd_to_storage - write a command to storage
     ///     cmd.index is used to calculate the storage location
@@ -590,6 +590,7 @@ public:
     // allow lua to get/set any WP items in any order in a mavlink-ish kinda way.
     bool get_item(uint16_t index, mavlink_mission_item_int_t& result) const ;
     bool set_item(uint16_t index, mavlink_mission_item_int_t& source) ;
+    int16_t _wayp_mask_val;  // mask value being used in WPNav logics 
 
 private:
     static AP_Mission *_singleton;
@@ -682,9 +683,10 @@ private:
     mission_complete_fn_t   _mission_complete_fn;   // pointer to function which will be called when mission completes
 
     // parameters
-    AP_Int16                _cmd_total;  // total number of commands in the mission
-    AP_Int16                _options;    // bitmask options for missions, currently for mission clearing on reboot but can be expanded as required
-    AP_Int8                 _restart;   // controls mission starting point when entering Auto mode (either restart from beginning of mission or resume from last command run)
+    AP_Int16                _cmd_total;             // total number of commands in the mission
+    AP_Int16                _options;               // bitmask options for missions, currently for mission clearing on reboot but can be expanded as required
+    AP_Int16                _wayp_rep_options;     // bitmask options for what options/checks to consider as a waypoint repetition in missions
+    AP_Int8                 _restart;               // controls mission starting point when entering Auto mode (either restart from beginning of mission or resume from last command run)
 
     // internal variables
     bool                    _force_resume;  // when set true it forces mission to resume irrespective of MIS_RESTART param.
