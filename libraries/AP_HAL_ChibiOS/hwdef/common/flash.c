@@ -75,7 +75,7 @@
 
 // optionally disable interrupts during flash writes
 #ifndef STM32_FLASH_DISABLE_ISR
-#define STM32_FLASH_DISABLE_ISR 0
+#define STM32_FLASH_DISABLE_ISR 1
 #endif
 
 // the 2nd bank of flash needs to be handled differently
@@ -133,6 +133,9 @@ static const uint32_t flash_memmap[STM32_FLASH_NPAGES] = { KB(32), KB(32), KB(32
 #elif defined(STM32G4)
 #define STM32_FLASH_NPAGES (BOARD_FLASH_SIZE/2)
 #define STM32_FLASH_FIXED_PAGE_SIZE 2
+#elif defined(STM32L4)
+#define STM32_FLASH_NPAGES (BOARD_FLASH_SIZE/2)
+#define STM32_FLASH_FIXED_PAGE_SIZE 2
 #else
 #error "Unsupported processor for flash.c"
 #endif
@@ -157,6 +160,12 @@ static bool flash_keep_unlocked;
 #endif
 #ifndef FLASH_KEY2
 #define FLASH_KEY2      0xCDEF89AB
+#endif
+#ifndef FLASH_OPTKEY1
+#define FLASH_OPTKEY1      0x08192A3B
+#endif
+#ifndef FLASH_OPTKEY2
+#define FLASH_OPTKEY2      0x4C5D6E7F
 #endif
 
 /* Some compiler options will convert short loads and stores into byte loads
@@ -414,6 +423,10 @@ bool stm32_flash_erasepage(uint32_t page)
     // there is an 8th bit
     FLASH->CR |= page<<FLASH_CR_PNB_Pos;
     FLASH->CR |= FLASH_CR_STRT;
+#elif defined(STM32L4)
+    FLASH->CR = FLASH_CR_PER;
+    FLASH->CR |= page<<FLASH_CR_PNB_Pos;
+    FLASH->CR |= FLASH_CR_STRT;
 #else
 #error "Unsupported MCU"
 #endif
@@ -492,28 +505,37 @@ static bool stm32_flash_write_h7(uint32_t addr, const void *buf, uint32_t count)
         return false;
     }
 
-    // check for erasure
-    if (!stm32h7_check_all_ones(addr, count >> 2)) {
-        return false;
-    }
-
-#if STM32_FLASH_DISABLE_ISR
-    syssts_t sts = chSysGetStatusAndLockX();
-#endif
-
     stm32_flash_unlock();
     bool success = true;
 
     while (count >= 32) {
-        if (!stm32h7_flash_write32(addr, b)) {
-            success = false;
-            goto failed;
-        }
+        const uint8_t *b2 = (const uint8_t *)addr;
+        // if the bytes already match then skip this chunk
+        if (memcmp(b, b2, 32) != 0) {
+            // check for erasure
+            if (!stm32h7_check_all_ones(addr, 8)) {
+                return false;
+            }
 
-        // check contents
-        if (memcmp((void*)addr, b, 32) != 0) {
-            success = false;
-            goto failed;
+#if STM32_FLASH_DISABLE_ISR
+            syssts_t sts = chSysGetStatusAndLockX();
+#endif
+
+            bool ok = stm32h7_flash_write32(addr, b);
+
+#if STM32_FLASH_DISABLE_ISR
+            chSysRestoreStatusX(sts);
+#endif
+
+            if (!ok) {
+                success = false;
+                goto failed;
+            }
+            // check contents
+            if (memcmp((void*)addr, b, 32) != 0) {
+                success = false;
+                goto failed;
+            }
         }
 
         addr += 32;
@@ -523,9 +545,6 @@ static bool stm32_flash_write_h7(uint32_t addr, const void *buf, uint32_t count)
 
 failed:
     stm32_flash_lock();
-#if STM32_FLASH_DISABLE_ISR
-    chSysRestoreStatusX(sts);
-#endif
     return success;
 }
 
@@ -541,7 +560,7 @@ static bool stm32_flash_write_f4f7(uint32_t addr, const void *buf, uint32_t coun
         return false;
     }
 
-    if ((addr+count) >= STM32_FLASH_BASE+STM32_FLASH_SIZE) {
+    if ((addr+count) > STM32_FLASH_BASE+STM32_FLASH_SIZE) {
         return false;
     }
 
@@ -642,7 +661,7 @@ static bool stm32_flash_write_f1(uint32_t addr, const void *buf, uint32_t count)
         return false;
     }
 
-    if ((addr+count) >= STM32_FLASH_BASE+STM32_FLASH_SIZE) {
+    if ((addr+count) > STM32_FLASH_BASE+STM32_FLASH_SIZE) {
         _flash_fail_line = __LINE__;
         return false;
     }
@@ -693,7 +712,7 @@ failed:
 }
 #endif // STM32F1 or STM32F3
 
-#if defined(STM32G4)
+#if defined(STM32G4) || defined(STM32L4)
 static bool stm32_flash_write_g4(uint32_t addr, const void *buf, uint32_t count)
 {
     uint32_t *b = (uint32_t *)buf;
@@ -704,7 +723,7 @@ static bool stm32_flash_write_g4(uint32_t addr, const void *buf, uint32_t count)
         return false;
     }
 
-    if ((addr+count) >= STM32_FLASH_BASE+STM32_FLASH_SIZE) {
+    if ((addr+count) > STM32_FLASH_BASE+STM32_FLASH_SIZE) {
         _flash_fail_line = __LINE__;
         return false;
     }
@@ -778,7 +797,7 @@ bool stm32_flash_write(uint32_t addr, const void *buf, uint32_t count)
     return stm32_flash_write_f4f7(addr, buf, count);
 #elif defined(STM32H7)
     return stm32_flash_write_h7(addr, buf, count);
-#elif defined(STM32G4)
+#elif defined(STM32G4) || defined(STM32L4)
     return stm32_flash_write_g4(addr, buf, count);
 #else
 #error "Unsupported MCU"
