@@ -147,7 +147,7 @@ void AP_Logger_File::periodic_1Hz()
         if (io_thread_warning_decimation_counter == 0 && _initialised) {
             // we don't print this error unless we did initialise. When _initialised is set to true
             // we register the IO timer callback
-            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "AP_Logger: stuck thread (%s)", last_io_operation);
+            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "AP_Logger: stuck thread (%s) %0.1fs", last_io_operation, ((float)(AP_HAL::millis() - _io_timer_heartbeat))/1000.0f);
         }
         if (io_thread_warning_decimation_counter++ > 30) {
             io_thread_warning_decimation_counter = 0;
@@ -1195,7 +1195,7 @@ void AP_Logger_File::io_timer(void)
     _io_timer_heartbeat = tnow;
 
     static uint32_t last_updated_sdcard_status_ms = 0;
-    if (!hal.util->get_soft_armed() && (tnow - last_updated_sdcard_status_ms) > 60000) {
+    if (!hal.util->get_soft_armed() && ((tnow - last_updated_sdcard_status_ms) > 60000 || last_updated_sdcard_status_ms == 0)) {
         memset(&sdstring[0], 0, sizeof(sdstring));
 #if CONFIG_HAL_BOARD == HAL_BOARD_SITL
         int str_written = hal.util->snprintf(sdstring, sizeof(sdstring), "%u/%u MB is free", (uint32_t)(disk_space_avail()/1048576), (uint32_t)(disk_space()/1048576));
@@ -1397,8 +1397,8 @@ bool AP_Logger_File::io_thread_alive() const
         return true;
     }
     // if the io thread hasn't had a heartbeat in a while then it is
-    // considered dead. Five seconds is enough time for a sdcard remount.
-    uint32_t timeout_ms = 5000;
+    // considered dead. Ten seconds is enough time for a sdcard remount.
+    uint32_t timeout_ms = 10000;
 #if CONFIG_HAL_BOARD == HAL_BOARD_SITL && !defined(HAL_BUILD_AP_PERIPH)
     // the IO thread is working with hardware - writing to a physical
     // disk.  Unfortunately these hardware devices do not obey our
@@ -1415,7 +1415,7 @@ bool AP_Logger_File::logging_failed() const
 {
     uint32_t tnow_ms = AP_HAL::millis();
     static uint32_t last_shown_ms = 0;
-    if (tnow_ms - last_shown_ms > 300000) {
+    if ((tnow_ms - last_shown_ms) > 300000 && !hal.util->get_soft_armed()) {
         if (sdstring_updated) {
             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "SDCard status = %s", sdstring);
             last_shown_ms = tnow_ms;
@@ -1425,7 +1425,7 @@ bool AP_Logger_File::logging_failed() const
     }
 
     static uint8_t counter[3];
-    const uint8_t counter_limit = 100;
+    const uint8_t counter_limit = 200;
     if (!_initialised) {
         if (++counter[0] > counter_limit) {
             GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: not initialised");
@@ -1443,7 +1443,7 @@ bool AP_Logger_File::logging_failed() const
     if (!io_thread_alive()) {
         // No heartbeat in a second.  IO thread is dead?! Very Not
         // Good.
-        if ((tnow_ms - _io_timer_heartbeat) >= 10000) {
+        if ((tnow_ms - _io_timer_heartbeat) >= 15000) {
             // Print IO thread is dead only after 10 seconds of inactivity
             GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: IO thread dead");
         }
