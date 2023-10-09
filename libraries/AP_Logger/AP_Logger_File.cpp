@@ -883,7 +883,7 @@ void AP_Logger_File::start_new_log(void)
             return;
         }
 
-        static int sortienum;
+        static uint8_t sortienum;
         if (sortienum == 0) {
             for (sortienum=1; sortienum<100; sortienum++) {
                 struct stat st;
@@ -1119,9 +1119,13 @@ uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
     if (mission_id == nullptr) {
         return 0;
     }
+    if (mission_id_index > 0) {
+        return mission_id_index;
+    }
 
-    uint32_t index_no = 0;
-    uint16_t log_no = _latest_log_num-1;
+    uint16_t index_no = 0;
+    uint16_t log_no = start_new_log_pending ? find_last_log() : _latest_log_num-1;
+
     while (log_no > 0) {
         char *fname = nullptr;
         if (asprintf(&fname, "%s/%08u.TXT", _log_directory, log_no) == -1) {
@@ -1131,7 +1135,7 @@ uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
 
         if (fname != nullptr) {
             if (file_exists(fname)) {
-                EXPECT_DELAY_MS(50);
+                EXPECT_DELAY_MS(3000);
                 FileData *fd = AP::FS().load_file(fname);
                 if (fd != nullptr) {
                     const char *contents = (const char *)fd->data;
@@ -1140,7 +1144,7 @@ uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
                         if (strncmp(contents, mission_id, MISSION_ID_LENGTH)==0) {
                             memcpy(sub_content, &contents[MISSION_ID_LENGTH+2], MISSION_ID_INDEX_LENGTH);
                             if (sub_content != nullptr) {
-                                uint32_t index_no_in_file = (uint32_t)strtol(sub_content, NULL, 10);
+                                uint16_t index_no_in_file = (uint16_t)strtol(sub_content, NULL, 10);
                                 if (index_no_in_file != 0) {
                                     if (index_no_in_file > index_no) {
                                         index_no = index_no_in_file;
@@ -1156,7 +1160,8 @@ uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
         }
         log_no--;
     }
-    return index_no+1;
+    mission_id_index = index_no + 1;
+    return mission_id_index;
 }
 
 
@@ -1195,18 +1200,25 @@ void AP_Logger_File::io_timer(void)
     _io_timer_heartbeat = tnow;
 
     static uint32_t last_updated_sdcard_status_ms = 0;
-    if (!hal.util->get_soft_armed() && ((tnow - last_updated_sdcard_status_ms) > 60000 || last_updated_sdcard_status_ms == 0)) {
+    const uint16_t check_interval_ms = 60000;
+    if (!hal.util->get_soft_armed() && ((tnow - last_updated_sdcard_status_ms) > check_interval_ms || last_updated_sdcard_status_ms == 0)) {
         memset(&sdstring[0], 0, sizeof(sdstring));
 #if CONFIG_HAL_BOARD == HAL_BOARD_SITL
-        int str_written = hal.util->snprintf(sdstring, sizeof(sdstring), "%u/%u MB is free", (uint32_t)(disk_space_avail()/1048576), (uint32_t)(disk_space()/1048576));
+        uint8_t str_written = hal.util->snprintf(sdstring, sizeof(sdstring), "%u/%u MB is free", (uint32_t)(disk_space_avail()/1048576), (uint32_t)(disk_space()/1048576));
 #else
-        int str_written = hal.util->snprintf(sdstring, sizeof(sdstring), "%lu/%lu MB is free", (uint32_t)(disk_space_avail()/1048576), (uint32_t)(disk_space()/1048576));
+        uint8_t str_written = hal.util->snprintf(sdstring, sizeof(sdstring), "%lu/%lu MB is free", (uint32_t)(disk_space_avail()/1048576), (uint32_t)(disk_space()/1048576));
 #endif
+
+        if (custom_log_name != nullptr && mission_id_index == 0) {
+            str_written = str_written && set_recurrent_mission_id_index(custom_log_name);
+        }
+
         if (str_written > 0) {
             last_updated_sdcard_status_ms = tnow;
             sdstring_updated = true;
         } else {
-            last_updated_sdcard_status_ms = tnow - 9500; // to retry string writing 500ms from now
+            // to retry 3 seconds from now
+            last_updated_sdcard_status_ms = tnow >= (check_interval_ms - 3000) ? tnow - (check_interval_ms - 3000) : 1;
         }
     }
 
