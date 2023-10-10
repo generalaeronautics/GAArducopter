@@ -1124,7 +1124,7 @@ uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
     }
 
     uint16_t index_no = 0;
-    uint16_t log_no = start_new_log_pending ? find_last_log() : _latest_log_num-1;
+    uint16_t log_no = MAX(0, (_write_fd == -1) ? find_last_log() : _latest_log_num-1);
 
     while (log_no > 0) {
         char *fname = nullptr;
