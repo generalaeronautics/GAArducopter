@@ -79,6 +79,7 @@ private:
     char *_write_filename;
     uint32_t _last_write_ms;
     uint16_t _latest_log_num;
+    uint16_t mission_id_index = 0;
 #if CONFIG_HAL_BOARD == HAL_BOARD_CHIBIOS
     bool _need_rtc_update;
 #endif

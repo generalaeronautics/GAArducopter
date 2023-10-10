@@ -36,7 +36,7 @@ const AP_Param::GroupInfo AP_Mission::var_info[] = {
     // @Param: WAYP_REP_OPT
     // @DisplayName: Mission waypoint repetition options bitmask
     // @Description: Bitmask of what options/checks to consider as a waypoint repetition in missions.
-    // @Bitmask: Bit0:Lat&Lon, Bit1:Alt, Bit2:param1, Bit3:param2, Bit4:param3, Bit5:param4 (Waypoint repetition checks is disabled if all the bits are 0)
+    // @Bitmask: Bit0:Lat&Lon, Bit1:Alt, Bit2:param1, Bit3:param2, Bit4:param3, Bit5:param4, Bit6:show xy distance between two waypoints, Bit7:notify when waypoint delay starts (Waypoint repetition checks is disabled if all the bits are 0)
     // @User: Advanced
     AP_GROUPINFO("WAYP_REP_OPT",  3, AP_Mission, _wayp_rep_options, AP_MISSION_OPTIONS_DEFAULT),
 

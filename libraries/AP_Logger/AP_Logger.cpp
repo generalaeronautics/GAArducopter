@@ -28,7 +28,7 @@ extern const AP_HAL::HAL& hal;
 #endif
 
 #ifndef HAL_LOGGING_STACK_SIZE
-#define HAL_LOGGING_STACK_SIZE 1324
+#define HAL_LOGGING_STACK_SIZE 2048
 #endif
 
 #ifndef HAL_LOGGING_MAV_BUFSIZE
@@ -272,7 +272,7 @@ const char* AP_Logger::unit_name(const uint8_t unit_id)
             return _units[i].unit;
         }
     }
-    return NULL;
+    return nullptr;
 }
 
 /// return a multiplier value given its ID

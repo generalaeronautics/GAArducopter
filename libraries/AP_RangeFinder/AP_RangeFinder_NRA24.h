@@ -2,7 +2,12 @@
 
 #include "AP_RangeFinder.h"
 #include "AP_RangeFinder_Backend_Serial.h"
+
+#define ENABLE_NRA24_LOGGER 0   // to enable raw datalogs from NRA24
+
+#if ENABLE_NRA24_LOGGER
 #include <AP_HAL/utility/txt_datalogger.h>
+#endif
 
 class AP_RangeFinder_NRA24 : public AP_RangeFinder_Backend_Serial
 {
@@ -42,5 +47,7 @@ private:
     uint8_t  _header;
     uint8_t  _version;
 
-    // TXTLogger raw_logs;
+#if ENABLE_NRA24_LOGGER
+    TXTLogger raw_logs;
+#endif
 };

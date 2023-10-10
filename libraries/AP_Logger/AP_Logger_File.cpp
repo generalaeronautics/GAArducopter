@@ -130,7 +130,8 @@ void AP_Logger_File::periodic_1Hz()
         erase.was_logging) {
         // restart logging after an erase if needed
         erase.was_logging = false;
-        start_new_log();
+        // setup to open the log in the backend thread
+        start_new_log_pending = true;
     }
     
     if (_initialised &&
@@ -138,34 +139,19 @@ void AP_Logger_File::periodic_1Hz()
         _write_fd == -1 && _read_fd == -1 &&
         logging_enabled() &&
         !recent_open_error()) {
-        // retry logging open. This allows for booting with
-        // LOG_DISARMED=1 with a bad microSD or no microSD. Once a
-        // card is inserted then logging starts
-        // this also allows for logging to start after forced arming
-        if (!hal.util->get_soft_armed()) {
-            start_new_log();
-        } else {
-            start_new_log_pending = true;
-        }
+        // setup to open the log in the backend thread
+        start_new_log_pending = true;
     }
 
     if (!io_thread_alive()) {
         if (io_thread_warning_decimation_counter == 0 && _initialised) {
             // we don't print this error unless we did initialise. When _initialised is set to true
             // we register the IO timer callback
-            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "AP_Logger: stuck thread (%s)", last_io_operation);
+            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "AP_Logger: stuck thread (%s) %0.1fs", last_io_operation, ((float)(AP_HAL::millis() - _io_timer_heartbeat))/1000.0f);
         }
-        if (io_thread_warning_decimation_counter++ > 57) {
+        if (io_thread_warning_decimation_counter++ > 30) {
             io_thread_warning_decimation_counter = 0;
         }
-        // If you try to close the file here then it will almost
-        // certainly block.  Since this is the main thread, this is
-        // likely to cause a crash.
-
-        // semaphore_write_fd not taken here as if the io thread is
-        // dead it may not release lock...
-        _write_fd = -1;
-        _initialised = false;
     }
 }
 
@@ -533,7 +519,7 @@ uint16_t AP_Logger_File::find_last_log()
     FileData *fd = AP::FS().load_file(fname);
     free(fname);
     if (fd != nullptr) {
-        ret = strtol((const char *)fd->data, NULL, 10);
+        ret = strtol((const char *)fd->data, nullptr, 10);
         delete fd;
     }
     return ret;
@@ -897,7 +883,7 @@ void AP_Logger_File::start_new_log(void)
             return;
         }
 
-        static int sortienum;
+        static uint8_t sortienum;
         if (sortienum == 0) {
             for (sortienum=1; sortienum<100; sortienum++) {
                 struct stat st;
@@ -1133,9 +1119,13 @@ uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
     if (mission_id == nullptr) {
         return 0;
     }
+    if (mission_id_index > 0) {
+        return mission_id_index;
+    }
 
-    uint32_t index_no = 0;
-    uint16_t log_no = _latest_log_num-1;
+    uint16_t index_no = 0;
+    uint16_t log_no = MAX(0, (_write_fd == -1) ? find_last_log() : _latest_log_num-1);
+
     while (log_no > 0) {
         char *fname = nullptr;
         if (asprintf(&fname, "%s/%08u.TXT", _log_directory, log_no) == -1) {
@@ -1145,7 +1135,7 @@ uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
 
         if (fname != nullptr) {
             if (file_exists(fname)) {
-                EXPECT_DELAY_MS(50);
+                EXPECT_DELAY_MS(3000);
                 FileData *fd = AP::FS().load_file(fname);
                 if (fd != nullptr) {
                     const char *contents = (const char *)fd->data;
@@ -1154,7 +1144,7 @@ uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
                         if (strncmp(contents, mission_id, MISSION_ID_LENGTH)==0) {
                             memcpy(sub_content, &contents[MISSION_ID_LENGTH+2], MISSION_ID_INDEX_LENGTH);
                             if (sub_content != nullptr) {
-                                uint32_t index_no_in_file = (uint32_t)strtol(sub_content, NULL, 10);
+                                uint16_t index_no_in_file = (uint16_t)strtol(sub_content, NULL, 10);
                                 if (index_no_in_file != 0) {
                                     if (index_no_in_file > index_no) {
                                         index_no = index_no_in_file;
@@ -1170,7 +1160,8 @@ uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
         }
         log_no--;
     }
-    return index_no+1;
+    mission_id_index = index_no + 1;
+    return mission_id_index;
 }
 
 
@@ -1206,20 +1197,28 @@ void AP_Logger_File::flush(void)
 void AP_Logger_File::io_timer(void)
 {
     uint32_t tnow = AP_HAL::millis();
+    _io_timer_heartbeat = tnow;
 
     static uint32_t last_updated_sdcard_status_ms = 0;
-    if (!hal.util->get_soft_armed() && (tnow - last_updated_sdcard_status_ms) > 10000) {
+    const uint16_t check_interval_ms = 60000;
+    if (!hal.util->get_soft_armed() && ((tnow - last_updated_sdcard_status_ms) > check_interval_ms || last_updated_sdcard_status_ms == 0)) {
         memset(&sdstring[0], 0, sizeof(sdstring));
 #if CONFIG_HAL_BOARD == HAL_BOARD_SITL
-        int str_written = hal.util->snprintf(sdstring, sizeof(sdstring), "%u/%u MB is free", (uint32_t)(disk_space_avail()/1048576), (uint32_t)(disk_space()/1048576));
+        uint8_t str_written = hal.util->snprintf(sdstring, sizeof(sdstring), "%u/%u MB is free", (uint32_t)(disk_space_avail()/1048576), (uint32_t)(disk_space()/1048576));
 #else
-        int str_written = hal.util->snprintf(sdstring, sizeof(sdstring), "%lu/%lu MB is free", (uint32_t)(disk_space_avail()/1048576), (uint32_t)(disk_space()/1048576));
+        uint8_t str_written = hal.util->snprintf(sdstring, sizeof(sdstring), "%lu/%lu MB is free", (uint32_t)(disk_space_avail()/1048576), (uint32_t)(disk_space()/1048576));
 #endif
+
+        if (custom_log_name != nullptr && mission_id_index == 0) {
+            str_written = str_written && set_recurrent_mission_id_index(custom_log_name);
+        }
+
         if (str_written > 0) {
             last_updated_sdcard_status_ms = tnow;
             sdstring_updated = true;
         } else {
-            last_updated_sdcard_status_ms = tnow - 9500; // to retry string writing 500ms from now
+            // to retry 3 seconds from now
+            last_updated_sdcard_status_ms = tnow >= (check_interval_ms - 3000) ? tnow - (check_interval_ms - 3000) : 1;
         }
     }
 
@@ -1227,8 +1226,6 @@ void AP_Logger_File::io_timer(void)
         start_new_log();
         start_new_log_pending = false;
     }
-
-    _io_timer_heartbeat = tnow;
 
     if (erase.log_num != 0) {
         // continue erase
@@ -1407,13 +1404,13 @@ void AP_Logger_File::io_timer(void)
 bool AP_Logger_File::io_thread_alive() const
 {
     if (!hal.scheduler->is_system_initialized()) {
-        // the system has long pauses during initialisation
+        // the system has long pauses during initialisation, assume still OK
         GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Scheduler: Not initialised");
-        return false;
+        return true;
     }
     // if the io thread hasn't had a heartbeat in a while then it is
-    // considered dead. Three seconds is enough time for a sdcard remount.
-    uint32_t timeout_ms = 3000;
+    // considered dead. Ten seconds is enough time for a sdcard remount.
+    uint32_t timeout_ms = 10000;
 #if CONFIG_HAL_BOARD == HAL_BOARD_SITL && !defined(HAL_BUILD_AP_PERIPH)
     // the IO thread is working with hardware - writing to a physical
     // disk.  Unfortunately these hardware devices do not obey our
@@ -1430,7 +1427,7 @@ bool AP_Logger_File::logging_failed() const
 {
     uint32_t tnow_ms = AP_HAL::millis();
     static uint32_t last_shown_ms = 0;
-    if (tnow_ms - last_shown_ms > 300000) {
+    if ((tnow_ms - last_shown_ms) > 300000 && !hal.util->get_soft_armed()) {
         if (sdstring_updated) {
             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "SDCard status = %s", sdstring);
             last_shown_ms = tnow_ms;
@@ -1439,27 +1436,38 @@ bool AP_Logger_File::logging_failed() const
         }
     }
 
+    static uint8_t counter[3];
+    const uint8_t counter_limit = 200;
     if (!_initialised) {
-        GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: not initialised");
+        if (++counter[0] > counter_limit) {
+            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: not initialised");
+        }
         return true;
     }
+    counter[0] = 0;
     if (recent_open_error()) {
+        if (++counter[1] > counter_limit) {
         GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: open error");
+        }
         return true;
     }
+    counter[1] = 0;
     if (!io_thread_alive()) {
         // No heartbeat in a second.  IO thread is dead?! Very Not
         // Good.
-        if ((AP_HAL::millis() - _io_timer_heartbeat) >= 10000) {
+        if ((tnow_ms - _io_timer_heartbeat) >= 15000) {
             // Print IO thread is dead only after 10 seconds of inactivity
             GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: IO thread dead");
         }
         return true;
     }
     if (_last_write_failed) {
+        if (++counter[2] > counter_limit) {
         GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: write failed");
+        }
         return true;
     }
+    counter[2] = 0;
 
     return false;
 }
@@ -1502,8 +1510,11 @@ void AP_Logger_File::erase_next(void)
 void AP_Logger_File::erase_other_files_next(int iter_times)
 {
     static uint32_t gps_log_num = 0;
+    static uint32_t tlg_log_num = 0;
+
     if (iter_times == -1) {
         gps_log_num = 0;
+        tlg_log_num = 0;
         return;
     }
 
@@ -1521,11 +1532,9 @@ void AP_Logger_File::erase_other_files_next(int iter_times)
     free(txtfname);
 
     // deleting gps raw logs sequentially
-
     for(int i = 0; i < iter_times; i++) {
         gps_log_num++;
-        
-        char *gpsfname = nullptr;  
+        char *gpsfname = nullptr;
         if (asprintf(&gpsfname, "%s/gps1_%05u_raw.log", _log_directory, (unsigned)gps_log_num) == -1) {
             return; 
         }
@@ -1536,6 +1545,21 @@ void AP_Logger_File::erase_other_files_next(int iter_times)
             AP::FS().unlink(gpsfname);
         }
         free(gpsfname);
+
+        tlg_log_num++;
+        for(int id = 0; id < 10; id++) {
+            char *tlgfname = nullptr;
+            if (asprintf(&tlgfname, "%s/tlg%01u_%05u_raw.log", _log_directory, (unsigned)id, (unsigned)tlg_log_num) == -1) {
+                return; 
+            }
+            if (tlgfname == nullptr) {
+                return;
+            }
+            if (file_exists(tlgfname)) {
+                AP::FS().unlink(tlgfname);
+            }
+            free(tlgfname);
+        }
     }
     return;
 }
