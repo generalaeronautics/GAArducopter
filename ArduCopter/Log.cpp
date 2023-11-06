@@ -85,6 +85,19 @@ void Copter::Log_Write_Attitude()
     }
 }
 
+// Write Payload status
+void Copter::Log_GA_Payload_info()
+{
+    AP::logger().Write( "PAYL", "TimeUS, RemPayload, Updatedms",
+        "s-s",
+        "F-C",
+        "QfI",
+        AP_HAL::micros64(),
+        gcs()._payload_info.payload_remaining,
+        gcs()._payload_info.last_updated_ms
+        );
+}
+
 // Write an EKF and POS packet
 void Copter::Log_Write_EKF_POS()
 {

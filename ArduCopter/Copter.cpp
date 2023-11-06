@@ -524,6 +524,7 @@ void Copter::ten_hz_logging_loop()
         g2.winch.write_log();
     }
 #endif
+    Log_GA_Payload_info();
 }
 
 // twentyfive_hz_logging - should be run at 25hz
