@@ -25,6 +25,7 @@ definitions:
           - echo "Build release name = $RELEASE_NAME"
           - echo "Updating package repositories and installing packages..."
           - apt update -y
+          - lsb_release -a
           - DEBIAN_FRONTEND=noninteractive apt install -y tzdata git python3 sed python3-pip build-essential python3-future libtool autoconf pkg-config systemd gcc-arm-none-eabi p7zip-rar
           - echo "Updating submodules..."
           - sed -i "s/url = https:\/\/bitbucket.org\/generalaeronautics\/mavlink_ga.git/url = https:\/\/$BITBUCKET_USERNAME:$BITBUCKET_APP_PASSWORD@bitbucket.org\/generalaeronautics\/mavlink_ga.git/g" .gitmodules
@@ -143,6 +144,7 @@ pipelines:
           script:
             - echo "Updating package repositories and installing packages..."
             - apt update -y
+            - lsb_release -a
             - DEBIAN_FRONTEND=noninteractive apt install -y tzdata p7zip-rar
             - echo "This is for testing uploads in bitbucket repo..." >> tsttext.txt
             - mkdir -p Ardupilot_$BITBUCKET_BRANCH/test
@@ -165,6 +167,7 @@ pipelines:
           script:
             - echo "Updating package repositories and installing packages..."
             - apt update -y
+            - lsb_release -a
             - DEBIAN_FRONTEND=noninteractive apt install -y tzdata p7zip-rar
             - echo "This is for testing uploads in bitbucket repo..." >> tsttext.txt
             - mkdir -p Ardupilot_$BITBUCKET_BRANCH/test
