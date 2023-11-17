@@ -72,6 +72,7 @@ public:
         float home_altitude;
         float altitude;
         float climb_rate;
+        int32_t val_rfnd_alt; // for logging
 
         float rf_to_baro_alt_offset;            // keeps track of altitude difference (in m) between Rangefinder and Barometer readings
 
@@ -115,6 +116,7 @@ public:
             alt_source = NONE;
             climb_rate = 0;
             non_zero_climb_state = NOT_INITIALIZED;
+            val_rfnd_alt = 0;
         }
 
         void process(float curr_value, uint32_t timenow, float ref_alt) {           
@@ -134,6 +136,7 @@ public:
             } else {
                 alt_source = RANGEFINDER;
                 rf_to_baro_alt_offset = ref_alt/100 - altitude;
+                val_rfnd_alt = ref_alt;
             }
 
             limit_slew_rate = (ref_alt < TRANSITION_ALT_START) ? RATE_LIMITED : ((ref_alt < TRANSITION_ALT_END) ? TRANSITION_RATE : NORMAL_RATE);
