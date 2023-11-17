@@ -862,7 +862,7 @@ void AP_Baro::update(void)
                                         baro_data[i].slew_rate_value,
                                         home_alt_amsl,
                                         baro_data[i].altitude,
-                                        (float)rfnd_alt/100,
+                                        (float)baro_data[i].val_rfnd_alt/100,
                                         baro_data[i].rf_to_baro_alt_offset,
                                         baro_data[i].get_altitude(),
 					                    baro_data[i].climb_rate
