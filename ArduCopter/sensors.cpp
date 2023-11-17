@@ -154,6 +154,9 @@ void Copter::read_rangefinder(void)
             rf_state.glitch_count = 0;
             rf_state.alt_cm_glitch_protected = rf_state.alt_cm;
         }
+        if (abs(rf_state.glitch_count) != 0) {
+            rf_state.alt_cm_filt.reset(rf_state.alt_cm_glitch_protected);
+        }
         if (abs(rf_state.glitch_count) >= RANGEFINDER_GLITCH_NUM_SAMPLES) {
             // clear glitch and record time so consumers (i.e. surface tracking) can reset their target altitudes
             rf_state.glitch_count = 0;
@@ -167,6 +170,8 @@ void Copter::read_rangefinder(void)
             if (timed_out) {
                 // reset filter if we haven't used it within the last second
                 rf_state.alt_cm_filt.reset(rf_state.alt_cm);
+            } else if ((now - rf_state.glitch_cleared_ms < 10) || abs(rf_state.glitch_count) != 0) {
+                // do not apply filter if glitch was cleared in this sample or when glitch exists
             } else {
                 rf_state.alt_cm_filt.apply(rf_state.alt_cm, 0.05f);
             }

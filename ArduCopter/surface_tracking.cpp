@@ -31,7 +31,7 @@ void Copter::SurfaceTracking::update_surface_offset()
         if (timeout ||
             reset_target ||
             (last_glitch_cleared_ms != rf_state.glitch_cleared_ms)) {
-            copter.pos_control->set_pos_offset_z_cm(curr_surface_alt_cm);
+            copter.pos_control->set_pos_offset_z_cm(MAX(curr_surface_alt_cm, 100.0f)); // fo safety reasons and to prevent crashes due to severe glitches, the minimum target pos_offset is limited to 1m
             reset_target = false;
             last_glitch_cleared_ms = rf_state.glitch_cleared_ms;
         }
