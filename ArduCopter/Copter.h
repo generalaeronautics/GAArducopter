@@ -229,11 +229,11 @@ public:
     void toggle_gain_reduc();
 
     void enable_gps_warnings_setup(bool value) {
-    if (enable_gps_warnings != value) {
-        enable_gps_warnings = value;
-        enable_gps_warnings ? GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS timeout warnings enabled") : GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS timeout warnings disabled");
+        if (enable_gps_warnings != value) {
+            enable_gps_warnings = value;
+            enable_gps_warnings ? GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS timeout warnings enabled") : GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS timeout warnings disabled");
+        }
     }
-}
 
 private:
     bool enable_gps_warnings = false;
@@ -844,6 +844,7 @@ private:
     void Log_Write_Data(LogDataID id, float value);
     void Log_Write_Parameter_Tuning(uint8_t param, float tuning_val, float tune_min, float tune_max);
     void Log_Sensor_Health();
+    void Log_GA_Payload_info();
 #if FRAME_CONFIG == HELI_FRAME
     void Log_Write_Heli(void);
 #endif

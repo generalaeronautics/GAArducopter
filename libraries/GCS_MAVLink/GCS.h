@@ -450,6 +450,9 @@ protected:
     // GA Battery Status
     void handle_ga_mavlink_battery_status_message(const mavlink_message_t &msg);
 
+    // Handle ga3a_payload_status
+    void handle_ga_payload_info(const mavlink_message_t &msg);
+
     // reset a message interval via mavlink:
     MAV_RESULT handle_command_set_message_interval(const mavlink_command_long_t &packet);
     MAV_RESULT handle_command_get_message_interval(const mavlink_command_long_t &packet);
@@ -954,6 +957,12 @@ public:
     void sysid_mycc_seen(uint32_t seen_time_ms) {
         _sysid_mycc_last_seen_time_ms = seen_time_ms;
     }
+
+    // payload status info
+    struct {
+        float payload_remaining; // in litres
+        uint32_t last_updated_ms;
+    }  _payload_info;
 
     void send_to_active_channels(uint32_t msgid, const char *pkt);
 

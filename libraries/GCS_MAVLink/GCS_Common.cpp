@@ -3584,6 +3584,10 @@ void GCS_MAVLINK::handle_common_message(const mavlink_message_t &msg)
     case MAVLINK_MSG_ID_GA_PARAM: // GA set param
     	handle_ga_param(msg);
     	break;
+
+    case MAVLINK_MSG_ID_GA3A_PAYLOAD_STATUS: // GA payload status
+    	handle_ga_payload_info(msg);
+    	break;
     }
 }
 
@@ -3714,6 +3718,16 @@ void GCS_MAVLINK::handle_ga_mavlink_battery_status_message(const mavlink_message
 
     AP_BattMonitor *battMonitor = AP_BattMonitor::get_singleton();
     battMonitor->handle_ga_mavlink_msg(packet.voltage, packet.current, packet.consumed_mah);
+}
+
+// GA3A Payload Status
+void GCS_MAVLINK::handle_ga_payload_info(const mavlink_message_t &msg)
+{
+    mavlink_ga3a_payload_status_t packet;
+    mavlink_msg_ga3a_payload_status_decode(&msg, &packet);
+
+    gcs()._payload_info.payload_remaining = packet.remain_payload;
+    gcs()._payload_info.last_updated_ms = AP_HAL::millis();
 }
 
 void GCS_MAVLINK::handle_common_mission_message(const mavlink_message_t &msg)
