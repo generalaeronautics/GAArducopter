@@ -2222,3 +2222,23 @@ uint8_t AP_GPS::gps_failsafe_status(void) const
 
     return fs_status;
 }
+
+// check GNSS satellites and accuracy status
+void AP_GPS::check_gnss_stats(void)
+{
+    for (uint8_t i=0; i<num_instances; i++) {
+        if (drivers[i] != nullptr) {       
+            if (_type[i] == GPS_TYPE_NMEA || _type[i] == GPS_TYPE_HEMI || _type[i] == GPS_TYPE_ALLYSTAR) {
+                uint64_t time_ms = AP_HAL::millis();
+
+                if (time_ms - last_gnss_stats_check > 30000) {
+                    if (drivers[i]->have_error_info)
+                        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSSerr = %0.2f, %0.2f, %0.2f, %0.2f", drivers[i]->latitude_error, drivers[i]->longitude_error, drivers[i]->altitude_error, drivers[i]->heading_error);
+                    if (drivers[i]->have_constellation_status)
+                        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSSsta = %d, %d, %d, %d, %d", drivers[i]->constellation_status[0], drivers[i]->constellation_status[1], drivers[i]->constellation_status[2], drivers[i]->constellation_status[3], drivers[i]->constellation_status[4]);
+                    last_gnss_stats_check = time_ms;
+                }
+            }
+        }
+    }
+}
