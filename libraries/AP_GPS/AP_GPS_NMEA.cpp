@@ -695,6 +695,8 @@ bool AP_GPS_NMEA::_have_new_message()
 // Returns true if new sentence has just passed checksum test and is validated
 bool AP_GPS_NMEA::_term_complete()
 {
+    uint32_t now = AP_HAL::millis();
+
     // handle the last term in a message
     if (_is_checksum_term) {
         _sentence_done = true;
@@ -706,7 +708,6 @@ bool AP_GPS_NMEA::_term_complete()
         const uint8_t checksum = (nibble_high << 4u) | nibble_low;
         if (checksum == _parity) {
             if (_gps_data_good) {
-                uint32_t now = AP_HAL::millis();
                 switch (_sentence_type) {
                 case _GPS_SENTENCE_RMC:
                     _last_RMC_ms = now;
@@ -956,7 +957,6 @@ bool AP_GPS_NMEA::_term_complete()
         } else if (strcmp(term_type, "GNS") == 0) {
             _gps_data_good = true;
             _sentence_type = _GPS_SENTENCE_GNS;
-            memcpy(_constellation_fix_status, _rst_fix_status, sizeof(_rst_fix_status));
         } else if (strcmp(term_type, "SHR") == 0) {
             _gps_data_good = true;
             _sentence_type = _GPS_SENTENCE_TYPE_SHR;
@@ -1125,6 +1125,10 @@ bool AP_GPS_NMEA::_term_complete()
             _have_data = sizeof(_term) > 0 ? true : false;
             if(_have_data) {
                 bool valid = false;
+
+                // resetting data only after 5seconds (until then status from multiple satellites will be appended, rather than overwriting)
+                if (now - _last_constellation_status_ms > 5000)
+                    memcpy(_constellation_fix_status, _rst_fix_status, sizeof(_rst_fix_status));
 
                 for (int i = 0; i < _term_offset; i++) {
                     int8_t val = -1;
