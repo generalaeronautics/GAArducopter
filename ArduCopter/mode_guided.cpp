@@ -106,8 +106,6 @@ bool ModeGuided::allows_arming(AP_Arming::Method method) const
 // do_user_takeoff_start - initialises waypoint controller to implement take-off
 bool ModeGuided::do_user_takeoff_start(float takeoff_alt_cm)
 {
-    guided_mode = SubMode::TakeOff;
-
     // initialise wpnav destination
     Location target_loc = copter.current_loc;
     Location::AltFrame frame = Location::AltFrame::ABOVE_HOME;
@@ -128,6 +126,8 @@ bool ModeGuided::do_user_takeoff_start(float takeoff_alt_cm)
         // failure is propagated to GCS with NAK
         return false;
     }
+
+    guided_mode = SubMode::TakeOff;
 
     // initialise yaw
     auto_yaw.set_mode(AUTO_YAW_HOLD);
