@@ -740,7 +740,9 @@ void AC_PosControl::init_z_controller()
     init_z();
 
     // Set accel PID I term based on the current throttle
-    _pid_accel_z.set_integrator((_attitude_control.get_throttle_in() - _motors.get_throttle_hover()) * 1000.0f);
+    _pid_accel_z.set_integrator((_attitude_control.get_throttle_in() - _motors.get_throttle_hover()) * 1000.0f
+        - _pid_accel_z.kP() * (_accel_target.z - get_z_accel_cmss())
+        - _pid_accel_z.ff() * _accel_target.z);
 }
 
 /// init_z_controller - initialise the position controller to the current position, velocity, acceleration and attitude.
@@ -809,13 +811,11 @@ void AC_PosControl::init_z()
     // with zero position error _vel_target = _vel_desired
     _vel_target.z = curr_vel.z;
 
-    const Vector3f &curr_accel = _ahrs.get_accel_ef_blended();
-
     // Reset I term of velocity PID
     _pid_vel_z.reset_filter();
     _pid_vel_z.set_integrator(0.0f);
 
-    _accel_desired.z = constrain_float(-(curr_accel.z + GRAVITY_MSS) * 100.0f, -_accel_max_z_cmss, _accel_max_z_cmss);
+    _accel_desired.z = constrain_float(get_z_accel_cmss(), -_accel_max_z_cmss, _accel_max_z_cmss);
     _accel_target.z = _accel_desired.z;
     _pid_accel_z.reset_filter();
 
