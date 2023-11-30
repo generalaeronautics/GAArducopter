@@ -638,6 +638,9 @@ void Copter::one_hz_loop()
     // log terrain data
     terrain_logging();
 
+    // 1 Hz check loop
+    one_hz_check();
+
 #if HAL_ADSB_ENABLED
     adsb.set_is_flying(!ap.land_complete);
 #endif
@@ -836,4 +839,12 @@ void Copter::toggle_gain_reduc()
             attitude_control->get_rate_pitch_pid()._enable_gain_reduc = false;
         }
     }
+}
+
+void Copter::one_hz_check()
+{
+    float wait_time = constrain_float(g2.auto_tkoff_spool_wait, 0.0f, 5.0f);
+    if (!is_zero(wait_time - g2.auto_tkoff_spool_wait)) {
+        g2.auto_tkoff_spool_wait.set_and_notify(wait_time); // setting the parameter back within contraints if greater than the range defined
+    } 
 }

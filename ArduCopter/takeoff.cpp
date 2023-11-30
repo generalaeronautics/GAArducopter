@@ -95,6 +95,9 @@ void Mode::_TakeOff::do_pilot_takeoff(float& pilot_climb_rate_cm)
 
 void Mode::auto_takeoff_run()
 {
+    uint32_t now_ms = AP_HAL::millis();
+    static uint32_t last_throttle_unlim_status_ms = now_ms;
+
     // if not armed set throttle to zero and exit immediately
     if (!motors->armed() || !copter.ap.auto_armed) {
         // do not spool down tradheli when on the ground with motor interlock enabled
@@ -116,8 +119,10 @@ void Mode::auto_takeoff_run()
         }
     }
 
+    bool allow_takeoff = ((now_ms - last_throttle_unlim_status_ms > (copter.g2.auto_tkoff_spool_wait * 1000)) || !copter.ap.land_complete) ? true : false;
+
     // aircraft stays in landed state until rotor speed runup has finished
-    if (motors->get_spool_state() == AP_Motors::SpoolState::THROTTLE_UNLIMITED) {
+    if (motors->get_spool_state() == AP_Motors::SpoolState::THROTTLE_UNLIMITED && allow_takeoff) {
         set_land_complete(false);
     } else {
         // motors have not completed spool up yet so relax navigation and position controllers
@@ -127,6 +132,11 @@ void Mode::auto_takeoff_run()
         attitude_control->reset_yaw_target_and_rate();
         attitude_control->reset_rate_controller_I_terms();
         attitude_control->input_euler_angle_roll_pitch_euler_rate_yaw(0.0f, 0.0f, 0.0f);
+        if (!(motors->get_spool_state() == AP_Motors::SpoolState::THROTTLE_UNLIMITED)) {
+            last_throttle_unlim_status_ms = now_ms;
+        } else {
+            set_land_complete(true);
+        }
         return;
     }
 

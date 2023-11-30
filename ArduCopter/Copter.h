@@ -228,6 +228,9 @@ public:
     int16_t armed_alt_cm = 0;
     void toggle_gain_reduc();
 
+    // 1 Hz (user) checks
+    void one_hz_check();
+
     void enable_gps_warnings_setup(bool value) {
         if (enable_gps_warnings != value) {
             enable_gps_warnings = value;
