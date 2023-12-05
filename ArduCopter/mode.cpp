@@ -543,7 +543,7 @@ void Mode::land_run_vertical_control(bool pause_descent)
         // setting whether to use rangefinder Alt or not and also printing the status text in GCS
         if (terrain_undul_var >= 0) {
             if (land_status_txt_en[0]) {
-                GCS_SEND_TEXT(MAV_SEVERITY_WARNING,"Landing (using rangefinder)");
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO,"Landing (using rangefinder)");
                 land_status_txt_en[0] = false;
                 land_status_txt_en[1] = true;
             }
@@ -564,7 +564,7 @@ void Mode::land_run_vertical_control(bool pause_descent)
                 }
             }
         } else if (land_status_txt_en[1]) {
-            GCS_SEND_TEXT(MAV_SEVERITY_WARNING,"Landing (not using rangefinder)");
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"Landing (not using rangefinder)");
             land_status_txt_en[0] = true;
             land_status_txt_en[1] = false;
         }
@@ -586,14 +586,14 @@ void Mode::land_run_vertical_control(bool pause_descent)
 
         if (!land_low_descent_started && (cmb_rate > (max_land_descent_velocity + -abs(g.land_speed))/2)) {
             if (land_status_txt_en[4]) {
-                GCS_SEND_TEXT(MAV_SEVERITY_WARNING,"Initiated Low Speed descent");
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO,"Initiated Low Speed descent");
                 land_status_txt_en[4] = false;
             }
             
             land_low_descent_started = true;
         } else if (land_low_descent_started && (cmb_rate < (max_land_descent_velocity + -abs(g.land_speed))/2)) {
             if (!land_status_txt_en[4]) {
-                GCS_SEND_TEXT(MAV_SEVERITY_WARNING,"Low Speed descent revoked");
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO,"Low Speed descent revoked");
                 land_status_txt_en[4] = true;
             }
             
