@@ -207,13 +207,20 @@ void ModeAuto::takeoff_start(const Location& dest_loc)
     }
 
     // sanity check target
-    if (alt_target < copter.current_loc.alt) {
-        dest.set_alt_cm(copter.current_loc.alt, Location::AltFrame::ABOVE_HOME);
-    }
-    // Note: if taking off from below home this could cause a climb to an unexpectedly high altitude
-    if (alt_target < 100) {
-        dest.set_alt_cm(100, Location::AltFrame::ABOVE_HOME);
-    }
+    int32_t alt_target_min_cm = copter.current_loc.alt + (copter.ap.land_complete ? 100 : 0);
+    alt_target = MAX(alt_target, alt_target_min_cm);
+
+    // set updated altitude in location structure
+    dest.set_alt_cm(alt_target, Location::AltFrame::ABOVE_HOME);
+
+    // Copter4.1.1 code here:
+    // if (alt_target < copter.current_loc.alt) {
+    //     dest.set_alt_cm(copter.current_loc.alt, Location::AltFrame::ABOVE_HOME);
+    // }
+    // // Note: if taking off from below home this could cause a climb to an unexpectedly high altitude
+    // if (alt_target < 100) {
+    //     dest.set_alt_cm(100, Location::AltFrame::ABOVE_HOME);
+    // }
 
     // set waypoint controller target
     if (!wp_nav->set_wp_destination_loc(dest)) {
