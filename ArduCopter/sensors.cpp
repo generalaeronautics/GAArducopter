@@ -106,13 +106,15 @@ void Copter::read_rangefinder(void)
             uint32_t rfnd_bad_tmout_ms = 3*RANGEFINDER_TIMEOUT_MS; // bad rangefinder status timeout in ms
             uint32_t last_armed_time_ms = hal.util->get_last_armed_change();
 
-            if ((now - last_armed_time_ms > 3000) &&
-                (now - last_armed_time_ms < 3055) &&
-                rf_orient == ROTATION_PITCH_270 &&
-                rangefinder.last_reading_ms(rf_orient) == 0) {
-                // checking not working status of downward facing RFND (to avoid terrain failsafes)
-                GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Not working!", i+1);
-            }
+            // For NRA24, mostly on-ground there is no data
+            // Therefore, disabling this to prevent nuisance notifications
+            // if ((now - last_armed_time_ms > 3000) &&
+            //     (now - last_armed_time_ms < 3055) &&
+            //     rf_orient == ROTATION_PITCH_270 &&
+            //     rangefinder.last_reading_ms(rf_orient) == 0) {
+            //     // checking not working status of downward facing RFND (to avoid terrain failsafes)
+            //     GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Not working!", i+1);
+            // }
 
             if (rf_state.enabled && !copter.ap.land_complete) {
                 static uint32_t last_notified_time = last_armed_time_ms + 30000;
