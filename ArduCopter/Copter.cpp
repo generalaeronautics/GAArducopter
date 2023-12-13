@@ -832,12 +832,12 @@ void Copter::toggle_gain_reduc()
 
     if ((en_tkoff_gain_reduc == 1) && copter.motors->armed()) {
         if (go_true) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"Limiting Pitch/Roll rates IGAIN (%i)", terrAlt);
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"Limiting Pitch/Roll rates IGAIN (%i)", (int16_t)terrAlt);
             attitude_control->get_rate_roll_pid()._enable_gain_reduc = true;
             attitude_control->get_rate_pitch_pid()._enable_gain_reduc = true;
             armed_alt_cm = terrAlt; // gains limiting happens only when the vehicle state switches between landed/takeoff
         } else if (go_false) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"De-limiting Pitch/Roll rates IGAIN (%i)", terrAlt);
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"De-limiting Pitch/Roll rates IGAIN (%i)", (int16_t)terrAlt);
             attitude_control->get_rate_roll_pid()._enable_gain_reduc = false;
             attitude_control->get_rate_pitch_pid()._enable_gain_reduc = false;
         }
