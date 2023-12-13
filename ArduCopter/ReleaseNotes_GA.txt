@@ -12,6 +12,44 @@ This document includes highlights of custom changes done over and above 4.1.1 fo
 GA Copter 4.1.1 v11
 ------------------------------------------------------------------------------------------------------------
 Functionality:
+1. I gain delimiting logic improved for robustness (catering for issues due to NRA24)
+2. Other fixes for NRA24 hardware
+3. Fixed all logging related errors 
+								i.e. fixes the following issues,
+									i) Prearm logging failed
+                                    ii) Map failure
+                                    iii) Stack overflow
+                                    iv) logger stuck thread
+4. Logging Payload information as PAYL
+5. "Do change speed" mavlink request's AP-side acceptance status is logged under "WCS"
+6. Added TXT datalogger class (for logging any information into a separate text file)
+7. Barometric altitude data processing improvements (current performance is similar to that of RFNDAlt)
+8. Auto mission cornering (S-curve) improvements (from Copter-4.1.1)
+9. Minor Bugfixes (from Copter-4.1.1)
+
+Controls:
+1. Fixed Auto/Guided mode bug: 	If Takeoff command is setup in TERRAIN frame and the current Alt with repect to origin is more than 1m,
+								then, the surface offset i.e. (EKFALt - SAlt) > 1m, and its error input causes a jerky takeoff.
+2. Auto/Guided mode: 			Takeoff is delayed using the newly added param "AUTO_TKOFF_WAIT"
+								This is to cater for systems where the actual Motor spool-up speed is slower than the PWM input given.
+								Note:
+								"AUTO_TKOFF_WAIT" : the wait time duration is in seconds and only work in AUTO/GUIDED mode takeoff command
+													here, =0 disables this functionality; >0 enables this
+													Range is [0,5]sec.								
+
+Parameters:
+1. New parameter file added for 1i system
+2. Added:
+		 V1: AUTO_TKOFF_WAIT -> 0
+		 V2: AUTO_TKOFF_WAIT -> 1
+		 1i: AUTO_TKOFF_WAIT -> 4
+3. Re-tuned V2 system gains
+4. Reverted back V1 system gains
+
+
+GA Copter 4.1.1 v11
+------------------------------------------------------------------------------------------------------------
+Functionality:
 1. Added support for CubeOrangePlus autopilot board.
 2. Added support for BD992 GNSS module (mainly for acquiring Velocity data).
 	Towards this, a new parameter GPS_BD992_MSG_EN was added.
