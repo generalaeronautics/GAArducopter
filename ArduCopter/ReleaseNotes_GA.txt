@@ -9,31 +9,32 @@ This document includes highlights of custom changes done over and above 4.1.1 fo
 ============================================================================================================
 
 
-GA Copter 4.1.1 v11
+GA Copter 4.1.1 v12
 ------------------------------------------------------------------------------------------------------------
 Functionality:
-1. I gain delimiting logic improved for robustness (catering for issues due to NRA24)
+1. I-gain delimiting at take-off logic improved for robustness (catering for issues due to NRA24)
 2. Other fixes for NRA24 hardware
 3. Fixed all logging related errors 
-								i.e. fixes the following issues,
-									i) Prearm logging failed
-                                    ii) Map failure
-                                    iii) Stack overflow
-                                    iv) logger stuck thread
-4. Logging Payload information as PAYL
-5. "Do change speed" mavlink request's AP-side acceptance status is logged under "WCS"
+							i.e. fixes the following issues,
+								  a. Prearm logging failed
+                                  b. Map failure
+                                  c. Stack overflow
+                                  d. Logger stuck thread
+4. Logging Payload information as "PAYL"
+5. "Do change speed" mavlink request's ArduPilot-side acceptance status info is logged under "WCS"
 6. Added TXT datalogger class (for logging any information into a separate text file)
-7. Barometric altitude data processing improvements (current performance is similar to that of RFNDAlt)
+7. Barometric altitude data processing improvements (its current performance is similar to that of RFNDAlt)
 8. Auto mission cornering (S-curve) improvements (from Copter-4.1.1)
 9. Minor Bugfixes (from Copter-4.1.1)
 
 Controls:
 1. Fixed Auto/Guided mode bug: 	If Takeoff command is setup in TERRAIN frame and the current Alt with repect to origin is more than 1m,
 								then, the surface offset i.e. (EKFALt - SAlt) > 1m, and its error input causes a jerky takeoff.
-2. Auto/Guided mode: 			Takeoff is delayed using the newly added param "AUTO_TKOFF_WAIT"
+								This is fixed by forcing the take-off alt frame to ABOVE_HOME instead of TERRAIN
+2. Auto/Guided mode takeoff:	Takeoff is delayed using the newly added param "AUTO_TKOFF_WAIT"
 								This is to cater for systems where the actual Motor spool-up speed is slower than the PWM input given.
 								Note:
-								"AUTO_TKOFF_WAIT" : the wait time duration is in seconds and only work in AUTO/GUIDED mode takeoff command
+								"AUTO_TKOFF_WAIT" : the wait time duration is in seconds and only works in takeoff phase of AUTO/GUIDED
 													here, =0 disables this functionality; >0 enables this
 													Range is [0,5]sec.								
 
@@ -44,7 +45,7 @@ Parameters:
 		 V2: AUTO_TKOFF_WAIT -> 1
 		 1i: AUTO_TKOFF_WAIT -> 4
 3. Re-tuned V2 system gains
-4. Reverted back V1 system gains
+4. Reverted back V1 system gains (to that of v10 values)
 
 
 GA Copter 4.1.1 v11
