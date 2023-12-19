@@ -73,7 +73,8 @@ void Copter::read_rangefinder(void)
                 rfnd_epoch.spd = inertial_nav.get_speed_xy();
                 rfnd_epoch.vel = inertial_nav.get_velocity();
                 rfnd_epoch.pos = inertial_nav.get_position();
-                rfnd_epoch.alt = inertial_nav.get_altitude();                
+                rfnd_epoch.alt = inertial_nav.get_altitude();
+                rf_state.alt_cm  = MIN(rf_state.alt_cm, rangefinder.ground_clearance_cm_orient(ROTATION_PITCH_270)); // forcing value within the ground clearance height of the sensor (to avoid glitches affecting controller initialization)
             } else if ((now - rfnd_epoch.time < 1200) && rf_state.alt_healthy && rf_state.alt_cm <= 50) {
                 rfnd_epoch.pos = inertial_nav.get_position();
                 rfnd_epoch.alt = inertial_nav.get_altitude();
@@ -119,7 +120,8 @@ void Copter::read_rangefinder(void)
             if (rf_state.enabled && !copter.ap.land_complete) {
                 static uint32_t last_notified_time = last_armed_time_ms + 30000;
                 if ((now - last_good_rfnd_status_ms >= rfnd_bad_tmout_ms) && 
-                    (now - last_notified_time >= 60000)) {
+                    (now - last_notified_time >= 60000) &&
+                    (now - last_armed_time_ms >= 30000)) {
                     if (rangefinder.status_orient(rf_orient) < RangeFinder::Status::Good) {
                         if (rangefinder.status_orient(rf_orient) <= RangeFinder::Status::NoData) {
                             GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: No data", i+1);
