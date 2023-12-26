@@ -514,6 +514,60 @@ int32_t Mode::get_alt_above_ground_cm(void)
     return copter.current_loc.alt;
 }
 
+/*
+  get a height above ground estimate for landing, along with the type of alt returned
+  This is a replica of the "get_alt_above_ground_cm()" function
+ */
+int32_t Mode::get_alt_above_ground_cm(int8_t& alt_type)
+{
+    int32_t alt_above_ground_cm;
+
+    if (copter.get_rangefinder_height_interpolated_cm(alt_above_ground_cm)) {
+        alt_type = 1;
+        return alt_above_ground_cm;
+    }
+    if (!pos_control->is_active_xy()) {
+        alt_type = 2;
+        return copter.current_loc.alt;
+    }
+    if (copter.current_loc.get_alt_cm(Location::AltFrame::ABOVE_TERRAIN, alt_above_ground_cm)) {
+        alt_type = 2;
+        return alt_above_ground_cm;
+    }
+
+    // Assume the Earth is flat:
+    alt_type = 2;
+    return copter.current_loc.alt;
+}
+
+/*
+  get a height above ground estimate for landing, depending on the type of alt requested
+  This is a replica of the "get_alt_above_ground_cm(int8_t& alt_type)" function
+ */
+int32_t Mode::get_alt_above_ground_cm_from_alt_type(int8_t alt_type)
+{
+    int32_t alt_above_ground_cm;
+
+    switch (alt_type)
+    {
+        case 1:
+            if (copter.get_rangefinder_height_interpolated_cm(alt_above_ground_cm)) {
+                return alt_above_ground_cm;
+            }
+            break;
+        case 2:
+            if (!pos_control->is_active_xy()) {
+                return copter.current_loc.alt;
+            }
+            if (copter.current_loc.get_alt_cm(Location::AltFrame::ABOVE_TERRAIN, alt_above_ground_cm)) {
+                return alt_above_ground_cm;
+            }
+            return copter.current_loc.alt;
+            break;
+    }
+    return -10000;
+}
+
 void Mode::land_run_vertical_control(bool pause_descent)
 {
     float cmb_rate = 0;

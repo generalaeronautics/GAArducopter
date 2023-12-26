@@ -657,6 +657,7 @@ AP_Int8     fs_cc_timeout;              // companion computer failsafe timeout (
 // enable gains reduction on take-off
 AP_Int8 enable_tkoff_gains_reduc;
 AP_Int16 gain_reduc_alt_max_cm;
+AP_Int16 gain_reduc_timeout_sec;
 
 // for some reason any data entry greater than 24bits from any GCS does not work properly
 AP_Int32 vehicle_type_id; // 3 character ASCII code of the vehicle

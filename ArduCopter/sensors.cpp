@@ -63,6 +63,9 @@ void Copter::read_rangefinder(void)
 
         // remember inertial alt to allow us to interpolate rangefinder
         rf_state.inertial_alt_cm = inertial_nav.get_altitude();
+
+        // remember inertial alt to allow us to interpolate rangefinder
+        rf_state.inertial_alt_cm = inertial_nav.get_altitude();
         
         bool rangefinder_alt_invalid = false;
         int16_t rfnd_min = rangefinder.min_distance_cm_orient(rf_orient);
@@ -74,7 +77,7 @@ void Copter::read_rangefinder(void)
                 rfnd_epoch.vel = inertial_nav.get_velocity();
                 rfnd_epoch.pos = inertial_nav.get_position();
                 rfnd_epoch.alt = inertial_nav.get_altitude();
-                rf_state.alt_cm  = MIN(rf_state.alt_cm, rangefinder.ground_clearance_cm_orient(ROTATION_PITCH_270)); // forcing value within the ground clearance height of the sensor (to avoid glitches affecting controller initialization)
+                rf_state.alt_cm  = MAX(0, MIN(rf_state.alt_cm, rangefinder.ground_clearance_cm_orient(ROTATION_PITCH_270))); // forcing value within the ground clearance height of the sensor (to avoid glitches affecting controller initialization)
             } else if ((now - rfnd_epoch.time < 1200) && rf_state.alt_healthy && rf_state.alt_cm <= 50) {
                 rfnd_epoch.pos = inertial_nav.get_position();
                 rfnd_epoch.alt = inertial_nav.get_altitude();
@@ -96,7 +99,7 @@ void Copter::read_rangefinder(void)
             }
         }
 
-        if (rangefinder_alt_invalid) {
+        if (rangefinder_alt_invalid || rf_state.alt_cm < 0) {
             rf_state.alt_healthy = false;
         } else {
             last_valid_rfnd_meas_ms = now;

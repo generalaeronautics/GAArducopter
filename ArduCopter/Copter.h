@@ -225,7 +225,7 @@ public:
 
     // at take-off, reduce the IGAIN when below set altitude
     int8_t prev_armed_state = 0;
-    int16_t armed_alt_cm = 0;
+    int32_t armed_alt_cm[3] = {0, 0, 0};
     void toggle_gain_reduc();
 
     // 1 Hz (user) checks

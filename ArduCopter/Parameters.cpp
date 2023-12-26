@@ -1106,8 +1106,8 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @Param: TKOFF_IGL_ALTMAX
     // @DisplayName: Reduce angular rates I_GAIN till this altitude after take-off
     // @Description: Reduction in angular rates I_GAIN at take-off is active until TKOFF_IGL_ALTMAX (cm) AGL
-    // @Range: 10 300
-    // @Increment: 10
+    // @Range: 10 200
+    // @Increment: 1
     // @User: Advanced
     AP_GROUPINFO("TKOFF_IGL_ALTMAX", 51, ParametersG2, gain_reduc_alt_max_cm, 100), 
 
@@ -1138,6 +1138,14 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @Increment: 0.1
     // @User: Advanced    
     AP_GROUPINFO("AUTO_TKOFF_WAIT", 56, ParametersG2, auto_tkoff_spool_wait, 0),
+
+    // @Param: TKOFF_IGL_TMOUT
+    // @DisplayName: Reduce angular rates I_GAIN till only until this duration till NOT_LANDED status
+    // @Description: Reduction in angular rates I_GAIN at take-off is active only until TKOFF_IGL_TMOUT (seconds), provided TKOFF_IGL_ALTMAX is not yet attained (=-1 to disable)
+    // @Range: 10 90
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("TKOFF_IGL_TMOUT", 57, ParametersG2, gain_reduc_timeout_sec, 30), 
 
     AP_GROUPEND
 };
