@@ -173,6 +173,8 @@
 #include <SITL/SITL.h>
 #endif
 
+# define DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM 175 // acceptable error between del_EKFAlt & del_RFNDAlt in cm (for finding issues in RFND)
+
 #include "mode.h"
 
 class Copter : public AP_Vehicle {

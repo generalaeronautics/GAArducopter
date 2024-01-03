@@ -821,9 +821,11 @@ void Copter::toggle_gain_reduc()
         armed_alt_cm[2] = 1;
     }
 
+    bool terrAlt_diff_within_limits = abs(terrAlt[1] - terrAlt[0]) <= DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM; // to prevent I-gain delimiting due to RFND glitch during take-off
+
     bool go_true =  ap.land_complete && 
                     (!attitude_control->get_rate_roll_pid()._enable_gain_reduc || !attitude_control->get_rate_pitch_pid()._enable_gain_reduc);
-    bool go_false = (((terrAlt[activeAlt] > (gain_reduc_altmax_cm + armed_alt_cm[activeAlt] + AltOffset_cm)) && (tnow_ms - last_land_complete_stat_ev_ms >= NOT_LAND_TIME_MIN_MS)) || 
+    bool go_false = (((terrAlt[activeAlt] > (gain_reduc_altmax_cm + armed_alt_cm[activeAlt] + AltOffset_cm)) && terrAlt_diff_within_limits && (tnow_ms - last_land_complete_stat_ev_ms >= NOT_LAND_TIME_MIN_MS)) || 
                      ((gain_reduc_timeout_ms > 0) && (tnow_ms - last_land_complete_stat_ev_ms >= gain_reduc_timeout_ms))) && 
                     (attitude_control->get_rate_roll_pid()._enable_gain_reduc || attitude_control->get_rate_pitch_pid()._enable_gain_reduc);
 
@@ -881,5 +883,14 @@ void Copter::one_hz_check()
     if (gain_reduc_timeout_seconds != (int16_t)g2.gain_reduc_timeout_sec.get()) {
         // setting the parameter back within contraints if greater than the range defined
         g2.gain_reduc_timeout_sec.set_and_notify(gain_reduc_timeout_seconds);
+    }
+
+    int16_t rfnd_glitch_ignore_alt_cm = constrain_int16(g2.rfnd_reject_glitch_alt_cm.get(), -1, 10000); // amount of rangefinder measurement change to be considered a glitch that will be ignored
+    if (rfnd_glitch_ignore_alt_cm >= 0) {
+        rfnd_glitch_ignore_alt_cm = constrain_int16(rfnd_glitch_ignore_alt_cm, 2000, 10000);
+    }
+    if (rfnd_glitch_ignore_alt_cm != (int16_t)g2.rfnd_reject_glitch_alt_cm.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.rfnd_reject_glitch_alt_cm.set_and_notify(rfnd_glitch_ignore_alt_cm);
     }
 }

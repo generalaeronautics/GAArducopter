@@ -1147,6 +1147,14 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("TKOFF_IGL_TMOUT", 57, ParametersG2, gain_reduc_timeout_sec, 30), 
 
+    // @Param: RFND_REJ_ALT_GLITCH
+    // @DisplayName: Reject sudden rangefinder altitude changes of mentioned magnitude 
+    // @Description: When rangefinder altitude suddenly changes by RFND_REJ_ALT_GLITCH value, this glitch is rejected and will be ignored (=-1 to disable)
+    // @Range: 2000 10000
+    // @Increment: 10
+    // @User: Advanced
+    AP_GROUPINFO("RFND_REJ_ALT_GLT", 58, ParametersG2, rfnd_reject_glitch_alt_cm, 2000), 
+
     AP_GROUPEND
 };
 
