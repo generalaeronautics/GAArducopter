@@ -31,8 +31,12 @@ void Copter::SurfaceTracking::update_surface_offset()
         if (timeout ||
             reset_target ||
             (last_glitch_cleared_ms != rf_state.glitch_cleared_ms)) {
-            const float reset_surface_alt_cm = MIN(curr_surface_alt_cm, rf_state.inertial_alt_cm - dir * 120.0f);
-            copter.pos_control->set_pos_offset_z_cm(reset_surface_alt_cm); // for safety reasons and to prevent crashes due to severe glitches, the minimum target pos_offset is limited to 1m
+            float min_tar_pos_offset = 0.0f;
+            if (!copter.ap.land_complete && !copter.attitude_control->get_rate_roll_pid()._enable_gain_reduc) {
+                min_tar_pos_offset = 120.0f; // for safety reasons and to prevent crashes due to severe glitches, the minimum target pos_offset is limited to 1m (after take-off)
+            }
+            const float reset_surface_alt_cm = MIN(curr_surface_alt_cm, rf_state.inertial_alt_cm - dir * min_tar_pos_offset);
+            copter.pos_control->set_pos_offset_z_cm(reset_surface_alt_cm);
             reset_target = false;
             last_glitch_cleared_ms = rf_state.glitch_cleared_ms;
         }
