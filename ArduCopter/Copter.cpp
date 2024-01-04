@@ -803,7 +803,7 @@ void Copter::toggle_gain_reduc()
     terrAlt[0] = copter.flightmode->get_alt_above_ground_cm_from_alt_type(1); // for RFND Alt, alt_type requested is 1
     terrAlt[1] = copter.flightmode->get_alt_above_ground_cm_from_alt_type(2); // for EKF based terrain Alt, alt_type requested is 2
     uint8_t activeAlt = (terrAlt[0] != -10000) ? 0 : ((terrAlt[1] != -10000) ? 1 : 2);
-    uint8_t AltOffset_cm = (activeAlt == 0) ? 0 : 10; // to account for drifting in EKF_Alt value since arming
+    uint8_t AltOffset_cm = (activeAlt == 0) ? 0 : 20; // to account for drifting in EKF_Alt/EKF_Terrain_Alt value since arming
 
     if (ap.land_complete) {
         last_land_complete_stat_ev_ms = tnow_ms;
@@ -821,7 +821,7 @@ void Copter::toggle_gain_reduc()
         armed_alt_cm[2] = 1;
     }
 
-    bool terrAlt_diff_within_limits = abs(terrAlt[1] - terrAlt[0]) <= DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM; // to prevent I-gain delimiting due to RFND glitch during take-off
+    bool terrAlt_diff_within_limits = abs(terrAlt[activeAlt] - armed_alt_cm[activeAlt]) <= (DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM + gain_reduc_altmax_cm); // to prevent I-gain delimiting due to RFND glitch during take-off
 
     bool go_true =  ap.land_complete && 
                     (!attitude_control->get_rate_roll_pid()._enable_gain_reduc || !attitude_control->get_rate_pitch_pid()._enable_gain_reduc);
