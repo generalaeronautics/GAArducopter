@@ -1,7 +1,5 @@
 #include "Copter.h"
 
-# define DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM 175 // acceptable error between del_EKFAlt & del_RFNDAlt in cm
-
 // return barometric altitude in centimeters
 void Copter::read_barometer(void)
 {
@@ -64,9 +62,6 @@ void Copter::read_rangefinder(void)
         // remember inertial alt to allow us to interpolate rangefinder
         rf_state.inertial_alt_cm = inertial_nav.get_altitude();
 
-        // remember inertial alt to allow us to interpolate rangefinder
-        rf_state.inertial_alt_cm = inertial_nav.get_altitude();
-        
         bool rangefinder_alt_invalid = false;
         int16_t rfnd_min = rangefinder.min_distance_cm_orient(rf_orient);
         if (rf_orient == ROTATION_PITCH_270) {
@@ -136,15 +131,6 @@ void Copter::read_rangefinder(void)
                     }
                 }
 
-                static bool flag_set = true;
-                if (now - last_valid_rfnd_meas_ms >= rfnd_bad_tmout_ms) {
-                    if (flag_set) {
-                        GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: Check measurements!", i+1);
-                        flag_set = false;
-                    }
-                } else {
-                    flag_set = true;
-                }
             }
         }
 
