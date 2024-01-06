@@ -207,13 +207,20 @@ void ModeAuto::takeoff_start(const Location& dest_loc)
     }
 
     // sanity check target
-    if (alt_target < copter.current_loc.alt) {
-        dest.set_alt_cm(copter.current_loc.alt, Location::AltFrame::ABOVE_HOME);
-    }
-    // Note: if taking off from below home this could cause a climb to an unexpectedly high altitude
-    if (alt_target < 100) {
-        dest.set_alt_cm(100, Location::AltFrame::ABOVE_HOME);
-    }
+    int32_t alt_target_min_cm = copter.current_loc.alt + (copter.ap.land_complete ? 100 : 0);
+    alt_target = MAX(alt_target, alt_target_min_cm);
+
+    // set updated altitude in location structure
+    dest.set_alt_cm(alt_target, Location::AltFrame::ABOVE_HOME);
+
+    // Copter4.1.1 code here:
+    // if (alt_target < copter.current_loc.alt) {
+    //     dest.set_alt_cm(copter.current_loc.alt, Location::AltFrame::ABOVE_HOME);
+    // }
+    // // Note: if taking off from below home this could cause a climb to an unexpectedly high altitude
+    // if (alt_target < 100) {
+    //     dest.set_alt_cm(100, Location::AltFrame::ABOVE_HOME);
+    // }
 
     // set waypoint controller target
     if (!wp_nav->set_wp_destination_loc(dest)) {
@@ -815,7 +822,6 @@ void ModeAuto::wp_run()
     // if not armed set throttle to zero and exit immediately
     if (is_disarmed_or_landed()) {
         make_safe_ground_handling();
-        wp_nav->wp_and_spline_init();
         return;
     }
 
@@ -914,7 +920,6 @@ void ModeAuto::loiter_run()
     // if not armed set throttle to zero and exit immediately
     if (is_disarmed_or_landed()) {
         make_safe_ground_handling();
-        wp_nav->wp_and_spline_init();
         return;
     }
 
@@ -940,7 +945,7 @@ void ModeAuto::loiter_to_alt_run()
 {
     // if not auto armed or motor interlock not enabled set throttle to zero and exit immediately
     if (is_disarmed_or_landed() || !motors->get_interlock()) {
-        zero_throttle_and_relax_ac();
+        make_safe_ground_handling();
         return;
     }
 

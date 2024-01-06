@@ -1131,6 +1131,14 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @Description: Enable Test Features
     AP_GROUPINFO("SYS_TST_FTR", 55, ParametersG2, sys_test_feature, 0),
 
+    // @Param: AUTO_TKOFF_WAIT
+    // @DisplayName: Duration to wait for after the motor spools-up to MOT_SPIN_MIN during AUTO/GUIDED auto-takeoff. Note: This AUTO_TKOFF_WAIT duration is after MOT_SPIN_MIN.
+    // @Description: This is to delay the controller start, so that motors can spool-up to the set RPM. If motors are less responsive, then even if PWM-out is proper the actual motor-RPM would be lagging. In such cases, the take-off will be aggressive with full throtlle for a short duration.
+    // @Range: 0 5
+    // @Increment: 0.1
+    // @User: Advanced    
+    AP_GROUPINFO("AUTO_TKOFF_WAIT", 56, ParametersG2, auto_tkoff_spool_wait, 0),
+
     AP_GROUPEND
 };
 

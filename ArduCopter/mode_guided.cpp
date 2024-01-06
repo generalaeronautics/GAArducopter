@@ -106,12 +106,12 @@ bool ModeGuided::allows_arming(AP_Arming::Method method) const
 // do_user_takeoff_start - initialises waypoint controller to implement take-off
 bool ModeGuided::do_user_takeoff_start(float takeoff_alt_cm)
 {
-    guided_mode = SubMode::TakeOff;
-
     // initialise wpnav destination
     Location target_loc = copter.current_loc;
     Location::AltFrame frame = Location::AltFrame::ABOVE_HOME;
-    if (wp_nav->rangefinder_used_and_healthy() &&
+
+    bool force_above_home_frame = true; // forcing to use ABOVE HOME frame
+    if (wp_nav->rangefinder_used_and_healthy() && !force_above_home_frame &&
             wp_nav->get_terrain_source() == AC_WPNav::TerrainSource::TERRAIN_FROM_RANGEFINDER &&
             takeoff_alt_cm < copter.rangefinder.max_distance_cm_orient(ROTATION_PITCH_270)) {
         // can't takeoff downwards
@@ -129,6 +129,8 @@ bool ModeGuided::do_user_takeoff_start(float takeoff_alt_cm)
         return false;
     }
 
+    guided_mode = SubMode::TakeOff;
+
     // initialise yaw
     auto_yaw.set_mode(AUTO_YAW_HOLD);
 
@@ -140,6 +142,12 @@ bool ModeGuided::do_user_takeoff_start(float takeoff_alt_cm)
 
     // record takeoff has not completed
     takeoff_complete = false;
+
+    Vector3f zero_vector, loc_vector;
+    zero_vector.zero();
+    loc_vector.zero();
+    loc_vector.z = takeoff_alt_cm;
+    copter.Log_Write_GuidedTarget(guided_mode, loc_vector.tofloat(), frame == Location::AltFrame::ABOVE_TERRAIN, zero_vector, zero_vector);
 
     return true;
 }

@@ -470,16 +470,15 @@ void Mode::make_safe_ground_handling(bool force_throttle_unlimited)
         motors->set_desired_spool_state(AP_Motors::DesiredSpoolState::GROUND_IDLE);
     }
 
-
+    // aircraft is landed, integrator terms must be reset regardless of spool state
+    attitude_control->reset_rate_controller_I_terms_smoothly();
+ 
     switch (motors->get_spool_state()) {
-
     case AP_Motors::SpoolState::SHUT_DOWN:
     case AP_Motors::SpoolState::GROUND_IDLE:
-        // relax controllers during idle states
-        attitude_control->reset_rate_controller_I_terms_smoothly();
+        // reset yaw targets and rates during idle states
         attitude_control->reset_yaw_target_and_rate();
         break;
-
     case AP_Motors::SpoolState::SPOOLING_UP:
     case AP_Motors::SpoolState::THROTTLE_UNLIMITED:
     case AP_Motors::SpoolState::SPOOLING_DOWN:
@@ -487,6 +486,8 @@ void Mode::make_safe_ground_handling(bool force_throttle_unlimited)
         break;
     }
 
+    pos_control->relax_velocity_controller_xy();
+    pos_control->update_xy_controller();
     pos_control->relax_z_controller(0.0f);   // forces throttle output to decay to zero
     pos_control->update_z_controller();
     // we may need to move this out
@@ -543,7 +544,7 @@ void Mode::land_run_vertical_control(bool pause_descent)
         // setting whether to use rangefinder Alt or not and also printing the status text in GCS
         if (terrain_undul_var >= 0) {
             if (land_status_txt_en[0]) {
-                GCS_SEND_TEXT(MAV_SEVERITY_WARNING,"Landing (using rangefinder)");
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO,"Landing (using rangefinder)");
                 land_status_txt_en[0] = false;
                 land_status_txt_en[1] = true;
             }
@@ -564,7 +565,7 @@ void Mode::land_run_vertical_control(bool pause_descent)
                 }
             }
         } else if (land_status_txt_en[1]) {
-            GCS_SEND_TEXT(MAV_SEVERITY_WARNING,"Landing (not using rangefinder)");
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"Landing (not using rangefinder)");
             land_status_txt_en[0] = true;
             land_status_txt_en[1] = false;
         }
@@ -586,14 +587,14 @@ void Mode::land_run_vertical_control(bool pause_descent)
 
         if (!land_low_descent_started && (cmb_rate > (max_land_descent_velocity + -abs(g.land_speed))/2)) {
             if (land_status_txt_en[4]) {
-                GCS_SEND_TEXT(MAV_SEVERITY_WARNING,"Initiated Low Speed descent");
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO,"Initiated Low Speed descent");
                 land_status_txt_en[4] = false;
             }
             
             land_low_descent_started = true;
         } else if (land_low_descent_started && (cmb_rate < (max_land_descent_velocity + -abs(g.land_speed))/2)) {
             if (!land_status_txt_en[4]) {
-                GCS_SEND_TEXT(MAV_SEVERITY_WARNING,"Low Speed descent revoked");
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO,"Low Speed descent revoked");
                 land_status_txt_en[4] = true;
             }
             

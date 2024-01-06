@@ -1097,11 +1097,11 @@ void AP_Logger_File::write_mission_id_info_to_file(void)
             
             char *log_map_info = nullptr;
             if (asprintf(&log_map_info, "%u:%s", (unsigned)_latest_log_num, custom_log_name) == -1) {
-                _failed_process = true;
+                // asprintf errored
+            } else {
+                gcs().notify_cc_that((char*)"FCS_LOG_MAP", log_map_info);
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Notify CC: FCS_LOG_MAP : %s", log_map_info);
             }
-
-            gcs().notify_cc_that((char*)"FCS_LOG_MAP", log_map_info);
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Notify CC: FCS_LOG_MAP : %s", log_map_info);
         }
     }
     
@@ -1126,9 +1126,17 @@ uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
     uint16_t index_no = 0;
     uint16_t log_no = MAX(0, (_write_fd == -1) ? find_last_log() : _latest_log_num-1);
 
+    uint16_t iter_num = 0;
     while (log_no > 0) {
+        uint16_t log_num = log_no--;
+
+        // looking for the recurrency of the requested mission_id only in the last 50 files
+        if (iter_num++ > 50) {
+            break; 
+        }
+
         char *fname = nullptr;
-        if (asprintf(&fname, "%s/%08u.TXT", _log_directory, log_no) == -1) {
+        if (asprintf(&fname, "%s/%08u.TXT", _log_directory, log_num) == -1) {
             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Error: TXT file path");
             continue;
         }
@@ -1158,7 +1166,6 @@ uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
                 free(fname);
             }
         }
-        log_no--;
     }
     mission_id_index = index_no + 1;
     return mission_id_index;
@@ -1409,8 +1416,8 @@ bool AP_Logger_File::io_thread_alive() const
         return true;
     }
     // if the io thread hasn't had a heartbeat in a while then it is
-    // considered dead. Ten seconds is enough time for a sdcard remount.
-    uint32_t timeout_ms = 10000;
+    // considered dead. 15 seconds is enough time for a sdcard remount.
+    uint32_t timeout_ms = 15000;
 #if CONFIG_HAL_BOARD == HAL_BOARD_SITL && !defined(HAL_BUILD_AP_PERIPH)
     // the IO thread is working with hardware - writing to a physical
     // disk.  Unfortunately these hardware devices do not obey our
@@ -1455,8 +1462,8 @@ bool AP_Logger_File::logging_failed() const
     if (!io_thread_alive()) {
         // No heartbeat in a second.  IO thread is dead?! Very Not
         // Good.
-        if ((tnow_ms - _io_timer_heartbeat) >= 15000) {
-            // Print IO thread is dead only after 10 seconds of inactivity
+        if ((tnow_ms - _io_timer_heartbeat) >= 20000) {
+            // Print IO thread is dead only after 20 seconds of inactivity
             GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: IO thread dead");
         }
         return true;
