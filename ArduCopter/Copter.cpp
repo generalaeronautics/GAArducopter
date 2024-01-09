@@ -525,6 +525,8 @@ void Copter::ten_hz_logging_loop()
     }
 #endif
     Log_GA_Payload_info();
+
+    gps.check_gnss_stats();
 }
 
 // twentyfive_hz_logging - should be run at 25hz
@@ -849,5 +851,5 @@ void Copter::one_hz_check()
     float wait_time = constrain_float(g2.auto_tkoff_spool_wait, 0.0f, 5.0f);
     if (!is_zero(wait_time - g2.auto_tkoff_spool_wait)) {
         g2.auto_tkoff_spool_wait.set_and_notify(wait_time); // setting the parameter back within contraints if greater than the range defined
-    } 
+    }
 }
