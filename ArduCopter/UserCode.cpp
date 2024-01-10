@@ -133,7 +133,7 @@ static THD_FUNCTION(cardReaderThread, arg)
 
 	printf("File Number =%d\r\n", nFileNo );
 	AP::FS().close(fd);
-	if( nFileNo >= 10)
+	if( nFileNo >= 50)
 	{
 		fd = AP::FS().unlink("/APM/LOGS/00000001.BIN");
 		// this is time to rename all the log files
