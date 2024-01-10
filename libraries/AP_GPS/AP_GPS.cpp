@@ -2228,38 +2228,33 @@ void AP_GPS::check_gnss_stats(void)
 {
     uint64_t time_ms = AP_HAL::millis();
 
-    if (time_ms - last_gnss_stats_check > 5000) {
+    if (time_ms - last_gnss_stats_check >= 5000) {
         for (uint8_t i=0; i<num_instances; i++) {
             if (drivers[i] != nullptr) {       
                 if (_type[i] == GPS_TYPE_NMEA || _type[i] == GPS_TYPE_HEMI || _type[i] == GPS_TYPE_ALLYSTAR) {
 
-                    AP::logger().Write( "GPST", "I", "TimeUS, LatErr, LngErr, AltErr, YawErr, GPSmode, GLOmode, GALmode, BEImode, QZSmode, UN1mode, UN2mode, UN3mode",
-                        "s#mmmd--------",
-                        "F-------------",
-                        "QBffffbbbbbbbb",
+                    AP::logger().Write( "GPI", "TimeUS, I, LatE, LngE, AltE, YawE, GP, GL, GA, BE, QZ, U1, U2", // getting this info from NMEA GNS & GST messages
+                        "s#mmmd-------",
+                        "F------------",
+                        "QBffffbbbbbbb",
                         AP_HAL::micros64(),
                         i,
-                        drivers[i]->latitude_error,
-                        drivers[i]->longitude_error,
-                        drivers[i]->altitude_error,
-                        drivers[i]->heading_error,
+                        (float)drivers[i]->latitude_error,
+                        (float)drivers[i]->longitude_error,
+                        (float)drivers[i]->altitude_error,
+                        (float)drivers[i]->heading_error,
                         drivers[i]->constellation_status[0],
                         drivers[i]->constellation_status[1],
                         drivers[i]->constellation_status[2],
                         drivers[i]->constellation_status[3],
                         drivers[i]->constellation_status[4],
                         drivers[i]->constellation_status[5],
-                        drivers[i]->constellation_status[6],
-                        drivers[i]->constellation_status[7]
+                        drivers[i]->constellation_status[6]
                         );
 
-                    // if (drivers[i]->have_error_info)
-                    //     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSSerr = %0.2f, %0.2f, %0.2f, %0.2f", drivers[i]->latitude_error, drivers[i]->longitude_error, drivers[i]->altitude_error, drivers[i]->heading_error);
-                    // if (drivers[i]->have_constellation_status)
-                    //     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSSsta = %d, %d, %d, %d, %d", drivers[i]->constellation_status[0], drivers[i]->constellation_status[1], drivers[i]->constellation_status[2], drivers[i]->constellation_status[3], drivers[i]->constellation_status[4]);
+                    last_gnss_stats_check = time_ms;
                 }
             }
         }
     }
-    last_gnss_stats_check = time_ms;
 }
