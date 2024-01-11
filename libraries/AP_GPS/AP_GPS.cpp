@@ -2222,3 +2222,39 @@ uint8_t AP_GPS::gps_failsafe_status(void) const
 
     return fs_status;
 }
+
+// check GNSS satellites and accuracy status
+void AP_GPS::check_gnss_stats(void)
+{
+    uint64_t time_ms = AP_HAL::millis();
+
+    if (time_ms - last_gnss_stats_check >= 5000) {
+        for (uint8_t i=0; i<num_instances; i++) {
+            if (drivers[i] != nullptr) {       
+                if (_type[i] == GPS_TYPE_NMEA || _type[i] == GPS_TYPE_HEMI || _type[i] == GPS_TYPE_ALLYSTAR) {
+
+                    AP::logger().Write( "GPI", "TimeUS, I, LatE, LngE, AltE, YawE, GP, GL, GA, BE, QZ, U1, U2", // getting this info from NMEA GNS & GST messages
+                        "s#mmmd-------",
+                        "F------------",
+                        "QBffffbbbbbbb",
+                        AP_HAL::micros64(),
+                        i,
+                        (float)drivers[i]->latitude_error,
+                        (float)drivers[i]->longitude_error,
+                        (float)drivers[i]->altitude_error,
+                        (float)drivers[i]->heading_error,
+                        drivers[i]->constellation_status[0],
+                        drivers[i]->constellation_status[1],
+                        drivers[i]->constellation_status[2],
+                        drivers[i]->constellation_status[3],
+                        drivers[i]->constellation_status[4],
+                        drivers[i]->constellation_status[5],
+                        drivers[i]->constellation_status[6]
+                        );
+
+                    last_gnss_stats_check = time_ms;
+                }
+            }
+        }
+    }
+}
