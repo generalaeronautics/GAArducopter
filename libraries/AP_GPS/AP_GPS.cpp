@@ -2228,7 +2228,7 @@ void AP_GPS::check_gnss_stats(void)
 {
     uint64_t time_ms = AP_HAL::millis();
 
-    if (time_ms - last_gnss_stats_check >= 5000) {
+    if (_enable_bd992_messages >= 2 && (time_ms - last_gnss_stats_check >= 5000)) {
         for (uint8_t i=0; i<num_instances; i++) {
             if (drivers[i] != nullptr) {       
                 if (_type[i] == GPS_TYPE_NMEA || _type[i] == GPS_TYPE_HEMI || _type[i] == GPS_TYPE_ALLYSTAR) {
