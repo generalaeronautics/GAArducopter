@@ -887,12 +887,13 @@ void Copter::one_hz_check()
         g2.gain_reduc_timeout_sec.set_and_notify(gain_reduc_timeout_seconds);
     }
 
-    int16_t rfnd_glitch_ignore_alt_cm = constrain_int16(g2.rfnd_reject_glitch_alt_cm.get(), -1, 10000); // amount of rangefinder measurement change to be considered a glitch that will be ignored
-    if (rfnd_glitch_ignore_alt_cm >= 0) {
-        rfnd_glitch_ignore_alt_cm = constrain_int16(rfnd_glitch_ignore_alt_cm, 2000, 10000);
+    int16_t terrain_slope_sensitivity = constrain_int16(g2.well_or_pit_threshold.get(), -1, 150); // well detection logic sensitivity
+
+    if (terrain_slope_sensitivity >= 0) {
+        terrain_slope_sensitivity = constrain_int16(terrain_slope_sensitivity, 0, 150);
     }
-    if (rfnd_glitch_ignore_alt_cm != (int16_t)g2.rfnd_reject_glitch_alt_cm.get()) {
+    if (terrain_slope_sensitivity != (int16_t)g2.well_or_pit_threshold.get()) {
         // setting the parameter back within contraints if greater than the range defined
-        g2.rfnd_reject_glitch_alt_cm.set_and_notify(rfnd_glitch_ignore_alt_cm);
+        g2.well_or_pit_threshold.set_and_notify(terrain_slope_sensitivity);
     }
 }

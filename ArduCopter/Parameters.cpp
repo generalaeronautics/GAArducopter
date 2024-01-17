@@ -1147,13 +1147,13 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("TKOFF_IGL_TMOUT", 57, ParametersG2, gain_reduc_timeout_sec, 30), 
 
-    // @Param: RFND_REJ_ALT_GLITCH
-    // @DisplayName: Reject sudden rangefinder altitude changes of mentioned magnitude 
-    // @Description: When rangefinder altitude suddenly changes by RFND_REJ_ALT_GLITCH value, this glitch is rejected and will be ignored (=-1 to disable)
-    // @Range: 2000 10000
-    // @Increment: 10
+    // @Param: WELL_PIT_THRESH
+    // @DisplayName: When the terrain slope (computed internally) exceeds this value, well detection logic gets executed
+    // @Description: When the terrain slope (computed internally) exceeds this WELL_PIT_THRESH value, well detection logic gets executed. When this logic is getting executed terrain-tracking will be disabled. (<10: very sensitive; >25: not sensitive; =-1: to disable well detection)
+    // @Range: 0 150
+    // @Increment: 1
     // @User: Advanced
-    AP_GROUPINFO("RFND_REJ_ALT_GLT", 58, ParametersG2, rfnd_reject_glitch_alt_cm, 2000), 
+    AP_GROUPINFO("WELL_PIT_THRESH", 58, ParametersG2, well_or_pit_threshold, 15), 
 
     AP_GROUPEND
 };
