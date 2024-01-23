@@ -568,7 +568,7 @@ void AC_WPNav::update_track_with_speed_accel_limits()
     }
 
     if (_notify_change_speed >= 1) {
-        AP::logger().Write( "WCS", "TimeUS, XYspd, UPspd, DNspd, curlgStat, nxtlgStat",
+        AP::logger().Write( "WCS", "TimeUS, NEspd, UPspd, DNspd, curlgStat, nxtlgStat",
                             "snnn--",
                             "F-----",
                             "Qfffii",

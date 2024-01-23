@@ -2039,7 +2039,7 @@ void AP_GPS::Write_GPS(uint8_t i)
                         (int32_t)loc.delta_alt
                         );
 
-    AP::logger().Write( "GPV", "TimeUS, I, VelXY, VelX, VelY, VelZ",
+    AP::logger().Write( "GPV", "TimeUS, I, VelNE, VelN, VelE, VelD",
                         "s#nnnn",
                         "F-0000",
                         "QBffff",
