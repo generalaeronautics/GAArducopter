@@ -794,7 +794,7 @@ AP_HAL_MAIN_CALLBACKS(&copter);
 void Copter::toggle_gain_reduc()
 {
     uint32_t tnow_ms = AP_HAL::millis();
-    const uint16_t NOT_LAND_TIME_MIN_MS = 1000; // minimum time in NOT_LANDED status after which de-limiting should happen
+    const uint16_t NOT_LAND_TIME_MIN_MS = 2100; // minimum time in NOT_LANDED status after which de-limiting should happen
     static uint32_t last_land_complete_stat_ev_ms = 0;
     int32_t terrAlt[3] = {0, 0, 0};
 
