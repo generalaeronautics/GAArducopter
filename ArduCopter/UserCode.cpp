@@ -6,16 +6,17 @@
 #include <AP_HAL_ChibiOS/UARTDriver.h>
 #include <cstdio>
 
+
 #define READ_BUFF_SIZE 24
 #define RESP_BUF_SIZE 12
 
 
 
 AP_HAL::UARTDriver *ptr;
-// #define HAL_BOARD_LOG_DIRECTORY "/APM/LOGS"
-static char *lastLog = nullptr;
+#define HAL_BOARD_LOG_DIRECTORY "/APM/LOGS"
+const char *lastLog = "/APM/LOGS/LASTLOG.TXT";
 //char absPath[20];
-static THD_WORKING_AREA(sdCardReaderThread, 1024);
+static THD_WORKING_AREA(sdCardReaderThread, 1024 );
 static void cardReaderThread(void *arg);
 
 //#include "AP_Filesystem.h"
@@ -28,11 +29,11 @@ void Copter::userhook_init()
 {
     thread_t *tp = chThdCreateStatic(sdCardReaderThread,
                                    sizeof(sdCardReaderThread),
-                                   LOWPRIO,          /* Initial priority.    */
+                                   NORMALPRIO,          /* Initial priority.    */
                                    cardReaderThread,    /* Thread function.     */
                                    NULL);
     tp = tp;
-    asprintf(&lastLog, "%s/LASTLOG.TXT", HAL_BOARD_LOG_DIRECTORY);
+    
 }
 #endif
 
@@ -97,6 +98,20 @@ void Copter::userhook_SuperSlowLoop()
 }
 */
 
+char* itoa(int val, int base){
+
+    static char buf[32] = {0};
+
+    int i = 30;
+
+    for(; val && i ; --i, val /= base)
+
+        buf[i] = "0123456789abcdef"[val % base];
+
+    return &buf[i+1];
+
+}
+
 static THD_FUNCTION(cardReaderThread, arg) 
 {
     //static uint64_t nSize = 0;
@@ -109,6 +124,10 @@ static THD_FUNCTION(cardReaderThread, arg)
 	int n;
 	int nFileNo = 0;
 	char *pEnd;
+	static char oldFile[24];
+	static char newFile[24];
+	
+	
 
 	auto *d = AP::FS().opendir( HAL_BOARD_LOG_DIRECTORY );
 	
@@ -136,31 +155,48 @@ static THD_FUNCTION(cardReaderThread, arg)
 	if( nFileNo >= 50)
 	{
 		fd = AP::FS().unlink("/APM/LOGS/00000001.BIN");
+		chThdSleepMilliseconds(200);
 		// this is time to rename all the log files
-		AP::FS().rename("/APM/LOGS/00000002.BIN", "/APM/LOGS/00000001.BIN" );
-		chThdSleepMilliseconds(200);
-		AP::FS().rename("/APM/LOGS/00000003.BIN", "/APM/LOGS/00000002.BIN" );
-		chThdSleepMilliseconds(200);
-		AP::FS().rename("/APM/LOGS/00000004.BIN", "/APM/LOGS/00000003.BIN" );
-		chThdSleepMilliseconds(200);
-		AP::FS().rename("/APM/LOGS/00000005.BIN", "/APM/LOGS/00000004.BIN" );
-		chThdSleepMilliseconds(200);
-		AP::FS().rename("/APM/LOGS/00000006.BIN", "/APM/LOGS/00000005.BIN" );
-		chThdSleepMilliseconds(200);
-		AP::FS().rename("/APM/LOGS/00000007.BIN", "/APM/LOGS/00000006.BIN" );
-		chThdSleepMilliseconds(200);
-		AP::FS().rename("/APM/LOGS/00000008.BIN", "/APM/LOGS/00000007.BIN" );
-		chThdSleepMilliseconds(200);
-		AP::FS().rename("/APM/LOGS/00000009.BIN", "/APM/LOGS/00000008.BIN" );
-		chThdSleepMilliseconds(200);
-		AP::FS().rename("/APM/LOGS/00000010.BIN", "/APM/LOGS/00000009.BIN" );
-		chThdSleepMilliseconds(200);
+		//AP::FS().rename("/APM/LOGS/00000002.BIN", "/APM/LOGS/00000001.BIN" );
+		chThdSleepMilliseconds(1);
+		for(n=2; n <= 50; n++)
+		{
+			memset(newFile, 0, sizeof(newFile) );
+			memset(oldFile, 0, sizeof(oldFile) );
+
+			if(n >= 10 )
+			{
+				//sprintf(newFile, "/APM/LOGS/000000%d.BIN", n-1 );
+				strcpy(newFile, "/APM/LOGS/000000");
+				if( (n-1) < 10 )
+				{
+					strcpy(newFile, "/APM/LOGS/0000000");
+				}
+				strcat(newFile, itoa(n-1, 10));
+				strcat(newFile, ".BIN");
+				strcpy(oldFile, "/APM/LOGS/000000");
+				strcat(oldFile, itoa(n, 10));
+				strcat(oldFile, ".BIN");
+			}
+			else
+			{
+				strcpy(newFile, "/APM/LOGS/0000000");
+				strcat(newFile, itoa(n-1, 10));
+				strcat(newFile, ".BIN");
+				strcpy(oldFile, "/APM/LOGS/0000000");
+				strcat(oldFile, itoa(n, 10));
+				strcat(oldFile, ".BIN");
+			}
+			printf("New File  & Old File =%s : %s\r\n", newFile, oldFile);
+			AP::FS().rename(oldFile, newFile );
+			chThdSleepMilliseconds(1);
+		}
 
 
 		printf("Resetting the file number\r\n");
 		memset(writeBuff, 0, sizeof(writeBuff) );
 		// delete the file first
-		fd = AP::FS().unlink("/APM/LOGS/00000010.BIN");
+		fd = AP::FS().unlink("/APM/LOGS/00000050.BIN");
 
 		if( fd < 0 )
 		{
@@ -178,7 +214,7 @@ static THD_FUNCTION(cardReaderThread, arg)
     while (true) 
     {
         chThdSleepMilliseconds(50);
-        //uart->write(cData, 24 );
+        //uart->write(cData, 24 );                                                                   
         // wait for the command from CC
 		//memset(readBuff, 0, sizeof(readBuff) ); 
 		
