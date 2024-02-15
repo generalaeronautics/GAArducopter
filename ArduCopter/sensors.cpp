@@ -134,18 +134,24 @@ void Copter::read_rangefinder(void)
             }
         }
 
-        // glitch handling.  rangefinder readings more than RANGEFINDER_GLITCH_ALT_CM from the last good reading
-        // are considered a glitch and glitch_count becomes non-zero
-        // glitches clear after RANGEFINDER_GLITCH_NUM_SAMPLES samples in a row.
-        // glitch_cleared_ms is set so surface tracking (or other consumers) can trigger a target reset
-        const int32_t glitch_cm = rf_state.alt_cm - rf_state.alt_cm_glitch_protected;
-        if (glitch_cm >= RANGEFINDER_GLITCH_ALT_CM) {
-            rf_state.glitch_count = MAX(rf_state.glitch_count+1, 1);
-        } else if (glitch_cm <= -RANGEFINDER_GLITCH_ALT_CM) {
-            rf_state.glitch_count = MIN(rf_state.glitch_count-1, -1);
-        } else {
+        if ((rf_orient == ROTATION_PITCH_270) && (WELL_SNUBBER_ENABLE == 1)) {
+            well_snubber(inertial_nav.get_position(), inertial_nav.get_altitude(), rf_state.alt_cm); // rf_state.alt_cm is modified by this function
             rf_state.glitch_count = 0;
             rf_state.alt_cm_glitch_protected = rf_state.alt_cm;
+        } else {
+            // glitch handling.  rangefinder readings more than RANGEFINDER_GLITCH_ALT_CM from the last good reading
+            // are considered a glitch and glitch_count becomes non-zero
+            // glitches clear after RANGEFINDER_GLITCH_NUM_SAMPLES samples in a row.
+            // glitch_cleared_ms is set so surface tracking (or other consumers) can trigger a target reset
+            const int32_t glitch_cm = rf_state.alt_cm - rf_state.alt_cm_glitch_protected;
+            if (glitch_cm >= RANGEFINDER_GLITCH_ALT_CM) {
+                rf_state.glitch_count = MAX(rf_state.glitch_count+1, 1);
+            } else if (glitch_cm <= -RANGEFINDER_GLITCH_ALT_CM) {
+                rf_state.glitch_count = MIN(rf_state.glitch_count-1, -1);
+            } else {
+                rf_state.glitch_count = 0;
+                rf_state.alt_cm_glitch_protected = rf_state.alt_cm;
+            }
         }
         if (abs(rf_state.glitch_count) != 0) {
             rf_state.alt_cm_filt.reset(rf_state.alt_cm_glitch_protected);
@@ -299,4 +305,56 @@ void Copter::init_proximity(void)
 #if HAL_PROXIMITY_ENABLED
     g2.proximity.init();
 #endif
+}
+
+// To detect well and modify rangefinder altitude to avoid terrain altitude corrections
+void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, int16_t &rangefinder_alt_cm) {
+    if (ap.land_complete || ap.land_complete_maybe) {
+        ws_ref.pos = inertial_position;
+        ws_ref.alt = inertial_altitude;
+        ws_ref.rfnd_alt = rangefinder_alt_cm;
+        well_detected = false;
+    } else {
+        Vector3f curr_pos = inertial_position;
+        float curr_alt = inertial_altitude;
+
+        float del_dist = (curr_pos - ws_ref.pos).xy().length();
+        if (del_dist >= DIST_LIM) {
+            terr_change = (rangefinder_alt_cm - ws_ref.rfnd_alt) - (curr_alt - ws_ref.alt); // 
+            terr_change_per_m = terr_change/(del_dist/100); // 
+
+            if (terr_change_per_m > PIT_THRESHOLD) {
+                if (!well_detected) {
+                    well_detected = true;
+                    well_salt = ws_ref.rfnd_alt;
+                    well_pos = ws_ref.pos;
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well detected");
+                } else {
+                    well_salt = ws_ref.rfnd_alt;
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well detected again");
+                }
+            } else if (well_detected) {
+                if ((rangefinder_alt_cm - well_salt) <= PIT_VEXIT_THRESHOLD) {
+                    well_detected = false;
+                    del_dist_since_well = 0;
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well exited");
+                }
+                del_dist_since_well = (curr_pos - well_pos).xy().length(); //
+                if (del_dist_since_well >= PIT_HEXIT_THRESHOLD) {
+                    well_detected = false;
+                    del_dist_since_well = 0;
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well exited");
+                }
+            }
+            ws_ref.rfnd_alt = rangefinder_alt_cm;
+            ws_ref.pos = inertial_position;
+            ws_ref.alt = inertial_altitude;
+        }
+
+        actual_salt = rangefinder_alt_cm; //
+        if (well_detected) {
+            float salt_target = (copter.pos_control->get_pos_target_z_cm() - copter.pos_control->get_pos_offset_z_cm());
+                rangefinder_alt_cm = salt_target;
+        }
+    }
 }

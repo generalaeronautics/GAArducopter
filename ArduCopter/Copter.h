@@ -616,6 +616,23 @@ private:
         float takeoff_alt_cm;
     } gndeffect_state;
 
+    struct RefValues {
+        float    alt = 0;      // AHRS altitude (in cm)
+        int16_t  rfnd_alt = 0; // Rangefinder altitude (in cm)
+        Vector3f pos{0,0,0};   // AHRS position wrt Home (in cm)
+    } ws_ref;
+
+    uint8_t WELL_SNUBBER_ENABLE = 1;
+    float DIST_LIM = 50.0, PIT_THRESHOLD = 300.0, PIT_VEXIT_THRESHOLD = 100.0, PIT_HEXIT_THRESHOLD = 2500.0;
+ 
+    bool well_detected = false;
+    float well_salt = 0;
+    Vector3f well_pos{0, 0, 0};
+    float actual_salt = 0;
+    float terr_change = 0;
+    float terr_change_per_m = 0;
+    float del_dist_since_well = 0;
+
     bool standby_active;
 
     static const AP_Scheduler::Task scheduler_tasks[];
@@ -923,6 +940,7 @@ private:
     void accel_cal_update(void);
     void init_proximity();
     void update_proximity();
+    void well_snubber(Vector3f inertial_position, float inertial_altitude, int16_t &rangefinder_alt_cm);
 
     // RC_Channel.cpp
     void save_trim();
