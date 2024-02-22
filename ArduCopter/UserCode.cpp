@@ -70,26 +70,26 @@ static THD_FUNCTION(cardReaderThread, arg) {
         chThdSleepMilliseconds(200);
         chThdSleepMilliseconds(1);
 		uint file_no = 1;
-        for (n = (nFileNo-50+2); n <= nFileNo; n++)
-         {
+        for (n = (nFileNo-50+2); n <= nFileNo; n++) {
             memset(newFile, 0, sizeof(newFile));
             memset(oldFile, 0, sizeof(oldFile));
-            if (n >= 10) 
-            {
-                strcpy(newFile, "/APM/LOGS/000000");
-                
-                if (file_no < 10) 
-                {
+            if (n >= 10) {
+                if (file_no < 10) {
                     strcpy(newFile, "/APM/LOGS/0000000");
+                } else {
+                    strcpy(newFile, "/APM/LOGS/000000");
                 }
                 strcat(newFile, itoa(file_no, 10));
                 strcat(newFile, ".BIN");
-                strcpy(oldFile, "/APM/LOGS/000000");
+
+                if (n >= 100) {
+                    strcpy(oldFile, "/APM/LOGS/00000");
+                } else {
+                    strcpy(oldFile, "/APM/LOGS/000000");
+                }
                 strcat(oldFile, itoa(n, 10));
                 strcat(oldFile, ".BIN");
-            } 
-            else 
-            {
+            } else {
                 strcpy(newFile, "/APM/LOGS/0000000");
                 strcat(newFile, itoa(file_no, 10));
                 strcat(newFile, ".BIN");
