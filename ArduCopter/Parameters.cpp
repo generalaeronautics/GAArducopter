@@ -1147,13 +1147,37 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("TKOFF_IGL_TMOUT", 57, ParametersG2, gain_reduc_timeout_sec, 30), 
 
-    // @Param: WELL_PIT_THRESH
-    // @DisplayName: When the terrain slope (computed internally) exceeds this value, well detection logic gets executed
-    // @Description: When the terrain slope (computed internally) exceeds this WELL_PIT_THRESH value, well detection logic gets executed. When this logic is getting executed terrain-tracking will be disabled. (<10: very sensitive; >25: not sensitive; =-1: to disable well detection)
-    // @Range: 0 150
+    // @Param: WS_ENABLE
+    // @DisplayName: Whether to Enable/Disable Well-Snubber functionality
+    // @Description: Whether to Enable/Disable Well-Snubber functionality. (0: Disable; 1: Enable)
+    // @Range: 0 1
     // @Increment: 1
     // @User: Advanced
-    AP_GROUPINFO("WELL_PIT_THRESH", 58, ParametersG2, well_or_pit_threshold, 15), 
+    AP_GROUPINFO("WS_ENABLE", 58, ParametersG2, ws_enable, 0), 
+
+    // @Param: WS_PIT_DET_SLOPE
+    // @DisplayName: The terrain slope threshold, exceeding which it will identified as a well.
+    // @Description: This threshold should not exceed the typical alteration in ground elevation per meter of horizontal movement. Once this threshold is crossed, it will signify the presence of a well. (Unitless, since it Vertical-meter/Horizotal-meter)
+    // @Range: 0 3000
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("WS_PIT_DET_SLOPE", 59, ParametersG2, pit_threshold, 300),
+
+    // @Param: WS_PIT_EXT_H_THR
+    // @DisplayName: Maximum expected diameter of the Well
+    // @Description: Maximum expected diameter of the Well. (Units: centimeters)
+    // @Range: 0 4000
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("WS_PIT_EXT_H_THR", 60, ParametersG2, pit_hexit_threshold, 1500),
+
+    // @Param: WS_PIT_EXT_V_THR
+    // @DisplayName: Expected delta variation in Terrain altitude during the Well-exit, with respect to Well-entry point
+    // @Description: Expected delta variation in Terrain altitude during the Well-exit, with respect to Well-entry point. (Units: centimeters)
+    // @Range: 0 1500
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("WS_PIT_EXT_V_THR", 61, ParametersG2, pit_vexit_threshold, 100),
 
     AP_GROUPEND
 };

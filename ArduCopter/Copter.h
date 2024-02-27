@@ -173,6 +173,8 @@
 #include <SITL/SITL.h>
 #endif
 
+# define DIST_LIM 50.0 // Well-snubber function is triggered only after the drone has moved horizontally by this specific distance (in centimeters)
+
 # define DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM 175 // acceptable error between del_EKFAlt & del_RFNDAlt in cm (for finding issues in RFND)
 
 #include "mode.h"
@@ -622,8 +624,11 @@ private:
         Vector3f pos{0,0,0};   // AHRS position wrt Home (in cm)
     } ws_ref;
 
-    uint8_t WELL_SNUBBER_ENABLE = 1;
-    float DIST_LIM = 50.0, PIT_THRESHOLD = 300.0, PIT_VEXIT_THRESHOLD = 100.0, PIT_HEXIT_THRESHOLD = 2500.0;
+    // Well-snubber config Parameters
+    uint8_t well_snubber_enable = 0;
+    uint16_t ws_pit_slope_threshold = 0;
+    uint16_t ws_pit_hexit_threshold = 0;
+    uint16_t ws_pit_vexit_threshold = 0;
  
     bool well_detected = false;
     float well_salt = 0;

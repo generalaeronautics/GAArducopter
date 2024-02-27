@@ -134,7 +134,7 @@ void Copter::read_rangefinder(void)
             }
         }
 
-        if ((rf_orient == ROTATION_PITCH_270) && (WELL_SNUBBER_ENABLE == 1)) {
+        if ((rf_orient == ROTATION_PITCH_270) && (well_snubber_enable == 1)) {
             well_snubber(inertial_nav.get_position(), inertial_nav.get_altitude(), rf_state.alt_cm); // rf_state.alt_cm is modified by this function
             rf_state.glitch_count = 0;
             rf_state.alt_cm_glitch_protected = rf_state.alt_cm;
@@ -323,7 +323,7 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
             terr_change = (rangefinder_alt_cm - ws_ref.rfnd_alt) - (curr_alt - ws_ref.alt); // 
             terr_change_per_m = terr_change/(del_dist/100); // 
 
-            if (terr_change_per_m > PIT_THRESHOLD) {
+            if (terr_change_per_m > ws_pit_slope_threshold) {
                 if (!well_detected) {
                     well_detected = true;
                     well_salt = ws_ref.rfnd_alt;
@@ -334,16 +334,16 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well detected again");
                 }
             } else if (well_detected) {
-                if ((rangefinder_alt_cm - well_salt) <= PIT_VEXIT_THRESHOLD) {
+                if ((rangefinder_alt_cm - well_salt) <= ws_pit_vexit_threshold) {
                     well_detected = false;
                     del_dist_since_well = 0;
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well exited");
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well v-exited");
                 }
                 del_dist_since_well = (curr_pos - well_pos).xy().length(); //
-                if (del_dist_since_well >= PIT_HEXIT_THRESHOLD) {
+                if (del_dist_since_well >= ws_pit_hexit_threshold) {
                     well_detected = false;
                     del_dist_since_well = 0;
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well exited");
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well h-exited");
                 }
             }
             ws_ref.rfnd_alt = rangefinder_alt_cm;
