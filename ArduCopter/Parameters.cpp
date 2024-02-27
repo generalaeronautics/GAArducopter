@@ -1139,6 +1139,14 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @User: Advanced    
     AP_GROUPINFO("AUTO_TKOFF_WAIT", 56, ParametersG2, auto_tkoff_spool_wait, 0),
 
+    // @Param: LOG_ROTATION_NUM
+    // @DisplayName: Whether to enable the Log Rotation code, and if enabled what is max number of logs to keep
+    // @Description: Whether to enable the Log Rotation code, and if enabled what is max number of logs to keep. (-1: Disable; Min:10; Max:90)
+    // @Range: 10 90
+    // @Increment: 1
+    // @User: Advanced    
+    AP_GROUPINFO("LOG_ROTATION_NUM", 57, ParametersG2, log_rotation_num, 0),    
+
     AP_GROUPEND
 };
 

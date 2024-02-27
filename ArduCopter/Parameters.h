@@ -665,6 +665,7 @@ AP_Int16 sys_info_2;
 AP_Int16 sys_test_feature;
 AP_Float auto_tkoff_spool_wait;
 
+AP_Int8 log_rotation_num;
 };
 
 extern const AP_Param::Info        var_info[];

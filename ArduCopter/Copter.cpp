@@ -850,4 +850,15 @@ void Copter::one_hz_check()
     if (!is_zero(wait_time - g2.auto_tkoff_spool_wait)) {
         g2.auto_tkoff_spool_wait.set_and_notify(wait_time); // setting the parameter back within contraints if greater than the range defined
     } 
+
+    int16_t check_val = 0;
+
+    check_val = constrain_int16(g2.log_rotation_num.get(), -1, 90); // maximum number of logs to keep, after which the logs will be rotated
+    if (check_val >= 0) {
+        check_val = constrain_int16(check_val, 10, 90); // minimum number of logs to keep cannot be less than 10
+    }
+    if (check_val != (int16_t)g2.log_rotation_num.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.log_rotation_num.set_and_notify(check_val);
+    }   
 }

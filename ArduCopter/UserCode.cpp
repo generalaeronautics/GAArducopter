@@ -1,5 +1,7 @@
-#include <ch.h>
 #include "Copter.h"
+
+#if CONFIG_HAL_BOARD != HAL_BOARD_SITL
+#include <ch.h>
 #include <AP_Filesystem/AP_Filesystem.h>
 #include <AP_CANManager/AP_SLCANIface.h>
 #include <AP_SerialManager/AP_SerialManager.h>
@@ -14,6 +16,7 @@ AP_HAL::UARTDriver *ptr;
 const char *lastLog = "/APM/LOGS/LASTLOG.TXT";
 static THD_WORKING_AREA(sdCardReaderThread, 1024);
 static void cardReaderThread(void *arg);
+static int8_t nFileMax = -1;
 
 extern "C" {
 void can_printf(const char *fmt, ...);
@@ -50,9 +53,9 @@ static THD_FUNCTION(cardReaderThread, arg) {
     printf("File Number = %d\r\n", nFileNo);
 	AP::FS().close(fd);
 
-    if (nFileNo >= 50)
+    if (nFileNo >= nFileMax)
      {
-        for (n = 1; n <= (nFileNo-50+1); n++) {	
+        for (n = 1; n <= (nFileNo-nFileMax+1); n++) {	
 			memset(oldFile, 0, sizeof(oldFile));	
 			if (n < 10) {
 				strcpy(oldFile, "/APM/LOGS/0000000");
@@ -70,7 +73,7 @@ static THD_FUNCTION(cardReaderThread, arg) {
         chThdSleepMilliseconds(200);
         chThdSleepMilliseconds(1);
 		uint file_no = 1;
-        for (n = (nFileNo-50+2); n <= nFileNo; n++) {
+        for (n = (nFileNo-nFileMax+2); n <= nFileNo; n++) {
             memset(newFile, 0, sizeof(newFile));
             memset(oldFile, 0, sizeof(oldFile));
             if (n >= 10) {
@@ -121,15 +124,23 @@ static THD_FUNCTION(cardReaderThread, arg) {
         chThdSleepMilliseconds(200);
     }
 }
+#endif
 
 #ifdef USERHOOK_INIT
 void Copter::userhook_init() {
-    thread_t *tp = chThdCreateStatic(sdCardReaderThread,
-                                      sizeof(sdCardReaderThread),
-                                      NORMALPRIO,
-                                      cardReaderThread,
-                                      NULL);
-    tp = tp;
+    // put your initialisation code here
+    // this will be called once at start-up    
+#if CONFIG_HAL_BOARD != HAL_BOARD_SITL
+    nFileMax = g2.log_rotation_num;
+    if (nFileMax >= 10) {
+        thread_t *tp = chThdCreateStatic(sdCardReaderThread,
+                                        sizeof(sdCardReaderThread),
+                                        NORMALPRIO,
+                                        cardReaderThread,
+                                        NULL);
+        tp = tp;
+    }
+#endif
 }
 #endif
 
