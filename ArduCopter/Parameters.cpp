@@ -1116,15 +1116,15 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @Description: String in ASCII format (each ASCII character is converted into 2-digit decimal value and appended together i.e. KAS = 756583). Max. 4 characters
     AP_GROUPINFO("SYS_VEH_TYPE", 52, ParametersG2, vehicle_type_id, 756583), 
 
-    // @Param: SYS_INFO_1
-    // @DisplayName: Information-1 related to the Vehicle/System
-    // @Description: System Info 1
-    AP_GROUPINFO("SYS_INFO_1", 53, ParametersG2, sys_info_1, 0), 
+    // @Param: SYS_PARM_FWVER
+    // @DisplayName: This Parameter setup belongs to Firmware version of?
+    // @Description: Parameter of Firmware version
+    AP_GROUPINFO("SYS_PARM_FWVER", 53, ParametersG2, sys_parm_fwver, 0), 
 
-    // @Param: SYS_INFO_2
-    // @DisplayName: Information-2 related to the Vehicle/System
-    // @Description: System Info 2
-    AP_GROUPINFO("SYS_INFO_2", 54, ParametersG2, sys_info_2, 0), 
+    // @Param: SYS_INFO
+    // @DisplayName: Information related to the Vehicle/System
+    // @Description: System Info
+    AP_GROUPINFO("SYS_INFO", 54, ParametersG2, sys_info, 0), 
 
     // @Param: SYS_TST_FETR
     // @DisplayName: Bitmask to enable test features

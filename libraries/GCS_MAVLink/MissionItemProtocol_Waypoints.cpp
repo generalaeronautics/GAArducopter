@@ -53,6 +53,8 @@ bool MissionItemProtocol_Waypoints::clear_all_items()
 MAV_MISSION_RESULT MissionItemProtocol_Waypoints::complete(const GCS_MAVLINK &_link)
 {
     _link.send_text(MAV_SEVERITY_INFO, "Flight plan received");
+    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Flight plan received");
+    gcs().notify_cc_that((char*)"FLIGHT_PLAN", (char*)"RECEIVED");
     AP::logger().Write_EntireMission();
     return MAV_MISSION_ACCEPTED;
 }

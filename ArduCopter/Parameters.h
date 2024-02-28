@@ -662,8 +662,8 @@ AP_Int8 well_or_pit_threshold;
 
 // for some reason any data entry greater than 24bits from any GCS does not work properly
 AP_Int32 vehicle_type_id; // 3 character ASCII code of the vehicle
-AP_Int16 sys_info_1;
-AP_Int16 sys_info_2;
+AP_Int16 sys_info;
+AP_Int16 sys_parm_fwver;
 AP_Int16 sys_test_feature;
 AP_Float auto_tkoff_spool_wait;
 
