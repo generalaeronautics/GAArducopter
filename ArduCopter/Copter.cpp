@@ -525,6 +525,8 @@ void Copter::ten_hz_logging_loop()
     }
 #endif
     Log_GA_Payload_info();
+
+    gps.check_gnss_stats();
 }
 
 // twentyfive_hz_logging - should be run at 25hz
@@ -792,34 +794,42 @@ AP_HAL_MAIN_CALLBACKS(&copter);
 void Copter::toggle_gain_reduc()
 {
     uint32_t tnow_ms = AP_HAL::millis();
-    int16_t en_tkoff_gain_reduc = constrain_int16(g2.enable_tkoff_gains_reduc.get(),0,1); // enable limiting attitude controller's I-gain during take-off
-    int16_t gain_reduc_altmax_cm = constrain_int16(g2.gain_reduc_alt_max_cm.get(),10,300); // altitude till which the I-gain is limited after take-off
-    int32_t terrAlt = copter.flightmode->get_alt_above_ground_cm(); // terrAlt's 1st priority is RFND Alt (in cm)
-
-    if (en_tkoff_gain_reduc != (int16_t)g2.enable_tkoff_gains_reduc.get()) {
-        g2.enable_tkoff_gains_reduc.set_and_notify(en_tkoff_gain_reduc); // setting the parameter back within contraints if greater than the range defined
-    }
-    if (gain_reduc_altmax_cm != (int16_t)g2.gain_reduc_alt_max_cm.get()) {
-        g2.gain_reduc_alt_max_cm.set_and_notify(gain_reduc_altmax_cm); // setting the parameter back within contraints if greater than the range defined
-    } 
-
-    // time-based switch over is added to make sure that de-limiting happens even if armed_alt initialisations fails due to improper readings from terrAlt,
-    // the else-if makes sure the system switches to de-limited I gains as soon as possible (and not wait for 4sec), once you start getting good readings from terrAlt
-    const uint16_t DE_LIMIT_TIMEOUT_MS = 4000; // worst-case, de-limiting will happen after this timeout duration from NOT_LANDED status
-    const uint16_t DE_LIMIT_TIME_MIN_MS = 1500; // minimum time in NOT_LANDED status after which de-limiting should happen  
+    const uint16_t NOT_LAND_TIME_MIN_MS = 2100; // minimum time in NOT_LANDED status after which de-limiting should happen
     static uint32_t last_land_complete_stat_ev_ms = 0;
+    int32_t terrAlt[3] = {0, 0, 0};
+
+    int16_t en_tkoff_gain_reduc = g2.enable_tkoff_gains_reduc.get(); // enable limiting attitude controller's I-gain during take-off
+    int16_t gain_reduc_altmax_cm = g2.gain_reduc_alt_max_cm.get(); // altitude till which the I-gain is limited after take-off
+    uint32_t gain_reduc_timeout_ms = g2.gain_reduc_timeout_sec.get()*1000; // timeout duration (in milliseconds) after which the I-gain is de-limited since NOT_LANDED status
+
+    terrAlt[0] = copter.flightmode->get_alt_above_ground_cm_from_alt_type(1); // for RFND Alt, alt_type requested is 1
+    terrAlt[1] = copter.flightmode->get_alt_above_ground_cm_from_alt_type(2); // for EKF based terrain Alt, alt_type requested is 2
+    uint8_t activeAlt = (terrAlt[0] != -10000) ? 0 : ((terrAlt[1] != -10000) ? 1 : 2);
+    uint8_t AltOffset_cm = (activeAlt == 0) ? 0 : 20; // to account for drifting in EKF_Alt/EKF_Terrain_Alt value since arming
+
     if (ap.land_complete) {
         last_land_complete_stat_ev_ms = tnow_ms;
-        armed_alt_cm = terrAlt;
-    } else if ((tnow_ms - last_land_complete_stat_ev_ms < DE_LIMIT_TIMEOUT_MS) && abs(armed_alt_cm) > 50 && terrAlt >= 0 && terrAlt <= 50) { // if rangefinder status becomes GOOD, then the terrain altitude seen will be around this range
-        armed_alt_cm = terrAlt;
+        if (copter.motors->armed()) {
+            if (terrAlt[0] != -10000) {
+                armed_alt_cm[0] = MAX(MIN(terrAlt[0], abs(rangefinder.ground_clearance_cm_orient(ROTATION_PITCH_270))), 0); // RFND alt on-ground is constrained between (0, GND_CLEARANCE)cm
+            }
+            if (terrAlt[1] != -10000) {
+                armed_alt_cm[1] = terrAlt[1]; // EKF based Terrain alt on ground is not constrained
+            }
+        }
+    } else if (armed_alt_cm[2] == 0) {
+        // Note: terrAlt[2] & armed_alt_cm[2] is not used in any terrain computations
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO,"Limited IGAIN at Alt-ref (%i, %i) (%i, %i)", (int16_t)armed_alt_cm[0], (int16_t)armed_alt_cm[1], (int16_t)terrAlt[0], (int16_t)terrAlt[1]);
+        armed_alt_cm[2] = 1;
     }
 
+    bool terrAlt_diff_within_limits = abs(terrAlt[activeAlt] - armed_alt_cm[activeAlt]) <= (DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM + gain_reduc_altmax_cm); // to prevent I-gain delimiting due to RFND glitch during take-off
+
     bool go_true =  ap.land_complete && 
-                    ((attitude_control->get_rate_roll_pid()._enable_gain_reduc == false) || (attitude_control->get_rate_pitch_pid()._enable_gain_reduc == false));
-    bool go_false = ((terrAlt > (gain_reduc_altmax_cm + armed_alt_cm) && (tnow_ms - last_land_complete_stat_ev_ms >= DE_LIMIT_TIME_MIN_MS)) || 
-                                (tnow_ms - last_land_complete_stat_ev_ms >= DE_LIMIT_TIMEOUT_MS)) && 
-                    ((attitude_control->get_rate_roll_pid()._enable_gain_reduc == true) || (attitude_control->get_rate_pitch_pid()._enable_gain_reduc == true));
+                    (!attitude_control->get_rate_roll_pid()._enable_gain_reduc || !attitude_control->get_rate_pitch_pid()._enable_gain_reduc);
+    bool go_false = (((terrAlt[activeAlt] > (gain_reduc_altmax_cm + armed_alt_cm[activeAlt] + AltOffset_cm)) && terrAlt_diff_within_limits && (tnow_ms - last_land_complete_stat_ev_ms >= NOT_LAND_TIME_MIN_MS)) || 
+                     ((gain_reduc_timeout_ms > 0) && (tnow_ms - last_land_complete_stat_ev_ms >= gain_reduc_timeout_ms))) && 
+                    (attitude_control->get_rate_roll_pid()._enable_gain_reduc || attitude_control->get_rate_pitch_pid()._enable_gain_reduc);
 
     if ((prev_armed_state == 0) && (copter.motors->armed())) {
         go_true = true;
@@ -827,20 +837,24 @@ void Copter::toggle_gain_reduc()
     } else if ((prev_armed_state == 1) && (!copter.motors->armed())) {
         go_true = true;
         prev_armed_state = 0;
-        armed_alt_cm = 0;
+        memset(armed_alt_cm, 0, sizeof(armed_alt_cm));
     }
 
     if ((en_tkoff_gain_reduc == 1) && copter.motors->armed()) {
         if (go_true) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"Limiting Pitch/Roll rates IGAIN (%i)", (int16_t)terrAlt);
+            // gains limiting happens only when the vehicle state switches between landed/takeoff
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"Limiting Pitch/Roll rates IGAIN (%i, %i)", (int16_t)terrAlt[0], (int16_t)terrAlt[1]);
             attitude_control->get_rate_roll_pid()._enable_gain_reduc = true;
             attitude_control->get_rate_pitch_pid()._enable_gain_reduc = true;
-            armed_alt_cm = terrAlt; // gains limiting happens only when the vehicle state switches between landed/takeoff
         } else if (go_false) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"De-limiting Pitch/Roll rates IGAIN (%i)", (int16_t)terrAlt);
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"De-limiting Pitch/Roll rates IGAIN (%i, %i)", (int16_t)terrAlt[0], (int16_t)terrAlt[1]);
             attitude_control->get_rate_roll_pid()._enable_gain_reduc = false;
             attitude_control->get_rate_pitch_pid()._enable_gain_reduc = false;
         }
+    } else if ((en_tkoff_gain_reduc <= 0) &&
+               (attitude_control->get_rate_roll_pid()._enable_gain_reduc || attitude_control->get_rate_pitch_pid()._enable_gain_reduc)) {
+        attitude_control->get_rate_roll_pid()._enable_gain_reduc = false;
+        attitude_control->get_rate_pitch_pid()._enable_gain_reduc = false;
     }
 }
 
@@ -848,8 +862,40 @@ void Copter::one_hz_check()
 {
     float wait_time = constrain_float(g2.auto_tkoff_spool_wait, 0.0f, 5.0f);
     if (!is_zero(wait_time - g2.auto_tkoff_spool_wait)) {
-        g2.auto_tkoff_spool_wait.set_and_notify(wait_time); // setting the parameter back within contraints if greater than the range defined
-    } 
+        // setting the parameter back within contraints if greater than the range defined
+        g2.auto_tkoff_spool_wait.set_and_notify(wait_time);
+    }
+ 
+    int16_t en_tkoff_gain_reduc = constrain_int16(g2.enable_tkoff_gains_reduc.get(), 0, 1); // enable limiting attitude controller's I-gain during take-off
+    if (en_tkoff_gain_reduc != (int16_t)g2.enable_tkoff_gains_reduc.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.enable_tkoff_gains_reduc.set_and_notify(en_tkoff_gain_reduc);
+    }
+
+    int16_t gain_reduc_altmax_cm = constrain_int16(g2.gain_reduc_alt_max_cm.get(), 10, 200); // altitude till which the I-gain is limited after take-off
+    if (gain_reduc_altmax_cm != (int16_t)g2.gain_reduc_alt_max_cm.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.gain_reduc_alt_max_cm.set_and_notify(gain_reduc_altmax_cm);
+    }
+
+    int16_t gain_reduc_timeout_seconds = constrain_int16(g2.gain_reduc_timeout_sec.get(), -1, 90); // timeout duration after which the I-gain is de-limited since NOT_LANDED status
+    if (gain_reduc_timeout_seconds >= 0) {
+        gain_reduc_timeout_seconds = constrain_int16(gain_reduc_timeout_seconds, 10, 90);
+    }
+    if (gain_reduc_timeout_seconds != (int16_t)g2.gain_reduc_timeout_sec.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.gain_reduc_timeout_sec.set_and_notify(gain_reduc_timeout_seconds);
+    }
+
+    int16_t terrain_slope_sensitivity = constrain_int16(g2.well_or_pit_threshold.get(), -1, 150); // well detection logic sensitivity
+    if (terrain_slope_sensitivity >= 0) {
+        terrain_slope_sensitivity = constrain_int16(terrain_slope_sensitivity, 0, 150);
+    }
+    if (terrain_slope_sensitivity != (int16_t)g2.well_or_pit_threshold.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.well_or_pit_threshold.set_and_notify(terrain_slope_sensitivity);
+    }
+
 
     int16_t check_val = 0;
 
@@ -860,5 +906,5 @@ void Copter::one_hz_check()
     if (check_val != (int16_t)g2.log_rotation_num.get()) {
         // setting the parameter back within contraints if greater than the range defined
         g2.log_rotation_num.set_and_notify(check_val);
-    }   
+    }
 }

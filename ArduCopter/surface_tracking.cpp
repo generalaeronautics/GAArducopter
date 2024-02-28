@@ -31,8 +31,12 @@ void Copter::SurfaceTracking::update_surface_offset()
         if (timeout ||
             reset_target ||
             (last_glitch_cleared_ms != rf_state.glitch_cleared_ms)) {
-            const float reset_surface_alt_cm = MIN(curr_surface_alt_cm, rf_state.inertial_alt_cm - dir * 120.0f);
-            copter.pos_control->set_pos_offset_z_cm(reset_surface_alt_cm); // for safety reasons and to prevent crashes due to severe glitches, the minimum target pos_offset is limited to 1m
+            float min_tar_pos_offset = 0.0f;
+            if (!copter.ap.land_complete && !copter.attitude_control->get_rate_roll_pid()._enable_gain_reduc) {
+                min_tar_pos_offset = 120.0f; // for safety reasons and to prevent crashes due to severe glitches, the minimum target pos_offset is limited to 1m (after take-off)
+            }
+            const float reset_surface_alt_cm = MIN(curr_surface_alt_cm, rf_state.inertial_alt_cm - dir * min_tar_pos_offset);
+            copter.pos_control->set_pos_offset_z_cm(reset_surface_alt_cm);
             reset_target = false;
             last_glitch_cleared_ms = rf_state.glitch_cleared_ms;
         }
@@ -101,7 +105,7 @@ void Copter::SurfaceTracking::log_surface_tracking()
     // log surface tracking related info
     if (copter.rangefinder_state.enabled && copter.rangefinder.has_orientation(ROTATION_PITCH_270)) {
             RangeFinderState &rf_state = copter.rangefinder_state;
-            AP::logger().Write( "SURF", "TimeUS,SurfType,S_RFhlth,S_RFglt,S_RFalt,Terr,valTime",
+            AP::logger().Write( "SURF", "TimeUS, SurfType, RFhlth, RFglt, RFalt_filt, EKFTerr, valTime",
                 "s---mms",
                 "F-----C",
                 "QiiiffI",
@@ -110,11 +114,11 @@ void Copter::SurfaceTracking::log_surface_tracking()
                 (int32_t)rf_state.alt_healthy,
                 (int32_t)rf_state.glitch_count,
                 (rf_state.alt_cm_filt.get() * 0.01f),
-                (copter.flightmode->get_alt_above_ground_cm() * 0.01f),
+                (copter.flightmode->get_alt_above_ground_cm_from_alt_type(2) * 0.01f),
                 copter.last_valid_rfnd_meas_ms
                 );
 
-            AP::logger().Write( "SURD", "TimeUS,DelA,DelRfA,DelposXY,DelTime,DelSpdXY",
+            AP::logger().Write( "SURD", "TimeUS, DelA, DelRfA, DelposNE, DelTime, DelSpdNE",
                 "smmmsn",
                 "F---C-",
                 "QfffIf",

@@ -78,6 +78,7 @@ private:
         _GPS_SENTENCE_PBN = 230, // PBN Message from Trimble
         _GPS_SENTENCE_GST = 260,
         _GPS_SENTENCE_RAWDATA = 300,
+        _GPS_SENTENCE_GNS = 340,
         _GPS_SENTENCE_TYPE_SHR = 10000, // SHR Message from Trimble
         _GPS_SENTENCE_OTHER = 0
     };
@@ -151,6 +152,20 @@ private:
     double _vel_x;
     double _vel_y;
     double _vel_z;
+
+    bool _have_data = false;
+    uint8_t _have_error_info = 0;
+    uint32_t _last_err_info_ms;
+    double _heading_err;                                       // error in heading (deg.) w.r.t True North
+    double _latitude_err;                                      // (1-sigma) error in latitude (meters)
+    double _longitude_err;                                     // (1-sigma) error in longitude (meters)
+    double _altitude_err;                                      // (1-sigma) error in altitude (meters)
+    bool _have_constellation_fix_status = false;
+    uint32_t _last_constellation_status_ms;
+    int8_t _rst_fix_status[8] = {-1};
+    int8_t _constellation_fix_status[8];                       ///< Constellation fix status   (order: GPS, GLONASS, Galileo, BeiDou, QZSS, unassigned, unassigned, unassigned)
+                                                               //                              (status: -1=Unknown, 0=NoFix, 2=Non-differential mode, 3=Differential mode, 4=Precise, 5=RTK fix, 6=RTK float)
+
     uint16_t _new_hdop;                                                 ///< HDOP parsed from a term
     uint8_t _new_satellite_count;                       ///< satellite count parsed from a term
     uint8_t _new_quality_indicator;                                     ///< GPS quality indicator parsed from a term

@@ -115,6 +115,14 @@ public:
     // Is raw GPS stream data logging enabled
     bool raw_logging_enabled = false;
 
+    bool have_error_info = false;
+    bool have_constellation_status = false;
+    double heading_error;                                       // error in heading (deg.) w.r.t True North
+    double latitude_error;                                      // (1-sigma) error in latitude (meters)
+    double longitude_error;                                     // (1-sigma) error in longitude (meters)
+    double altitude_error;                                      // (1-sigma) error in altitude (meters)
+    int8_t constellation_status[8];                             /// Constellation fix status   (order: GPS, GLONASS, Galileo, BeiDou, QZSS, unassigned, unassigned, unassigned)
+
 protected:
     AP_HAL::UARTDriver *port;           ///< UART we are attached to
     AP_GPS &gps;                        ///< access to frontend (for parameters)

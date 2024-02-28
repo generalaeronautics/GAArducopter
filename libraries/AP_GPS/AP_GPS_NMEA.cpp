@@ -585,6 +585,14 @@ bool AP_GPS_NMEA::_have_new_message()
         state.have_gps_yaw = false;
     }
 
+    if (now - _last_err_info_ms > 30000) {
+        have_error_info = false;
+    }
+
+    if (now - _last_constellation_status_ms > 30000) {
+        have_constellation_status = false;
+    }
+
     // Performing (inelegant) GPS glitch detection, after a buffer of 10seconds since start-up and with enable_timeout_checks=true, 
     //                                              so that the GPS would get proper values before performing our timeout checks.
     // Logic: Assuming it is practically impossible to send a constant GPS (position, velocity or Heading) value continuously, even if the vehicle is static.  
@@ -687,6 +695,8 @@ bool AP_GPS_NMEA::_have_new_message()
 // Returns true if new sentence has just passed checksum test and is validated
 bool AP_GPS_NMEA::_term_complete()
 {
+    uint32_t now = AP_HAL::millis();
+
     // handle the last term in a message
     if (_is_checksum_term) {
         _sentence_done = true;
@@ -698,7 +708,6 @@ bool AP_GPS_NMEA::_term_complete()
         const uint8_t checksum = (nibble_high << 4u) | nibble_low;
         if (checksum == _parity) {
             if (_gps_data_good) {
-                uint32_t now = AP_HAL::millis();
                 switch (_sentence_type) {
                 case _GPS_SENTENCE_RMC:
                     _last_RMC_ms = now;
@@ -852,6 +861,23 @@ bool AP_GPS_NMEA::_term_complete()
                         _last_vel_changed_ms = now;
                     }
                     break;
+                case _GPS_SENTENCE_GST:
+                    have_error_info = (_have_error_info == 4);
+                    if (have_error_info) {
+                        heading_error = _heading_err;
+                        latitude_error = _latitude_err;
+                        longitude_error = _longitude_err;
+                        altitude_error = _altitude_err;
+                        _last_err_info_ms = now;
+                    }
+                    break;
+                case _GPS_SENTENCE_GNS:
+                    have_constellation_status = _have_constellation_fix_status;
+                    if (have_constellation_status) {
+                        memcpy(constellation_status, _constellation_fix_status, sizeof(_constellation_fix_status));
+                        _last_constellation_status_ms = now;
+                    }    
+                    break;
              /* case _GPS_SENTENCE_PHD:
                     if (_phd.msg_id == 12) {
                         state.velocity.x = _phd.fields[0] * 0.01;
@@ -927,6 +953,10 @@ bool AP_GPS_NMEA::_term_complete()
         } else if (strcmp(term_type, "GST") == 0) {
             _gps_data_good = true;
             _sentence_type = _GPS_SENTENCE_GST;
+            _have_error_info = 0;
+        } else if (strcmp(term_type, "GNS") == 0) {
+            _gps_data_good = true;
+            _sentence_type = _GPS_SENTENCE_GNS;
         } else if (strcmp(term_type, "SHR") == 0) {
             _gps_data_good = true;
             _sentence_type = _GPS_SENTENCE_TYPE_SHR;
@@ -992,23 +1022,28 @@ bool AP_GPS_NMEA::_term_complete()
         //
         case _GPS_SENTENCE_RMC + 3: // Latitude
         case _GPS_SENTENCE_GGA + 2:
+        case _GPS_SENTENCE_GNS + 2:
             _new_latitude = _parse_degrees();
             break;
         case _GPS_SENTENCE_RMC + 4: // N/S
         case _GPS_SENTENCE_GGA + 3:
+        case _GPS_SENTENCE_GNS + 3:
             if (_term[0] == 'S')
                 _new_latitude = -_new_latitude;
             break;
         case _GPS_SENTENCE_RMC + 5: // Longitude
         case _GPS_SENTENCE_GGA + 4:
+        case _GPS_SENTENCE_GNS + 4:
             _new_longitude = _parse_degrees();
             break;
         case _GPS_SENTENCE_RMC + 6: // E/W
         case _GPS_SENTENCE_GGA + 5:
+        case _GPS_SENTENCE_GNS + 5:
             if (_term[0] == 'W')
                 _new_longitude = -_new_longitude;
             break;
         case _GPS_SENTENCE_GGA + 9: // Altitude (GPGGA)
+        case _GPS_SENTENCE_GNS + 9: // Altitude (GPGNS)
             _new_altitude = _parse_decimal_100(_term);
             break;
 
@@ -1035,6 +1070,8 @@ bool AP_GPS_NMEA::_term_complete()
             _new_course = _parse_decimal_100(_term);
             break;
 
+        // Speed NED components
+        //
         case _GPS_SENTENCE_VEL + 4: // Easting Velocity
             _have_gps_vel = sizeof(_term) > 0 ? true : false;
             if(_have_gps_vel){
@@ -1051,6 +1088,78 @@ bool AP_GPS_NMEA::_term_complete()
             _have_gps_vel = sizeof(_term) > 0 ? true : false;
             if(_have_gps_vel){
                 _vel_z = -1*atof(_term);
+            }
+            break;
+
+        // Constellation and convergence status info
+        //
+        case _GPS_SENTENCE_GST + 5:
+            _have_data = sizeof(_term) > 0 ? true : false;
+            if(_have_data) {
+                _have_error_info++;
+                _heading_err = atof(_term);
+            }
+            break;
+        case _GPS_SENTENCE_GST + 6:
+            _have_data = sizeof(_term) > 0 ? true : false;
+            if(_have_data) {
+                _have_error_info++;
+                _latitude_err = atof(_term);
+            }
+            break;
+        case _GPS_SENTENCE_GST + 7:
+            _have_data = sizeof(_term) > 0 ? true : false;
+            if(_have_data) {
+                _have_error_info++;
+                _longitude_err = atof(_term);
+            }
+            break;
+        case _GPS_SENTENCE_GST + 8:
+            _have_data = sizeof(_term) > 0 ? true : false;
+            if(_have_data) {
+                _have_error_info++;
+                _altitude_err = atof(_term);
+            }
+            break;
+        case _GPS_SENTENCE_GNS + 6:
+            _have_data = sizeof(_term) > 0 ? true : false;
+            if(_have_data) {
+                bool valid = false;
+
+                // resetting data only after 5seconds (until then status from multiple satellites will be appended, rather than overwriting)
+                if (now - _last_constellation_status_ms > 5000)
+                    memcpy(_constellation_fix_status, _rst_fix_status, sizeof(_rst_fix_status));
+
+                for (int i = 0; i < _term_offset; i++) {
+                    int8_t val = -1;
+                    switch(_term[i]) // Statuses are from Trimble GNS messages
+                    {
+                        case 'N': // No fix. Satellite system not used in position fix, or fix not valid
+                            val = 0;
+                            break;
+                        case 'E': // Estimated (dead reckoning) mode
+                            val = 1;
+                            break;
+                        case 'A': // Autonomous. Satellite system used in non-differential mode in position fix
+                            val = 2;
+                            break;
+                        case 'D': // Differential (including all OmniSTAR services). Satellite system used in differential mode in position fix
+                            val = 3;
+                            break;
+                        case 'P': // Precise. Satellite system used in precision mode. Precision mode is defined as: no deliberate degradation (such as Selective Availability) and higher resolution code (P-code) is used to compute position fix
+                            val = 4;
+                            break;
+                        case 'R': // Real-Time Kinematic. Satellite system used in RTK mode with fixed integers
+                            val = 5;
+                            break;
+                        case 'F': // Float RTK. Satellite system used in real-time kinematic mode with floating integers
+                            val = 6;
+                            break;                      
+                    }
+                    _constellation_fix_status[i] = val;
+                    valid |= (val >= 0);
+                }
+                _have_constellation_fix_status = valid;
             }
             break;
 

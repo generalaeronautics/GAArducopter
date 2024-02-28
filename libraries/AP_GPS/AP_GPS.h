@@ -545,6 +545,9 @@ public:
     // Query GPS data status (after checking GPS data)
     bool gps_data_status(uint8_t instance, size_t buflen, char * buffer) const;
 
+    // Query GNSS satellites and accuracy status
+    void check_gnss_stats(void);
+
 protected:
 
     // configuration parameters
@@ -625,6 +628,8 @@ private:
 
     // which ports are locked
     uint8_t locked_ports;
+
+    uint32_t last_gnss_stats_check;
 
     // state of auto-detection process, per instance
     struct detect_state {

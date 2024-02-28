@@ -173,6 +173,8 @@
 #include <SITL/SITL.h>
 #endif
 
+# define DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM 175 // acceptable error between del_EKFAlt & del_RFNDAlt in cm (for finding issues in RFND)
+
 #include "mode.h"
 
 class Copter : public AP_Vehicle {
@@ -225,7 +227,7 @@ public:
 
     // at take-off, reduce the IGAIN when below set altitude
     int8_t prev_armed_state = 0;
-    int16_t armed_alt_cm = 0;
+    int32_t armed_alt_cm[3] = {0, 0, 0};
     void toggle_gain_reduc();
 
     // 1 Hz (user) checks

@@ -1106,8 +1106,8 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @Param: TKOFF_IGL_ALTMAX
     // @DisplayName: Reduce angular rates I_GAIN till this altitude after take-off
     // @Description: Reduction in angular rates I_GAIN at take-off is active until TKOFF_IGL_ALTMAX (cm) AGL
-    // @Range: 10 300
-    // @Increment: 10
+    // @Range: 10 200
+    // @Increment: 1
     // @User: Advanced
     AP_GROUPINFO("TKOFF_IGL_ALTMAX", 51, ParametersG2, gain_reduc_alt_max_cm, 100), 
 
@@ -1139,13 +1139,29 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @User: Advanced    
     AP_GROUPINFO("AUTO_TKOFF_WAIT", 56, ParametersG2, auto_tkoff_spool_wait, 0),
 
+    // @Param: TKOFF_IGL_TMOUT
+    // @DisplayName: Reduce angular rates I_GAIN till only until this duration till NOT_LANDED status
+    // @Description: Reduction in angular rates I_GAIN at take-off is active only until TKOFF_IGL_TMOUT (seconds), provided TKOFF_IGL_ALTMAX is not yet attained (=-1 to disable)
+    // @Range: 10 90
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("TKOFF_IGL_TMOUT", 57, ParametersG2, gain_reduc_timeout_sec, 30), 
+
+    // @Param: WELL_PIT_THRESH
+    // @DisplayName: When the terrain slope (computed internally) exceeds this value, well detection logic gets executed
+    // @Description: When the terrain slope (computed internally) exceeds this WELL_PIT_THRESH value, well detection logic gets executed. When this logic is getting executed terrain-tracking will be disabled. (<10: very sensitive; >25: not sensitive; =-1: to disable well detection)
+    // @Range: 0 150
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("WELL_PIT_THRESH", 58, ParametersG2, well_or_pit_threshold, 15), 
+
     // @Param: LOG_ROTATION_NUM
     // @DisplayName: Whether to enable the Log Rotation code, and if enabled what is max number of logs to keep
     // @Description: Whether to enable the Log Rotation code, and if enabled what is max number of logs to keep. (-1: Disable; Min:10; Max:90)
     // @Range: 10 90
     // @Increment: 1
     // @User: Advanced    
-    AP_GROUPINFO("LOG_ROTATION_NUM", 57, ParametersG2, log_rotation_num, 0),    
+    AP_GROUPINFO("LOG_ROTATION_NUM", 59, ParametersG2, log_rotation_num, -1),
 
     AP_GROUPEND
 };
