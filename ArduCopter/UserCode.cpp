@@ -7,6 +7,7 @@
 #include <AP_SerialManager/AP_SerialManager.h>
 #include <AP_HAL_ChibiOS/UARTDriver.h>
 #include <cstdio>
+#include <sys/stat.h>
 
 #define READ_BUFF_SIZE 24
 #define RESP_BUF_SIZE 12
@@ -30,6 +31,18 @@ char* itoa(int val, int base){
     return &buf[i+1];
 }
 
+static bool file_exists(const char *filename)
+{
+    struct stat st;
+    EXPECT_DELAY_MS(3000);
+    if (AP::FS().stat(filename, &st) == -1) {
+        // hopefully errno==ENOENT.  If some error occurs it is
+        // probably better to assume this file exists.
+        return false;
+    }
+    return true;
+}
+
 static THD_FUNCTION(cardReaderThread, arg) {
     struct dirent *de;
     int fd = -1;
@@ -39,6 +52,8 @@ static THD_FUNCTION(cardReaderThread, arg) {
     char *pEnd;
     static char oldFile[24];
     static char newFile[24];
+    static char oldTXTFile[24];
+    static char newTXTFile[24];    
     auto *d = AP::FS().opendir(HAL_BOARD_LOG_DIRECTORY);
     fd = AP::FS().open(lastLog, O_RDWR);
     if (fd < -1) {
@@ -56,7 +71,8 @@ static THD_FUNCTION(cardReaderThread, arg) {
     if (nFileNo >= nFileMax)
      {
         for (n = 1; n <= (nFileNo-nFileMax+1); n++) {	
-			memset(oldFile, 0, sizeof(oldFile));	
+			memset(oldFile, 0, sizeof(oldFile));
+            memset(oldTXTFile, 0, sizeof(oldFile));
 			if (n < 10) {
 				strcpy(oldFile, "/APM/LOGS/0000000");
 			} else if (n < 100) {
@@ -65,9 +81,14 @@ static THD_FUNCTION(cardReaderThread, arg) {
 				strcpy(oldFile, "/APM/LOGS/00000");
 			}			
 			strcat(oldFile, itoa(n, 10));
+            memcpy(oldTXTFile, oldFile, sizeof(oldTXTFile));
+            strcat(oldTXTFile, ".TXT");
 			strcat(oldFile, ".BIN");
 
 			AP::FS().unlink(oldFile);
+            if (file_exists(oldTXTFile)) {
+                AP::FS().unlink(oldTXTFile);
+            }
 		}
 
         chThdSleepMilliseconds(200);
@@ -76,6 +97,8 @@ static THD_FUNCTION(cardReaderThread, arg) {
         for (n = (nFileNo-nFileMax+2); n <= nFileNo; n++) {
             memset(newFile, 0, sizeof(newFile));
             memset(oldFile, 0, sizeof(oldFile));
+            memset(newTXTFile, 0, sizeof(newFile));
+            memset(oldTXTFile, 0, sizeof(oldFile));            
             if (n >= 10) {
                 if (file_no < 10) {
                     strcpy(newFile, "/APM/LOGS/0000000");
@@ -83,7 +106,7 @@ static THD_FUNCTION(cardReaderThread, arg) {
                     strcpy(newFile, "/APM/LOGS/000000");
                 }
                 strcat(newFile, itoa(file_no, 10));
-                strcat(newFile, ".BIN");
+                //strcat(newFile, ".BIN");
 
                 if (n >= 100) {
                     strcpy(oldFile, "/APM/LOGS/00000");
@@ -91,17 +114,29 @@ static THD_FUNCTION(cardReaderThread, arg) {
                     strcpy(oldFile, "/APM/LOGS/000000");
                 }
                 strcat(oldFile, itoa(n, 10));
-                strcat(oldFile, ".BIN");
+                //strcat(oldFile, ".BIN");
             } else {
                 strcpy(newFile, "/APM/LOGS/0000000");
                 strcat(newFile, itoa(file_no, 10));
-                strcat(newFile, ".BIN");
+                //strcat(newFile, ".BIN");
                 strcpy(oldFile, "/APM/LOGS/0000000");
                 strcat(oldFile, itoa(n, 10));
-                strcat(oldFile, ".BIN");
+                //strcat(oldFile, ".BIN");
             }
-            printf("New File & Old File = %s : %s\r\n", newFile, oldFile);
+            
+            memcpy(oldTXTFile, oldFile, sizeof(oldTXTFile));
+            strcat(oldTXTFile, ".TXT");
+            strcat(oldFile, ".BIN");
+
+            if (file_exists(oldTXTFile)) {
+                memcpy(newTXTFile, newFile, sizeof(newTXTFile));
+                strcat(newTXTFile, ".TXT");
+                AP::FS().rename(oldTXTFile, newTXTFile);
+            }
+            strcat(newFile, ".BIN");
             AP::FS().rename(oldFile, newFile);
+
+            printf("New File & Old File = %s : %s\r\n", newFile, oldFile);                        
             chThdSleepMilliseconds(1);
 			file_no++;
         }
