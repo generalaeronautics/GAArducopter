@@ -1156,9 +1156,9 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     AP_GROUPINFO("WS_ENABLE", 58, ParametersG2, ws_enable, 0), 
 
     // @Param: WS_PIT_DET_SLOPE
-    // @DisplayName: The terrain slope threshold, exceeding which it will identified as a well.
+    // @DisplayName: The terrain slope threshold, exceeding which it will be identified as a well.
     // @Description: This threshold should not exceed the typical alteration in ground elevation per meter of horizontal movement. Once this threshold is crossed, it will signify the presence of a well. (Unitless, since it Vertical-meter/Horizotal-meter)
-    // @Range: 0 3000
+    // @Range: 50 3000
     // @Increment: 1
     // @User: Advanced
     AP_GROUPINFO("WS_PIT_DET_SLOPE", 59, ParametersG2, pit_threshold, 300),
@@ -1166,7 +1166,7 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @Param: WS_PIT_EXT_H_THR
     // @DisplayName: Maximum expected diameter of the Well
     // @Description: Maximum expected diameter of the Well. (Units: centimeters)
-    // @Range: 0 4000
+    // @Range: 100 4000
     // @Increment: 1
     // @User: Advanced
     AP_GROUPINFO("WS_PIT_EXT_H_THR", 60, ParametersG2, pit_hexit_threshold, 1500),
@@ -1174,10 +1174,34 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @Param: WS_PIT_EXT_V_THR
     // @DisplayName: Expected delta variation in Terrain altitude during the Well-exit, with respect to Well-entry point
     // @Description: Expected delta variation in Terrain altitude during the Well-exit, with respect to Well-entry point. (Units: centimeters)
-    // @Range: 0 1500
+    // @Range: 50 1500
     // @Increment: 1
     // @User: Advanced
     AP_GROUPINFO("WS_PIT_EXT_V_THR", 61, ParametersG2, pit_vexit_threshold, 100),
+
+    // @Param: WS_OBJ_DET_HGT
+    // @DisplayName: The terrain height change threshold, exceeding which it will be identified as a object other than well to be discarded.
+    // @Description: This threshold should be set as minimal change in terrain altitude due to objects in the field. Once this threshold is crossed, it will signify the presence of a Object above ground. (Unit: centimeters)
+    // @Range: 50 3000
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("WS_OBJ_DET_HGT", 62, ParametersG2, obj_det_threshold, 150),
+
+    // // @Param: WS_OBJ_EXT_H_THR
+    // // @DisplayName: Maximum expected length of the object
+    // // @Description: Maximum expected lenght of the object. (Units: centimeters)
+    // // @Range: 100 4000
+    // // @Increment: 1
+    // // @User: Advanced
+    // AP_GROUPINFO("WS_OBJ_EXT_H_THR", 63, ParametersG2, obj_hexit_threshold, 1000),
+
+    // @Param: WS_OBJ_EXT_V_THR
+    // @DisplayName: Expected delta variation in Terrain altitude during the Object-exit, with respect to Object-entry point
+    // @Description: Expected delta variation in Terrain altitude during the Object-exit, with respect to Object-entry point. (Units: centimeters)
+    // @Range: 50 1500
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("WS_OBJ_EXT_V_THR", 63, ParametersG2, obj_vexit_threshold, 100),
 
     AP_GROUPEND
 };

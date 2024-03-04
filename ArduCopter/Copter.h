@@ -629,14 +629,23 @@ private:
     uint16_t ws_pit_slope_threshold = 0;
     uint16_t ws_pit_hexit_threshold = 0;
     uint16_t ws_pit_vexit_threshold = 0;
- 
+    uint16_t ws_obj_threshold = 0;
+    uint16_t ws_obj_hexit_threshold = 0;
+    uint16_t ws_obj_vexit_threshold = 0;
+
     bool well_detected = false;
-    float well_salt = 0;
+    bool l_step_detected = false;
+    bool enable_well_detect = true;
+    float well_terr = 0;
     Vector3f well_pos{0, 0, 0};
+    Vector3f l_step_pos{0, 0, 0};
     float actual_salt = 0;
     float terr_change = 0;
     float terr_change_per_m = 0;
+    float actual_terr = 0;
+    float l_step_terr = 0;
     float del_dist_since_well = 0;
+    float del_dist_since_l_step = 0;
 
     bool standby_active;
 
@@ -946,6 +955,7 @@ private:
     void init_proximity();
     void update_proximity();
     void well_snubber(Vector3f inertial_position, float inertial_altitude, int16_t &rangefinder_alt_cm);
+    void well_snubber_update_ref(Vector3f inertial_position, float inertial_altitude, int16_t &rangefinder_alt_cm);
 
     // RC_Channel.cpp
     void save_trim();

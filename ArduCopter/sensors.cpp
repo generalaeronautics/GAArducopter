@@ -310,51 +310,102 @@ void Copter::init_proximity(void)
 // To detect well and modify rangefinder altitude to avoid terrain altitude corrections
 void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, int16_t &rangefinder_alt_cm) {
     if (ap.land_complete || ap.land_complete_maybe) {
-        ws_ref.pos = inertial_position;
-        ws_ref.alt = inertial_altitude;
-        ws_ref.rfnd_alt = rangefinder_alt_cm;
+        well_snubber_update_ref(inertial_position, inertial_altitude, rangefinder_alt_cm);
         well_detected = false;
+        actual_terr = 0;
+        del_dist_since_l_step = 0;
+        del_dist_since_well = 0;
     } else {
         Vector3f curr_pos = inertial_position;
         float curr_alt = inertial_altitude;
 
         float del_dist = (curr_pos - ws_ref.pos).xy().length();
         if (del_dist >= DIST_LIM) {
-            terr_change = (rangefinder_alt_cm - ws_ref.rfnd_alt) - (curr_alt - ws_ref.alt); // 
-            terr_change_per_m = terr_change/(del_dist/100); // 
+            terr_change = (rangefinder_alt_cm - ws_ref.rfnd_alt) - (curr_alt - ws_ref.alt);
+            terr_change_per_m = terr_change/(del_dist/100);
+            float prev_actual_terr = actual_terr;
+            actual_terr = actual_terr - terr_change;
+            enable_well_detect = true;
 
-            if (terr_change_per_m > ws_pit_slope_threshold) {
-                if (!well_detected) {
-                    well_detected = true;
-                    well_salt = ws_ref.rfnd_alt;
-                    well_pos = ws_ref.pos;
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well detected");
+            if (!well_detected && (terr_change <= -ws_obj_threshold)) {
+                if (!l_step_detected) {
+                    l_step_detected = true;
+                    l_step_pos = ws_ref.pos;
+                    l_step_terr = prev_actual_terr;
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "L Step detected");
                 } else {
-                    well_salt = ws_ref.rfnd_alt;
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well detected again");
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "L Step detected again");
                 }
-            } else if (well_detected) {
-                if ((rangefinder_alt_cm - well_salt) <= ws_pit_vexit_threshold) {
-                    well_detected = false;
-                    del_dist_since_well = 0;
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well v-exited");
+            } else if (l_step_detected) {
+                del_dist_since_l_step = (curr_pos - l_step_pos).xy().length();
+                if (del_dist_since_l_step >= ws_obj_hexit_threshold) {
+                    l_step_detected = false;
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "L Step h-exited - Disabling Well detection");
                 }
-                del_dist_since_well = (curr_pos - well_pos).xy().length(); //
-                if (del_dist_since_well >= ws_pit_hexit_threshold) {
-                    well_detected = false;
-                    del_dist_since_well = 0;
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well h-exited");
+                if (abs(actual_terr - l_step_terr) <= ws_obj_vexit_threshold) {
+                    l_step_detected = false;
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "L Step v-exited - Disabling Well detection");
+                }
+                if (!l_step_detected) {
+                    well_snubber_update_ref(inertial_position, inertial_altitude, rangefinder_alt_cm);
+                    enable_well_detect = false;
                 }
             }
-            ws_ref.rfnd_alt = rangefinder_alt_cm;
-            ws_ref.pos = inertial_position;
-            ws_ref.alt = inertial_altitude;
+
+            if (enable_well_detect) {
+                if (terr_change_per_m > ws_pit_slope_threshold) {
+                    if (!well_detected) {
+                        if (l_step_detected && actual_terr >= (l_step_terr + ws_obj_vexit_threshold)) {
+                            // do nothing
+                        } else {
+                            well_detected = true;
+                            well_pos = ws_ref.pos;
+                            if (l_step_detected) {
+                                well_terr = prev_actual_terr;
+                                l_step_detected = false;
+                            } else {
+                                well_terr = prev_actual_terr;
+                            }
+                            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well detected");
+                        }
+                    } else {
+                        // well_salt = ws_ref.rfnd_alt;
+                        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well detected again");
+                    }
+                } else if (well_detected) {
+                    del_dist_since_well = (curr_pos - well_pos).xy().length();
+                    if (del_dist_since_well >= ws_pit_hexit_threshold) {
+                        well_detected = false;
+                        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well h-exited");
+                    }
+                    float act_terr_diff = actual_terr - well_terr;
+                    if ((abs(act_terr_diff) <= ws_pit_vexit_threshold) || (act_terr_diff >= ws_pit_vexit_threshold)) {
+                        well_detected = false;
+                        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well v-exited");
+                    }
+                }
+                well_snubber_update_ref(inertial_position, inertial_altitude, rangefinder_alt_cm);
+            }
+
+            if (!l_step_detected) {
+                del_dist_since_l_step = 0;
+            }
+            if (!well_detected) {
+                del_dist_since_well = 0;
+            }
         }
 
-        actual_salt = rangefinder_alt_cm; //
+        actual_salt = rangefinder_alt_cm;
         if (well_detected) {
             float salt_target = (copter.pos_control->get_pos_target_z_cm() - copter.pos_control->get_pos_offset_z_cm());
-                rangefinder_alt_cm = salt_target;
+            rangefinder_alt_cm = salt_target;
         }
     }
+}
+
+// This function updates the reference position, altitude and rangefinder altitude for well snubber
+void Copter::well_snubber_update_ref(Vector3f inertial_position, float inertial_altitude, int16_t &rangefinder_alt_cm) {
+    ws_ref.pos = inertial_position;
+    ws_ref.alt = inertial_altitude;
+    ws_ref.rfnd_alt = rangefinder_alt_cm;
 }

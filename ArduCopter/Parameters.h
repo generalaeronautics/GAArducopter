@@ -664,6 +664,9 @@ AP_Int8 ws_enable;
 AP_Int16 pit_threshold;;
 AP_Int16 pit_hexit_threshold;
 AP_Int16 pit_vexit_threshold;
+AP_Int16 obj_det_threshold;
+AP_Int16 obj_hexit_threshold;
+AP_Int16 obj_vexit_threshold;
 
 // for some reason any data entry greater than 24bits from any GCS does not work properly
 AP_Int32 vehicle_type_id; // 3 character ASCII code of the vehicle

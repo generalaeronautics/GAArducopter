@@ -896,24 +896,46 @@ void Copter::one_hz_check()
     }
     well_snubber_enable = (uint8_t)g2.ws_enable;
 
-    check_val = constrain_int16(g2.pit_threshold.get(), 0, 3000); // well-snubber pit-detection's slope threshold
+    check_val = constrain_int16(g2.pit_threshold.get(), 50, 3000); // well-snubber pit-detection's slope threshold
     if (check_val != (int16_t)g2.pit_threshold.get()) {
         // setting the parameter back within contraints if greater than the range defined
         g2.pit_threshold.set_and_notify(check_val);
     }
     ws_pit_slope_threshold = (uint16_t)g2.pit_threshold;
 
-    check_val = constrain_int16(g2.pit_hexit_threshold.get(), 0, 4000); // well-snubber pit horizontal-exit threshold
+    check_val = constrain_int16(g2.pit_hexit_threshold.get(), 100, 4000); // well-snubber pit horizontal-exit threshold
     if (check_val != (int16_t)g2.pit_hexit_threshold.get()) {
         // setting the parameter back within contraints if greater than the range defined
         g2.pit_hexit_threshold.set_and_notify(check_val);
     }
     ws_pit_hexit_threshold = (uint16_t)g2.pit_hexit_threshold;
+    ws_obj_hexit_threshold = ws_pit_hexit_threshold;
 
-    check_val = constrain_int16(g2.pit_vexit_threshold.get(), 0, 1500); // well-snubber pit vertical-exit threshold
+    check_val = constrain_int16(g2.pit_vexit_threshold.get(), 50, 1500); // well-snubber pit vertical-exit threshold
     if (check_val != (int16_t)g2.pit_vexit_threshold.get()) {
         // setting the parameter back within contraints if greater than the range defined
         g2.pit_vexit_threshold.set_and_notify(check_val);
     }
     ws_pit_vexit_threshold = (uint16_t)g2.pit_vexit_threshold;
+
+    check_val = constrain_int16(g2.obj_det_threshold.get(), 50, 3000); // well-snubber pit-detection's slope threshold
+    if (check_val != (int16_t)g2.obj_det_threshold.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.obj_det_threshold.set_and_notify(check_val);
+    }
+    ws_obj_threshold = (uint16_t)g2.obj_det_threshold;
+
+    // check_val = constrain_int16(g2.obj_hexit_threshold.get(), 100, 4000); // well-snubber pit horizontal-exit threshold
+    // if (check_val != (int16_t)g2.obj_hexit_threshold.get()) {
+    //     // setting the parameter back within contraints if greater than the range defined
+    //     g2.obj_hexit_threshold.set_and_notify(check_val);
+    // }
+    // ws_obj_hexit_threshold = (uint16_t)g2.obj_hexit_threshold;
+
+    check_val = constrain_int16(g2.obj_vexit_threshold.get(), 50, 1500); // well-snubber pit vertical-exit threshold
+    if (check_val != (int16_t)g2.obj_vexit_threshold.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.obj_vexit_threshold.set_and_notify(check_val);
+    }
+    ws_obj_vexit_threshold = (uint16_t)g2.obj_vexit_threshold;
 }
