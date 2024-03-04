@@ -63,8 +63,9 @@ void Copter::read_rangefinder(void)
         rf_state.inertial_alt_cm = inertial_nav.get_altitude();
 
         bool rangefinder_alt_invalid = false;
+        bool process_rfnd_down = copter.rangefinder_state.enabled && (rf_orient == ROTATION_PITCH_270);
         int16_t rfnd_min = rangefinder.min_distance_cm_orient(rf_orient);
-        if (rf_orient == ROTATION_PITCH_270) {
+        if (process_rfnd_down) {
 
             if (ap.land_complete || ap.land_complete_maybe) {
                 rfnd_epoch.initialised = false;
