@@ -1379,7 +1379,7 @@ void AP_Logger_File::io_timer(void)
                 } else {
                     AP::rtc().allow_utc_usec_from_MAV = true;
                     gcs().request_cc_for((char*)"CC_UTC");
-                    hal.scheduler->delay(300);
+                    hal.scheduler->delay(250);
                 }
 
                 if (_initialised && sdstring_updated) {
@@ -1389,17 +1389,17 @@ void AP_Logger_File::io_timer(void)
                 }
 
                 gcs().request_cc_for((char*)"CC_VERSION");
-                hal.scheduler->delay(300);
+                hal.scheduler->delay(250);
                 gcs().request_cc_for((char*)"DRONE_ID");
-                hal.scheduler->delay(300);
+                hal.scheduler->delay(250);
                 gcs().request_cc_for((char*)"UUID");
-                hal.scheduler->delay(300);
+                hal.scheduler->delay(250);
                 gcs().request_cc_for((char*)"BATT_NAME");
-                hal.scheduler->delay(300);
+                hal.scheduler->delay(250);
                 gcs().request_cc_for((char*)"BATT_ID");
-                hal.scheduler->delay(300);
+                hal.scheduler->delay(250);
                 gcs().request_cc_for((char*)"AVB_ID");
-                hal.scheduler->delay(300);
+                hal.scheduler->delay(250);
             }
             count++;
         }
