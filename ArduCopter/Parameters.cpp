@@ -1147,13 +1147,27 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("TKOFF_IGL_TMOUT", 57, ParametersG2, gain_reduc_timeout_sec, 30), 
 
+
+
+    // extend to a new group
+    AP_SUBGROUPEXTENSION("", 63, ParametersG2, var_info2),
+
+    AP_GROUPEND
+};
+
+
+/*
+  extension to g2 parameters
+ */
+const AP_Param::GroupInfo ParametersG2::var_info2[] = {
+
     // @Param: WS_ENABLE
     // @DisplayName: Whether to Enable/Disable Well-Snubber functionality
     // @Description: Whether to Enable/Disable Well-Snubber functionality. (0: Disable; 1: Enable)
     // @Range: 0 1
     // @Increment: 1
     // @User: Advanced
-    AP_GROUPINFO("WS_ENABLE", 58, ParametersG2, ws_enable, 0), 
+    AP_GROUPINFO("WS_ENABLE", 1, ParametersG2, ws_enable, 0), 
 
     // @Param: WS_PIT_DET_SLOPE
     // @DisplayName: The terrain slope threshold, exceeding which it will be identified as a well.
@@ -1161,7 +1175,7 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @Range: 50 3000
     // @Increment: 1
     // @User: Advanced
-    AP_GROUPINFO("WS_PIT_DET_SLOPE", 59, ParametersG2, pit_threshold, 300),
+    AP_GROUPINFO("WS_PIT_DET_SLOPE", 2, ParametersG2, pit_threshold, 300),
 
     // @Param: WS_PIT_EXT_H_THR
     // @DisplayName: Maximum expected diameter of the Well
@@ -1169,7 +1183,7 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @Range: 100 4000
     // @Increment: 1
     // @User: Advanced
-    AP_GROUPINFO("WS_PIT_EXT_H_THR", 60, ParametersG2, pit_hexit_threshold, 1500),
+    AP_GROUPINFO("WS_PIT_EXT_H_THR", 3, ParametersG2, pit_hexit_threshold, 1600),
 
     // @Param: WS_PIT_EXT_V_THR
     // @DisplayName: Expected delta variation in Terrain altitude during the Well-exit, with respect to Well-entry point
@@ -1177,7 +1191,7 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @Range: 50 1500
     // @Increment: 1
     // @User: Advanced
-    AP_GROUPINFO("WS_PIT_EXT_V_THR", 61, ParametersG2, pit_vexit_threshold, 100),
+    AP_GROUPINFO("WS_PIT_EXT_V_THR", 4, ParametersG2, pit_vexit_threshold, 150),
 
     // @Param: WS_OBJ_DET_HGT
     // @DisplayName: The terrain height change threshold, exceeding which it will be identified as a object other than well to be discarded.
@@ -1185,15 +1199,15 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @Range: 50 3000
     // @Increment: 1
     // @User: Advanced
-    AP_GROUPINFO("WS_OBJ_DET_HGT", 62, ParametersG2, obj_det_threshold, 150),
+    AP_GROUPINFO("WS_OBJ_DET_HGT", 5, ParametersG2, obj_det_threshold, 150),
 
-    // // @Param: WS_OBJ_EXT_H_THR
-    // // @DisplayName: Maximum expected length of the object
-    // // @Description: Maximum expected lenght of the object. (Units: centimeters)
-    // // @Range: 100 4000
-    // // @Increment: 1
-    // // @User: Advanced
-    // AP_GROUPINFO("WS_OBJ_EXT_H_THR", 63, ParametersG2, obj_hexit_threshold, 1000),
+    // @Param: WS_OBJ_EXT_H_THR
+    // @DisplayName: Maximum expected length of the object
+    // @Description: Maximum expected lenght of the object. (Units: centimeters)
+    // @Range: 100 4000
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("WS_OBJ_EXT_H_THR", 6, ParametersG2, obj_hexit_threshold, 1000),
 
     // @Param: WS_OBJ_EXT_V_THR
     // @DisplayName: Expected delta variation in Terrain altitude during the Object-exit, with respect to Object-entry point
@@ -1201,10 +1215,11 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @Range: 50 1500
     // @Increment: 1
     // @User: Advanced
-    AP_GROUPINFO("WS_OBJ_EXT_V_THR", 63, ParametersG2, obj_vexit_threshold, 100),
+    AP_GROUPINFO("WS_OBJ_EXT_V_THR", 7, ParametersG2, obj_vexit_threshold, 100),
 
     AP_GROUPEND
 };
+
 
 /*
   constructor for g2 object
@@ -1247,6 +1262,7 @@ ParametersG2::ParametersG2(void)
 #endif
 {
     AP_Param::setup_object_defaults(this, var_info);
+    AP_Param::setup_object_defaults(this, var_info2);
 }
 
 /*
