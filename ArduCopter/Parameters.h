@@ -484,6 +484,7 @@ public:
 
     // var_info for holding Parameter information
     static const struct AP_Param::GroupInfo var_info[];
+    static const struct AP_Param::GroupInfo var_info2[];
 
     // altitude at which nav control can start in takeoff
     AP_Float wp_navalt_min;
@@ -658,7 +659,15 @@ AP_Int8     fs_cc_timeout;              // companion computer failsafe timeout (
 AP_Int8 enable_tkoff_gains_reduc;
 AP_Int16 gain_reduc_alt_max_cm;
 AP_Int16 gain_reduc_timeout_sec;
-AP_Int8 well_or_pit_threshold;
+
+// Well snubber functionality parameters
+AP_Int8 ws_enable;
+AP_Int16 pit_threshold;;
+AP_Int16 pit_hexit_threshold;
+AP_Int16 pit_vexit_threshold;
+AP_Int16 obj_det_threshold;
+AP_Int16 obj_hexit_threshold;
+AP_Int16 obj_vexit_threshold;
 
 // for some reason any data entry greater than 24bits from any GCS does not work properly
 AP_Int32 vehicle_type_id; // 3 character ASCII code of the vehicle
