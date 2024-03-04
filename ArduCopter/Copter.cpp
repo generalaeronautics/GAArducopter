@@ -889,7 +889,7 @@ void Copter::one_hz_check()
 
     int16_t check_val = 0;
 
-    check_val = constrain_int16(g2.ws_enable.get(), 0, 1); // enable well-snubber functionality
+    check_val = constrain_int16(g2.ws_enable.get(), 0, 2); // enable well-snubber functionality
     if (check_val != (int16_t)g2.ws_enable.get()) {
         // setting the parameter back within contraints if greater than the range defined
         g2.ws_enable.set_and_notify(check_val);

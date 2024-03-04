@@ -1163,8 +1163,8 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
 
     // @Param: WS_ENABLE
     // @DisplayName: Whether to Enable/Disable Well-Snubber functionality
-    // @Description: Whether to Enable/Disable Well-Snubber functionality. (0: Disable; 1: Enable)
-    // @Range: 0 1
+    // @Description: Whether to Enable/Disable Well-Snubber functionality. (0: Disable; 1: Enable always; 2: Enable only in AUTO mode)
+    // @Range: 0 2
     // @Increment: 1
     // @User: Advanced
     AP_GROUPINFO("WS_ENABLE", 1, ParametersG2, ws_enable, 0), 

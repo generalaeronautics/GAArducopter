@@ -135,7 +135,9 @@ void Copter::read_rangefinder(void)
             }
         }
 
-        if ((rf_orient == ROTATION_PITCH_270) && (well_snubber_enable == 1)) {
+        // Well solution works in all modes if well_snubber_enable=1, and works only in AUTO mode if well_snubber_enable=2
+        bool process_well_snubber = (well_snubber_enable == 1) || ((well_snubber_enable == 2) && (copter.get_mode() == (uint8_t)Mode::Number::AUTO));
+        if (process_rfnd_down && process_well_snubber) {
             well_snubber(inertial_nav.get_position(), inertial_nav.get_altitude(), rf_state.alt_cm); // rf_state.alt_cm is modified by this function
             rf_state.glitch_count = 0;
             rf_state.alt_cm_glitch_protected = rf_state.alt_cm;
