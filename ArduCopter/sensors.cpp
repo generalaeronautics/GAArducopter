@@ -67,13 +67,14 @@ void Copter::read_rangefinder(void)
         if (rf_orient == ROTATION_PITCH_270) {
 
             if (ap.land_complete || ap.land_complete_maybe) {
+                rfnd_epoch.initialised = false;
                 rfnd_epoch.time = now;
                 rfnd_epoch.spd = inertial_nav.get_speed_xy();
                 rfnd_epoch.vel = inertial_nav.get_velocity();
                 rfnd_epoch.pos = inertial_nav.get_position();
                 rfnd_epoch.alt = inertial_nav.get_altitude();
                 rf_state.alt_cm  = MAX(0, MIN(rf_state.alt_cm, rangefinder.ground_clearance_cm_orient(ROTATION_PITCH_270))); // forcing value within the ground clearance height of the sensor (to avoid glitches affecting controller initialization)
-            } else if ((now - rfnd_epoch.time < 1200) && rf_state.alt_healthy && rf_state.alt_cm <= 50) {
+            } else if ((now - rfnd_epoch.time < 1600) && rf_state.alt_healthy && rf_state.alt_cm <= 50 && !rfnd_epoch.initialised) {
                 rfnd_epoch.pos = inertial_nav.get_position();
                 rfnd_epoch.alt = inertial_nav.get_altitude();
                 rfnd_epoch.rfnd_alt = rf_state.alt_cm;
@@ -130,7 +131,6 @@ void Copter::read_rangefinder(void)
                         }
                     }
                 }
-
             }
         }
 
