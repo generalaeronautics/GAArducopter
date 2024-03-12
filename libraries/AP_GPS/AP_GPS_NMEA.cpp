@@ -236,6 +236,7 @@ bool AP_GPS_NMEA::_decode(char c)
                 uint8_t nibble_high = 0;
                 uint8_t nibble_low  = 0;
                 if (!hex_to_uint8(_term[0], nibble_high) || !hex_to_uint8(_term[1], nibble_low)) {
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "RAWDATA process error");
                     return false;
                 }
                 _parity = (nibble_high << 4u) | nibble_low;
@@ -249,7 +250,7 @@ bool AP_GPS_NMEA::_decode(char c)
                 valid_sentence = _term_complete();
             } else {
                 dropped_raw_msg_count++;
-                if (dropped_raw_msg_count%10 == 5) {
+                if (dropped_raw_msg_count%10 <= 3) {
                     _have_gps_vel = false;
 #if CONFIG_HAL_BOARD == HAL_BOARD_SITL
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%i RAWDATA messages dropped", dropped_raw_msg_count);
@@ -270,8 +271,7 @@ bool AP_GPS_NMEA::_decode(char c)
 
     } else if (_rawdata_requested) {
         // RAWDATA type 29 message detection
-        switch (byte_number) 
-        {
+        switch (byte_number) {
             case 0:
                 _data_looks_like_rawdata = c == (uint8_t)0x02;
                 break;
