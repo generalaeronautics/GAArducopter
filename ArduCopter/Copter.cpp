@@ -895,4 +895,9 @@ void Copter::one_hz_check()
         // setting the parameter back within contraints if greater than the range defined
         g2.rfnd_reject_glitch_alt_cm.set_and_notify(rfnd_glitch_ignore_alt_cm);
     }
+
+    if (copter.mode_auto.mission.notify_flight_plan_received > 0) {
+        gcs().notify_that((char*)"FLIGHT_PLAN", (char*)"RECEIVED");
+        copter.mode_auto.mission.notify_flight_plan_received--;
+    }
 }
