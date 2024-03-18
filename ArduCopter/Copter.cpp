@@ -937,4 +937,9 @@ void Copter::one_hz_check()
         g2.obj_vexit_threshold.set_and_notify(check_val);
     }
     ws_obj_vexit_threshold = (uint16_t)g2.obj_vexit_threshold;
+
+    if (copter.mode_auto.mission.notify_flight_plan_received > 0) {
+        gcs().notify_that((char*)"FLIGHT_PLAN", (char*)"RECEIVED");
+        copter.mode_auto.mission.notify_flight_plan_received--;
+    }
 }
