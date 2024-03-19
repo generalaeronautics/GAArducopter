@@ -66,9 +66,9 @@ void Copter::read_rangefinder(void)
         bool process_rfnd_down = copter.rangefinder_state.enabled && (rf_orient == ROTATION_PITCH_270);
         int16_t rfnd_min = rangefinder.min_distance_cm_orient(rf_orient);
         if (process_rfnd_down) {
-
             if (ap.land_complete || ap.land_complete_maybe) {
                 rfnd_epoch.initialised = false;
+                rfnd_epoch.do_checks = true;
                 rfnd_epoch.time = now;
                 rfnd_epoch.spd = inertial_nav.get_speed_xy();
                 rfnd_epoch.vel = inertial_nav.get_velocity();
@@ -88,7 +88,9 @@ void Copter::read_rangefinder(void)
                 delta.alt = inertial_nav.get_altitude() - rfnd_epoch.alt;
                 delta.rfnd_alt = rf_state.alt_cm - rfnd_epoch.rfnd_alt;
 
-                if (rf_state.alt_healthy && abs(delta.pos.xy().length()) < 150 && delta.alt >= rfnd_min+50 && delta.time <= 90000) { // checks are done and validated only in the first 90sec after take-off
+                if (rfnd_epoch.do_checks && ((abs(delta.pos.xy().length()) > 150) || (delta.time > 90000))) { // checks are done and validated within the takeoff vicinity and only in the first 90sec after take-off
+                    rfnd_epoch.do_checks = false;
+                } else if (rfnd_epoch.do_checks && rf_state.alt_healthy && delta.alt >= rfnd_min+50) {
                     if (abs(delta.alt - delta.rfnd_alt) > DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM) {
                         rangefinder_alt_invalid = true;
                     }
