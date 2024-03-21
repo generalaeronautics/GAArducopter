@@ -130,12 +130,13 @@ void Copter::SurfaceTracking::log_surface_tracking()
                 (copter.delta.spd * 0.01f)
                 );
 
-            AP::logger().Write( "WSF", "TimeUS, ASAlt, WSDet, LSDet, ActTerr, Terr, TerrPM, WDist, LDist",
-                "sm--mm-mm",
-                "F--------",
-                "Qffffffff",
+            AP::logger().Write( "WSF", "TimeUS, E, ASAlt, WDet, ODet, Terr, DTerr, DTerrPM, WDist, ODist",
+                "s-m--mm-mm",
+                "F---------",
+                "QBffffffff",
                 AP_HAL::micros64(),
                 copter.actual_salt * 0.01f,
+                uint8_t(copter.enable_well_detect),
                 uint8_t(copter.well_detected) * (copter.well_terr * 0.01f),
                 uint8_t(copter.l_step_detected) * (copter.l_step_terr * 0.01f),  
                 copter.actual_terr * 0.01f,
