@@ -589,7 +589,7 @@ void Mode::land_run_vertical_control(bool pause_descent)
 
         use_Alt = get_alt_above_ground_cm();
         int16_t terrain_undul_var = constrain_int16(g2.land_consider_local_Terr_und.get(),-1,10000);; // local terrain undulations/variations wrt home
-        int32_t RNGFNDAlt = copter.surface_tracking.get_valid_rangefinder_alt(); // Processed/filtered Rangefinder Altitude
+        int32_t RNGFNDAlt = copter.well_detected ? copter.actual_salt : copter.surface_tracking.get_valid_rangefinder_alt(); // Processed/filtered Rangefinder Altitude
 
         if (terrain_undul_var != (int16_t)g2.land_consider_local_Terr_und.get()) {
             g2.land_consider_local_Terr_und.set_and_notify(terrain_undul_var); // setting the parameter back within contraints if greater than the range defined
@@ -598,6 +598,9 @@ void Mode::land_run_vertical_control(bool pause_descent)
         // setting whether to use rangefinder Alt or not and also printing the status text in GCS
         if (terrain_undul_var >= 0) {
             if (land_status_txt_en[0]) {
+                if (copter.well_detected) {
+                    GCS_SEND_TEXT(MAV_SEVERITY_WARNING,"Warning: Triggering land over Well");
+                }
                 GCS_SEND_TEXT(MAV_SEVERITY_INFO,"Landing (using rangefinder)");
                 land_status_txt_en[0] = false;
                 land_status_txt_en[1] = true;

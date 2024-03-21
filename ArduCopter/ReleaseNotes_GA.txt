@@ -70,6 +70,8 @@ Parameters:
 		 1i: AUTO_TKOFF_WAIT -> 4
 3. Re-tuned V2 system gains
 4. Reverted back V1 system gains (to that of v10 values)
+5. Modified: 
+	 Common: MIS_WAYP_REP_OPT -> 0
 
 
 GA Copter 4.1.1 v11
