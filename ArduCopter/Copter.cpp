@@ -525,8 +525,6 @@ void Copter::ten_hz_logging_loop()
     }
 #endif
     Log_GA_Payload_info();
-
-    gps.check_gnss_stats();
 }
 
 // twentyfive_hz_logging - should be run at 25hz

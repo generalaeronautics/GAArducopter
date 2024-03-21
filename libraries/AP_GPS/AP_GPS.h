@@ -546,7 +546,7 @@ public:
     bool gps_data_status(uint8_t instance, size_t buflen, char * buffer) const;
 
     // Query GNSS satellites and accuracy status
-    void check_gnss_stats(void);
+    void write_GNSS_stats(void);
 
 protected:
 
