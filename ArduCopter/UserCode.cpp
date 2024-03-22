@@ -23,14 +23,6 @@ extern "C" {
 void can_printf(const char *fmt, ...);
 }
 
-char* itoa(int val, int base){
-    static char buf[32] = {0};
-    int i = 30;
-    for(; val && i; --i, val /= base)
-        buf[i] = "0123456789abcdef"[val % base];
-    return &buf[i+1];
-}
-
 static bool file_exists(const char *filename)
 {
     struct stat st;
@@ -47,103 +39,83 @@ static THD_FUNCTION(cardReaderThread, arg) {
     struct dirent *de;
     int fd = -1;
     static uint8_t writeBuff[RESP_BUF_SIZE];
-    int n;
     int nFileNo = 0;
     char *pEnd;
     static char oldFile[24];
     static char newFile[24];
     static char oldTXTFile[24];
-    static char newTXTFile[24];    
+    static char newTXTFile[24];
+
     auto *d = AP::FS().opendir(HAL_BOARD_LOG_DIRECTORY);
     fd = AP::FS().open(lastLog, O_RDWR);
     if (fd < -1) {
         printf("Failed to open the logfile\r\n");
     }
-    n = AP::FS().read(fd, writeBuff, RESP_BUF_SIZE);
+    int nsz = AP::FS().read(fd, writeBuff, RESP_BUF_SIZE);
     AP::FS().fsync(fd);
-    if (n < 0) {
+    if (nsz < 0) {
         printf("Not able to read file\r\n");
     }
     nFileNo = strtol((const char*)writeBuff, &pEnd, 10);
     printf("File Number = %d\r\n", nFileNo);
 	AP::FS().close(fd);
 
-    if (nFileNo >= nFileMax)
-     {
-        for (n = 1; n <= (nFileNo-nFileMax+1); n++) {	
+    if (nFileNo >= nFileMax) {
+        for (uint16_t n = 1; n <= (nFileNo-nFileMax+1); n++) {	
 			memset(oldFile, 0, sizeof(oldFile));
-            memset(oldTXTFile, 0, sizeof(oldFile));
-			if (n < 10) {
-				strcpy(oldFile, "/APM/LOGS/0000000");
-			} else if (n < 100) {
-				strcpy(oldFile, "/APM/LOGS/000000");
-			} else {
-				strcpy(oldFile, "/APM/LOGS/00000");
-			}			
-			strcat(oldFile, itoa(n, 10));
-            memcpy(oldTXTFile, oldFile, sizeof(oldTXTFile));
-            strcat(oldTXTFile, ".TXT");
-			strcat(oldFile, ".BIN");
+            memset(oldTXTFile, 0, sizeof(oldTXTFile));
 
-			AP::FS().unlink(oldFile);
+            snprintf(oldFile, sizeof(oldFile), "%s/%08u.", HAL_BOARD_LOG_DIRECTORY, n);
+            memcpy(oldTXTFile, oldFile, sizeof(oldTXTFile));
+            
+			strcat(oldFile, "BIN");
+            strcat(oldTXTFile, "TXT");
+
+            if (file_exists(oldFile)) {
+                AP::FS().unlink(oldFile);
+                chThdSleepMilliseconds(1);
+            }
             if (file_exists(oldTXTFile)) {
                 AP::FS().unlink(oldTXTFile);
+                chThdSleepMilliseconds(1);
             }
 		}
 
         chThdSleepMilliseconds(200);
-        chThdSleepMilliseconds(1);
-		uint file_no = 1;
-        for (n = (nFileNo-nFileMax+2); n <= nFileNo; n++) {
+
+		uint8_t file_no = 1;
+        for (uint16_t n = (nFileNo-nFileMax+2); n <= nFileNo; n++) {
             memset(newFile, 0, sizeof(newFile));
             memset(oldFile, 0, sizeof(oldFile));
-            memset(newTXTFile, 0, sizeof(newFile));
-            memset(oldTXTFile, 0, sizeof(oldFile));            
-            if (n >= 10) {
-                if (file_no < 10) {
-                    strcpy(newFile, "/APM/LOGS/0000000");
-                } else {
-                    strcpy(newFile, "/APM/LOGS/000000");
-                }
-                strcat(newFile, itoa(file_no, 10));
-                //strcat(newFile, ".BIN");
+            memset(newTXTFile, 0, sizeof(newTXTFile));
+            memset(oldTXTFile, 0, sizeof(oldTXTFile));
 
-                if (n >= 100) {
-                    strcpy(oldFile, "/APM/LOGS/00000");
-                } else {
-                    strcpy(oldFile, "/APM/LOGS/000000");
-                }
-                strcat(oldFile, itoa(n, 10));
-                //strcat(oldFile, ".BIN");
-            } else {
-                strcpy(newFile, "/APM/LOGS/0000000");
-                strcat(newFile, itoa(file_no, 10));
-                //strcat(newFile, ".BIN");
-                strcpy(oldFile, "/APM/LOGS/0000000");
-                strcat(oldFile, itoa(n, 10));
-                //strcat(oldFile, ".BIN");
-            }
-            
+            snprintf(oldFile, sizeof(oldFile), "%s/%08u.", HAL_BOARD_LOG_DIRECTORY, n);
+            snprintf(newFile, sizeof(newFile), "%s/%08u.", HAL_BOARD_LOG_DIRECTORY, file_no);
             memcpy(oldTXTFile, oldFile, sizeof(oldTXTFile));
-            strcat(oldTXTFile, ".TXT");
-            strcat(oldFile, ".BIN");
+            memcpy(newTXTFile, newFile, sizeof(newTXTFile));
+            
+			strcat(oldFile, "BIN");
+			strcat(newFile, "BIN");
+            strcat(oldTXTFile, "TXT");
+            strcat(newTXTFile, "TXT");
 
-            if (file_exists(oldTXTFile)) {
-                memcpy(newTXTFile, newFile, sizeof(newTXTFile));
-                strcat(newTXTFile, ".TXT");
-                AP::FS().rename(oldTXTFile, newTXTFile);
+            if (file_exists(oldFile)) {
+                AP::FS().rename(oldFile, newFile);
+                chThdSleepMilliseconds(1);
+                if (file_exists(oldTXTFile)) {
+                    AP::FS().rename(oldTXTFile, newTXTFile);
+                    chThdSleepMilliseconds(1);
+                }
+                printf("New File & Old File = %s : %s\r\n", newFile, oldFile);                        
             }
-            strcat(newFile, ".BIN");
-            AP::FS().rename(oldFile, newFile);
-
-            printf("New File & Old File = %s : %s\r\n", newFile, oldFile);                        
+            file_no++;
             chThdSleepMilliseconds(1);
-			file_no++;
         }
 
-        printf("Resetting the file number\r\n");
         memset(writeBuff, 0, sizeof(writeBuff));
 
+        printf("Resetting the file number in LASTLOG.TXT\r\n");
 		fd = AP::FS().open(lastLog, O_WRONLY|O_CREAT);
 		char lastLogFile[30];
 		snprintf(lastLogFile, sizeof(lastLogFile), "%u\r\n", (file_no-1));
