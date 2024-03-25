@@ -868,6 +868,7 @@ void Copter::one_hz_check()
 
 
     // Param setup within constraints? checks
+    // -----------------------------------------------------------------------------------------------------------------
     float wait_time = constrain_float(g2.auto_tkoff_spool_wait, 0.0f, 5.0f);
     if (!is_zero(wait_time - g2.auto_tkoff_spool_wait)) {
         // setting the parameter back within contraints if greater than the range defined
@@ -950,10 +951,10 @@ void Copter::one_hz_check()
     }
     ws_obj_vexit_threshold = (uint16_t)g2.obj_vexit_threshold;
 
-    int16_t terrain_undul_var = constrain_int16(g2.land_consider_local_Terr_und.get(), -1, 10000);; // local terrain undulations/variations wrt home
-    if (terrain_undul_var != (int16_t)g2.land_consider_local_Terr_und.get()) {
+    check_val = constrain_int16(g2.land_consider_local_Terr_und.get(), -1, 10000);; // local terrain undulations/variations wrt home
+    if (check_val != (int16_t)g2.land_consider_local_Terr_und.get()) {
         // setting the parameter back within contraints if greater than the range defined
-        g2.land_consider_local_Terr_und.set_and_notify(terrain_undul_var);
-        g2.land_consider_local_Terr_und.set_and_save(terrain_undul_var);
+        g2.land_consider_local_Terr_und.set_and_notify(check_val);
+        g2.land_consider_local_Terr_und.set_and_save(check_val);
     } 
 }
