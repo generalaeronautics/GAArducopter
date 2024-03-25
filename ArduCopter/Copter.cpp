@@ -947,6 +947,7 @@ void Copter::one_hz_check()
     if (check_val != (int16_t)g2.log_rotation_num.get()) {
         // setting the parameter back within contraints if greater than the range defined
         g2.log_rotation_num.set_and_notify(check_val);
+        g2.log_rotation_num.set_and_save(check_val);
     }
 
 
