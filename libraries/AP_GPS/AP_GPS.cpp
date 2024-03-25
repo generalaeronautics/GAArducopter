@@ -408,12 +408,12 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("_RAW_LOGS_EN", 35, AP_GPS, _log_raw_gps_msg, 0),
 
-    // @Param: _PREARM_YAW_BIAS
-    // @DisplayName: Heading bias allowed between the compass & GPS heading during pre-arm
-    // @Description: When set, i.e. _prearm_yaw_bias > 0, allows heading difference of set value between the compass & GPS heading during pre-arm check
-    // @Values: -1:Disabled, >= 0:Enabled
+    // @Param: _YAW_ERR_ARM
+    // @DisplayName: Heading bias allowed between the ATT & GPS heading during pre-arm
+    // @Description: When set, i.e. _prearm_yaw_error >= 0, allows heading difference of set value between the ATT & GPS heading during pre-arm check
+    // @Values: -1:Disabled, >= 0:Enabled, where range is [0, 15]
     // @User: Advanced
-    AP_GROUPINFO("_ARM_YAW_BIAS", 36, AP_GPS, _prearm_yaw_bias, 60),
+    AP_GROUPINFO("_YAW_ERR_ARM", 36, AP_GPS, _prearm_yaw_error, 3),
 
     // @Param: _TYPE_BD992
     // @DisplayName: Enable BD992 GPS type messages
@@ -2050,6 +2050,8 @@ void AP_GPS::Write_GPS(uint8_t i)
                         vel.y,
                         vel.z
                         );
+
+    write_GNSS_stats();
 }
 
 /*
@@ -2091,7 +2093,7 @@ bool AP_GPS::gps_yaw_deg(uint8_t instance, float &yaw_deg, float &accuracy_deg, 
 bool AP_GPS::is_yaw_valid(uint8_t instance) const
 {
     // bypass if this value is set negative
-    if (_prearm_yaw_bias < 0) {
+    if (_prearm_yaw_error < 0) {
         return true;
     }
 
@@ -2101,7 +2103,7 @@ bool AP_GPS::is_yaw_valid(uint8_t instance) const
     }
 
     // primary GPS configured for yaw but no data (i.e. yaw = 0)
-    float yaw_deg=0, yaw_accuracy_deg=0;
+    float yaw_deg = 0.0f, yaw_accuracy_deg = 0.0f;
     uint32_t yaw_time_ms;
     if (!gps_yaw_deg(primary_instance, yaw_deg, yaw_accuracy_deg, yaw_time_ms)) {
         return false; 
@@ -2110,19 +2112,10 @@ bool AP_GPS::is_yaw_valid(uint8_t instance) const
         return false;
     }
 
-    float raw_compass_heading = AP::ahrs().get_raw_compass_heading();
-    float heading_from_dcm = AP::ahrs().get_dcm_heading();
-    const float allowed_prearm_yaw_bias = MAX(MIN(_prearm_yaw_bias, 120), 10); // min & max yaw bias allowed is 10 & 120 deg. respectively
-    
-    if (!is_equal(raw_compass_heading, -1.0f)) {
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "(Compass vs. GPS) heading diff = %0.2f deg.", heading_diff(yaw_deg, raw_compass_heading));
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "(Compass vs. DCM) heading diff = %0.2f deg.", heading_diff(heading_from_dcm, raw_compass_heading));
-
-        if (abs(heading_diff(yaw_deg, raw_compass_heading)) <= allowed_prearm_yaw_bias) {
-            return true;
-        }
+    const float allowed_prearm_yaw_error = MAX(MIN(_prearm_yaw_error, 15), 0); // min & max yaw bias allowed is between 0 & 10 deg.
+    if (abs(heading_diff(yaw_deg, (float)AP::ahrs().yaw_sensor/100.0f )) <= allowed_prearm_yaw_error) {
+        return true;
     }
-
     return false;
 }
 
@@ -2224,7 +2217,7 @@ uint8_t AP_GPS::gps_failsafe_status(void) const
 }
 
 // check GNSS satellites and accuracy status
-void AP_GPS::check_gnss_stats(void)
+void AP_GPS::write_GNSS_stats(void)
 {
     uint64_t time_ms = AP_HAL::millis();
 
@@ -2233,16 +2226,15 @@ void AP_GPS::check_gnss_stats(void)
             if (drivers[i] != nullptr) {       
                 if (_type[i] == GPS_TYPE_NMEA || _type[i] == GPS_TYPE_HEMI || _type[i] == GPS_TYPE_ALLYSTAR) {
 
-                    AP::logger().Write( "GPI", "TimeUS, I, LatE, LngE, AltE, YawE, GP, GL, GA, BE, QZ, U1, U2", // getting this info from NMEA GNS & GST messages
-                        "s#mmmd-------",
-                        "F------------",
-                        "QBffffbbbbbbb",
+                    AP::logger().Write( "GPI", "TimeUS, I, LatE, LngE, AltE, GP, GL, GA, BE, QZ, U1, U2", // getting this info from NMEA GNS & GST messages
+                        "s#mmm-------",
+                        "F-----------",
+                        "QBfffbbbbbbb",
                         AP_HAL::micros64(),
                         i,
                         (float)drivers[i]->latitude_error,
                         (float)drivers[i]->longitude_error,
                         (float)drivers[i]->altitude_error,
-                        (float)drivers[i]->heading_error,
                         drivers[i]->constellation_status[0],
                         drivers[i]->constellation_status[1],
                         drivers[i]->constellation_status[2],

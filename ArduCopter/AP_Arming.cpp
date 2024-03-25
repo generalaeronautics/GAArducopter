@@ -658,7 +658,7 @@ bool AP_Arming_Copter::arm_checks(AP_Arming::Method method)
         return false;
     }
 
-    // check if GPS heading is valid (compare with compass heading)
+    // check if GPS heading is valid (compare with ATT heading)
     if (!AP_Arming::gps_yaw_check(true)) {
         return false;
     }
@@ -686,7 +686,7 @@ bool AP_Arming_Copter::arm_checks(AP_Arming::Method method)
         char buffer[MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN+1] {};
         uint8_t gps_primary = AP::gps().primary_sensor();
 
-        if (!AP::gps().gps_data_status(gps_primary,sizeof(buffer), buffer)) {
+        if (!AP::gps().gps_data_status(gps_primary, sizeof(buffer), buffer)) {
             GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "Warning: Arming Denied, Reason: GPS");
             check_failed(true, " GPS data check warning: %s",buffer);
 

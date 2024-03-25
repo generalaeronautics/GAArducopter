@@ -557,9 +557,9 @@ bool AP_Arming::gps_yaw_check(bool report)
 {
     const AP_GPS &gps = AP::gps();
     
-    //GPS heading compared with compass heading
+    //GPS heading compared with ATT heading
     if (!gps.is_yaw_valid()) {
-        check_failed(ARMING_CHECK_GPS, report, "GPS yaw is not valid");
+        check_failed(ARMING_CHECK_GPS, report, "Waiting for EKF Yaw convergence!");
         return false;
     }
 
