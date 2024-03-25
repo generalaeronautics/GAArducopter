@@ -53,7 +53,8 @@ bool AP_GPS_NMEA::read(void)
 
     uint32_t now = AP_HAL::millis();
     static uint32_t last_RAWDATA_request_ms = 0;
-    if (enable_RAWDATA_request && !_rawdata_requested && (now - last_RAWDATA_request_ms) > 80) {
+    const uint8_t RAWDATA_request_interval_ms = 55;
+    if (enable_RAWDATA_request && !_rawdata_requested && ((now - last_RAWDATA_request_ms) > RAWDATA_request_interval_ms)) {
         // RAWDATA request
         port->write((uint8_t)0x02); // start of request
         port->write((uint8_t)0x00);
@@ -66,7 +67,7 @@ bool AP_GPS_NMEA::read(void)
         port->write((uint8_t)0x03); // end of request
         last_RAWDATA_request_ms = now;
         _rawdata_requested = true;
-    } else if (_rawdata_requested && _sentence_type != _GPS_SENTENCE_RAWDATA && (now - last_RAWDATA_request_ms) > 240) {
+    } else if (_rawdata_requested && _sentence_type != _GPS_SENTENCE_RAWDATA && ((now - last_RAWDATA_request_ms) > (3*RAWDATA_request_interval_ms))) {
         // have been waiting too long for a RAWDATA response, 
         // therefore initiate a new request by resetting the flag to false
         _rawdata_requested = false;

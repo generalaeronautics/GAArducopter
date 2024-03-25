@@ -591,6 +591,7 @@ public:
     bool get_item(uint16_t index, mavlink_mission_item_int_t& result) const ;
     bool set_item(uint16_t index, mavlink_mission_item_int_t& source) ;
     int16_t _wayp_mask_val;  // mask value being used in WPNav logics 
+    uint8_t notify_flight_plan_received = 0; // to notify CC when the Flight plan is received (number of times)
 
 private:
     static AP_Mission *_singleton;

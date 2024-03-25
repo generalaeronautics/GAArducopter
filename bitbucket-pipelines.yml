@@ -28,7 +28,7 @@ definitions:
           - DEBIAN_FRONTEND=noninteractive apt install -y lsb-release tzdata git python3 sed python3-pip build-essential python3-future libtool autoconf pkg-config systemd gcc-arm-none-eabi p7zip-rar
           - lsb_release -a
           - echo "Updating submodules..."
-          - sed -i "s/url = https:\/\/bitbucket.org\/generalaeronautics\/mavlink_ga.git/url = https:\/\/$BITBUCKET_USERNAME:$BITBUCKET_APP_PASSWORD@bitbucket.org\/generalaeronautics\/mavlink_ga.git/g" .gitmodules
+          - sed -i "s/url = https:\/\/bitbucket.org\/general-aeronautics\/mavlink_ga.git/url = https:\/\/$BITBUCKET_USERNAME:$BITBUCKET_APP_PASSWORD@bitbucket.org\/general-aeronautics\/mavlink_ga.git/g" .gitmodules
           - git submodule update --init --recursive
           - echo "Editing python to python3 in waf & waf-light"
           - sed -i 's/python/python3/g' waf

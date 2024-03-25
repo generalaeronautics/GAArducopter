@@ -329,3 +329,18 @@ void GCS::notify_cc_that(char* instruct_id, char* instruct_val)
         c.notify_cc_that(instruct_id, instruct_val);
     }
 }
+
+// broadcast GA_PARAM message to CC/GCS and others
+void GCS::notify_that(char* instruct_id, char* instruct_val)
+{
+    for (uint8_t i=0; i<num_gcs(); i++) {
+        GCS_MAVLINK &c = *chan(i);
+        if (c.is_private()) {
+            continue;
+        }
+        if (!c.is_active()) {
+            continue;
+        }
+        c.notify_that(instruct_id, instruct_val);
+    }
+}

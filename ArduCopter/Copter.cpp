@@ -860,6 +860,11 @@ void Copter::toggle_gain_reduc()
 
 void Copter::one_hz_check()
 {
+    if (copter.mode_auto.mission.notify_flight_plan_received > 0) {
+        gcs().notify_that((char*)"FLIGHT_PLAN", (char*)"RECEIVED");
+        copter.mode_auto.mission.notify_flight_plan_received--;
+    }
+
     float wait_time = constrain_float(g2.auto_tkoff_spool_wait, 0.0f, 5.0f);
     if (!is_zero(wait_time - g2.auto_tkoff_spool_wait)) {
         // setting the parameter back within contraints if greater than the range defined
@@ -891,15 +896,56 @@ void Copter::one_hz_check()
         g2.gain_reduc_timeout_sec.set_and_save(gain_reduc_timeout_seconds);
     }
 
-    int16_t rfnd_glitch_ignore_alt_cm = constrain_int16(g2.rfnd_reject_glitch_alt_cm.get(), -1, 10000); // amount of rangefinder measurement change to be considered a glitch that will be ignored
-    if (rfnd_glitch_ignore_alt_cm >= 0) {
-        rfnd_glitch_ignore_alt_cm = constrain_int16(rfnd_glitch_ignore_alt_cm, 2000, 10000);
-    }
-    if (rfnd_glitch_ignore_alt_cm != (int16_t)g2.rfnd_reject_glitch_alt_cm.get()) {
+    int16_t check_val = 0;
+
+    check_val = constrain_int16(g2.ws_enable.get(), 0, 2); // enable well-snubber functionality
+    if (check_val != (int16_t)g2.ws_enable.get()) {
         // setting the parameter back within contraints if greater than the range defined
-        g2.rfnd_reject_glitch_alt_cm.set_and_notify(rfnd_glitch_ignore_alt_cm);
-        g2.rfnd_reject_glitch_alt_cm.set_and_save(rfnd_glitch_ignore_alt_cm);
+        g2.ws_enable.set_and_notify(check_val);
     }
+    well_snubber_enable = (uint8_t)g2.ws_enable;
+
+    check_val = constrain_int16(g2.pit_threshold.get(), 50, 3000); // well-snubber pit-detection's slope threshold
+    if (check_val != (int16_t)g2.pit_threshold.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.pit_threshold.set_and_notify(check_val);
+    }
+    ws_pit_slope_threshold = (uint16_t)g2.pit_threshold;
+
+    check_val = constrain_int16(g2.pit_hexit_threshold.get(), 100, 4000); // well-snubber pit horizontal-exit threshold
+    if (check_val != (int16_t)g2.pit_hexit_threshold.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.pit_hexit_threshold.set_and_notify(check_val);
+    }
+    ws_pit_hexit_threshold = (uint16_t)g2.pit_hexit_threshold;
+
+    check_val = constrain_int16(g2.pit_vexit_threshold.get(), 50, 1500); // well-snubber pit vertical-exit threshold
+    if (check_val != (int16_t)g2.pit_vexit_threshold.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.pit_vexit_threshold.set_and_notify(check_val);
+    }
+    ws_pit_vexit_threshold = (uint16_t)g2.pit_vexit_threshold;
+
+    check_val = constrain_int16(g2.obj_det_threshold.get(), 50, 3000); // well-snubber pit-detection's slope threshold
+    if (check_val != (int16_t)g2.obj_det_threshold.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.obj_det_threshold.set_and_notify(check_val);
+    }
+    ws_obj_threshold = (uint16_t)g2.obj_det_threshold;
+
+    check_val = constrain_int16(g2.obj_hexit_threshold.get(), 100, 4000); // well-snubber pit horizontal-exit threshold
+    if (check_val != (int16_t)g2.obj_hexit_threshold.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.obj_hexit_threshold.set_and_notify(check_val);
+    }
+    ws_obj_hexit_threshold = (uint16_t)g2.obj_hexit_threshold;
+
+    check_val = constrain_int16(g2.obj_vexit_threshold.get(), 50, 1500); // well-snubber pit vertical-exit threshold
+    if (check_val != (int16_t)g2.obj_vexit_threshold.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.obj_vexit_threshold.set_and_notify(check_val);
+    }
+    ws_obj_vexit_threshold = (uint16_t)g2.obj_vexit_threshold;
 
     int16_t terrain_undul_var = constrain_int16(g2.land_consider_local_Terr_und.get(), -1, 10000);; // local terrain undulations/variations wrt home
     if (terrain_undul_var != (int16_t)g2.land_consider_local_Terr_und.get()) {

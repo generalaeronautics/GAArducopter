@@ -1674,6 +1674,11 @@ void GCS_MAVLINK::notify_cc_that(char* instruct_id, char* instruct_val)
     mavlink_msg_ga_param_send(chan, CC_SYS_ID, CC_COMP_ID, instruct_id, instruct_val);
 }
 
+void GCS_MAVLINK::notify_that(char* instruct_id, char* instruct_val)
+{
+    mavlink_msg_ga_param_send(chan, 0, 0, instruct_id, instruct_val);
+}
+
 void GCS_MAVLINK::send_rc_channels_raw() const
 {
     // for mavlink1 send RC_CHANNELS_RAW, for compatibility with OSD

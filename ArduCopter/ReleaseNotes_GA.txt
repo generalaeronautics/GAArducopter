@@ -9,6 +9,30 @@ This document includes highlights of custom changes done over and above 4.1.1 fo
 ============================================================================================================
 
 
+GA Copter 4.1.1 v13
+------------------------------------------------------------------------------------------------------------
+Functionality:
+1. "I-gain delimiting at take-off" logic completely revised to improve robustness (revision cause: NRA24 hardware)
+2. Rejecting/Mitigating NRA24 glitches on-ground
+3. Logging GNSS convergence info (i.e NMEA GST & GNS messages) under "GPI" (enabled by setting GPS_BD992_MSG_EN = 2)
+4. During Surface_offset reset (post-Glitch) in Loiter/AltHold mode, the offset is minimum-limited to 1m AGL. 
+	So that glitches don't result in a 0/-ve surface_offset reset, which can eventually result in a crash.
+5. While logging (wherever applicable) , changed the naming from XYZ-axes to NED-axes, respectively for conformity.
+
+Parameters:
+1. Added:
+	 Common: WELL_PIT_THRESH -> 15 (this param will be used in later firmware version, but not in v13)
+2. Modified: 
+		 V2: GPS_BD992_MSG_EN -> 2
+		 1i: GPS_GNSS_MODE -> 111
+		 	 ARMING_CHECK -> 1111524
+		 	 GPS_HDOP_GOOD -> 85
+		 	 GPS_SBAS_MODE -> 1
+3. Removed:
+		 1i: COMPASS_EXTERN..
+		 	 COMPASS_PRIO....
+
+
 GA Copter 4.1.1 v12
 ------------------------------------------------------------------------------------------------------------
 Functionality:
@@ -46,6 +70,8 @@ Parameters:
 		 1i: AUTO_TKOFF_WAIT -> 4
 3. Re-tuned V2 system gains
 4. Reverted back V1 system gains (to that of v10 values)
+5. Modified: 
+	 Common: MIS_WAYP_REP_OPT -> 0
 
 
 GA Copter 4.1.1 v11
