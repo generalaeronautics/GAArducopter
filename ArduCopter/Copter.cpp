@@ -864,18 +864,21 @@ void Copter::one_hz_check()
     if (!is_zero(wait_time - g2.auto_tkoff_spool_wait)) {
         // setting the parameter back within contraints if greater than the range defined
         g2.auto_tkoff_spool_wait.set_and_notify(wait_time);
+        g2.auto_tkoff_spool_wait.set_and_save(wait_time);
     }
 
     int16_t en_tkoff_gain_reduc = constrain_int16(g2.enable_tkoff_gains_reduc.get(), 0, 1); // enable limiting attitude controller's I-gain during take-off
     if (en_tkoff_gain_reduc != (int16_t)g2.enable_tkoff_gains_reduc.get()) {
         // setting the parameter back within contraints if greater than the range defined
         g2.enable_tkoff_gains_reduc.set_and_notify(en_tkoff_gain_reduc);
+        g2.enable_tkoff_gains_reduc.set_and_save(en_tkoff_gain_reduc);
     }
 
     int16_t gain_reduc_altmax_cm = constrain_int16(g2.gain_reduc_alt_max_cm.get(), 10, 200); // altitude till which the I-gain is limited after take-off
     if (gain_reduc_altmax_cm != (int16_t)g2.gain_reduc_alt_max_cm.get()) {
         // setting the parameter back within contraints if greater than the range defined
         g2.gain_reduc_alt_max_cm.set_and_notify(gain_reduc_altmax_cm);
+        g2.gain_reduc_alt_max_cm.set_and_save(gain_reduc_altmax_cm);
     }
 
     int16_t gain_reduc_timeout_seconds = constrain_int16(g2.gain_reduc_timeout_sec.get(), -1, 90); // timeout duration after which the I-gain is de-limited since NOT_LANDED status
@@ -885,6 +888,7 @@ void Copter::one_hz_check()
     if (gain_reduc_timeout_seconds != (int16_t)g2.gain_reduc_timeout_sec.get()) {
         // setting the parameter back within contraints if greater than the range defined
         g2.gain_reduc_timeout_sec.set_and_notify(gain_reduc_timeout_seconds);
+        g2.gain_reduc_timeout_sec.set_and_save(gain_reduc_timeout_seconds);
     }
 
     int16_t rfnd_glitch_ignore_alt_cm = constrain_int16(g2.rfnd_reject_glitch_alt_cm.get(), -1, 10000); // amount of rangefinder measurement change to be considered a glitch that will be ignored
@@ -894,5 +898,13 @@ void Copter::one_hz_check()
     if (rfnd_glitch_ignore_alt_cm != (int16_t)g2.rfnd_reject_glitch_alt_cm.get()) {
         // setting the parameter back within contraints if greater than the range defined
         g2.rfnd_reject_glitch_alt_cm.set_and_notify(rfnd_glitch_ignore_alt_cm);
+        g2.rfnd_reject_glitch_alt_cm.set_and_save(rfnd_glitch_ignore_alt_cm);
     }
+
+    int16_t terrain_undul_var = constrain_int16(g2.land_consider_local_Terr_und.get(), -1, 10000);; // local terrain undulations/variations wrt home
+    if (terrain_undul_var != (int16_t)g2.land_consider_local_Terr_und.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.land_consider_local_Terr_und.set_and_notify(terrain_undul_var);
+        g2.land_consider_local_Terr_und.set_and_save(terrain_undul_var);
+    } 
 }
