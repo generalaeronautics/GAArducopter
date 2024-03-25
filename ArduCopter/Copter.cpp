@@ -865,6 +865,9 @@ void Copter::one_hz_check()
         copter.mode_auto.mission.notify_flight_plan_received--;
     }
 
+
+
+    // Param setup within constraints? checks
     float wait_time = constrain_float(g2.auto_tkoff_spool_wait, 0.0f, 5.0f);
     if (!is_zero(wait_time - g2.auto_tkoff_spool_wait)) {
         // setting the parameter back within contraints if greater than the range defined
@@ -872,31 +875,31 @@ void Copter::one_hz_check()
         g2.auto_tkoff_spool_wait.set_and_save(wait_time);
     }
 
-    int16_t en_tkoff_gain_reduc = constrain_int16(g2.enable_tkoff_gains_reduc.get(), 0, 1); // enable limiting attitude controller's I-gain during take-off
-    if (en_tkoff_gain_reduc != (int16_t)g2.enable_tkoff_gains_reduc.get()) {
-        // setting the parameter back within contraints if greater than the range defined
-        g2.enable_tkoff_gains_reduc.set_and_notify(en_tkoff_gain_reduc);
-        g2.enable_tkoff_gains_reduc.set_and_save(en_tkoff_gain_reduc);
-    }
-
-    int16_t gain_reduc_altmax_cm = constrain_int16(g2.gain_reduc_alt_max_cm.get(), 10, 200); // altitude till which the I-gain is limited after take-off
-    if (gain_reduc_altmax_cm != (int16_t)g2.gain_reduc_alt_max_cm.get()) {
-        // setting the parameter back within contraints if greater than the range defined
-        g2.gain_reduc_alt_max_cm.set_and_notify(gain_reduc_altmax_cm);
-        g2.gain_reduc_alt_max_cm.set_and_save(gain_reduc_altmax_cm);
-    }
-
-    int16_t gain_reduc_timeout_seconds = constrain_int16(g2.gain_reduc_timeout_sec.get(), -1, 90); // timeout duration after which the I-gain is de-limited since NOT_LANDED status
-    if (gain_reduc_timeout_seconds >= 0) {
-        gain_reduc_timeout_seconds = constrain_int16(gain_reduc_timeout_seconds, 10, 90);
-    }
-    if (gain_reduc_timeout_seconds != (int16_t)g2.gain_reduc_timeout_sec.get()) {
-        // setting the parameter back within contraints if greater than the range defined
-        g2.gain_reduc_timeout_sec.set_and_notify(gain_reduc_timeout_seconds);
-        g2.gain_reduc_timeout_sec.set_and_save(gain_reduc_timeout_seconds);
-    }
-
     int16_t check_val = 0;
+
+    check_val = constrain_int16(g2.enable_tkoff_gains_reduc.get(), 0, 1); // enable limiting attitude controller's I-gain during take-off
+    if (check_val != (int16_t)g2.enable_tkoff_gains_reduc.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.enable_tkoff_gains_reduc.set_and_notify(check_val);
+        g2.enable_tkoff_gains_reduc.set_and_save(check_val);
+    }
+
+    check_val = constrain_int16(g2.gain_reduc_alt_max_cm.get(), 10, 200); // altitude till which the I-gain is limited after take-off
+    if (check_val != (int16_t)g2.gain_reduc_alt_max_cm.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.gain_reduc_alt_max_cm.set_and_notify(check_val);
+        g2.gain_reduc_alt_max_cm.set_and_save(check_val);
+    }
+
+    check_val = constrain_int16(g2.gain_reduc_timeout_sec.get(), -1, 90); // timeout duration after which the I-gain is de-limited since NOT_LANDED status
+    if (check_val >= 0) {
+        check_val = constrain_int16(check_val, 10, 90);
+    }
+    if (check_val != (int16_t)g2.gain_reduc_timeout_sec.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.gain_reduc_timeout_sec.set_and_notify(check_val);
+        g2.gain_reduc_timeout_sec.set_and_save(check_val);
+    }
 
     check_val = constrain_int16(g2.ws_enable.get(), 0, 2); // enable well-snubber functionality
     if (check_val != (int16_t)g2.ws_enable.get()) {
