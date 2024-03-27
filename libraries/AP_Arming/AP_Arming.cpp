@@ -126,7 +126,7 @@ const AP_Param::GroupInfo AP_Arming::var_info[] = {
     // @User: Standard
     AP_GROUPINFO("CHECK",        8,     AP_Arming,  checks_to_perform,       ARMING_CHECK_ALL),
 
-    // @Param: CHECK_GPS_STATUS
+    // @Param: CHECK_RTX
     // @DisplayName: Arm Checks to Perform for GPS Status
     // @Description: Checks GPS Status prior to arming motor. This arming checks verifies whether the GPS status (provided GPS-lock arming check is enabled) is atleast the specified value before arming the vehicle.
     // @Values: 0:Disabled, 4:Waits for 3D-DGPS, 5:Waits for RTK float, 6:Waits for RTK fix
