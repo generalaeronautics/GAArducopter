@@ -1,4 +1,4 @@
-Title:		Release notes for FCS Release of 4.1.1
+Title:		Release notes for FCS Releases with Copter-4.1.1 base
 Created By:	Aravind Vigneshwar, Sachchit
 
 ============================================================================================================
@@ -7,6 +7,65 @@ This FCS build is based on the ArduCopter 4.1.1 release. Release notes for the s
 This document includes highlights of custom changes done over and above 4.1.1 for specific GA functionality.
 
 ============================================================================================================
+
+
+GA Copter 4.1.1 v14
+------------------------------------------------------------------------------------------------------------
+Functionality:
+1. Added GPS vs. ATT Yaw Pre-arm check. This compares the error between GPS and ATT Yaw before arming the system.
+	The allowed angle difference between these two values is determined by the "GPS_YAW_ERR_ARM" parameter. 
+	This parameter replaces the redundant/unused GPS_ARM_YAW_BIAS parameter.
+	"GPS_YAW_ERR_ARM" : =-1 disables the check; >=0 enables the check
+						 Range is [0, 15]degrees.
+2. The GNSS-status check for RTX is now separated out from GPS-lock Arming check. This is now controlled using 
+	"ARMING_CHECK_RTX" parameter, which determines the minimum GNSS status that the system requires to arm.
+	"ARMING_CHECK_RTX" : <=3 or >=6 disables the check; >3 & <6 enables the check
+						 Range is [0, 6].
+		Note: "ARMING_CHECK_RTX" is still enabled using GPS-lock Arming check. The control given using this
+			  parameter is that of GNSS-status check (which was earlier checking only for Status-5 i.e. RTK float).
+3. Removed "YawE" from GPI logging, as it had no practical use.
+4. Increased the BD992 velocity data request frequency (from ~9Hz to ~16Hz).
+5. The delay between CC_VERSION, UUID, Drone_ID, Battery_ID and Name, CC_UTC and other requests to CC has been
+	reduced to 250ms (from 300ms).
+6. Added Well Snubber/Avoid functionality, which will detect Wells and avoids descending into them. 
+		Note: Functionality is disabled in this version (Final testing pending).
+7. Following (unused) parameters were renamed,
+	a. "SYS_INFO_1" is now renamed as "SYS_PARM_FWVER", which is now used to store the Firmware version the 
+		current param setup	belong to. "
+	b. "SYS_INFO_2" is now renamed as "SYS_INFO" and still remains unused.
+8. Following MAVLink messages are added (in the MAVLink submodule currently linked to GA’s MAVLink repo):
+	a. Message ID = 7011; Name = GA_GOTO_CMD
+	b. Message ID = 7012; Name = GA_OBS_SNS
+	c. Message ID = 8000; Name = FCS_LOG_DATA_FORMAT
+	d. Message ID = 8001; Name = FCS_LOG_DATA
+	e. Message ID = 8002; Name = FCS_LOG_DATA_FLAGS
+	f. Message ID = 8003; Name = FCS_LOG_DATA_SYNC
+9. Other minor fixes and also modifications to bring in code uniformity.
+
+Parameters:
+1. Added:
+	 Common: WS_ENABLE -> 0
+			 WS_OBJ_DET_HGT -> 150
+			 WS_OBJ_EXT_H_THR -> 1100
+			 WS_OBJ_EXT_V_THR -> 100
+			 WS_PIT_DET_SLOPE -> 300
+			 WS_PIT_EXT_H_THR -> 1600
+			 WS_PIT_EXT_V_THR -> 150
+			 SYS_PARM_FWVER -> 14
+			 SYS_INFO -> 0
+	V1 & V2: ARMING_CHECK_RTX -> 5
+			 GPS_YAW_ERR_ARM -> 3
+		 1i: ARMING_CHECK_RTX -> 0
+		 	 GPS_YAW_ERR_ARM -> -1
+2. Modified: 
+		 1i: LOIT_SPEED -> 600
+		 	 RTL_SPEED -> 600
+		 	 WPNAV_SPEED -> 600
+		 	 ARMING_CHECK -> 1111528
+3. Removed:
+	 Common: GPS_ARM_YAW_BIAS
+	 		 SYS_INFO_1
+			 SYS_INFO_2
 
 
 GA Copter 4.1.1 v13
@@ -50,6 +109,11 @@ Functionality:
 7. Barometric altitude data processing improvements (its current performance is similar to that of RFNDAlt)
 8. Auto mission cornering (S-curve) improvements (from Copter-4.1.1)
 9. Minor Bugfixes (from Copter-4.1.1)
+10. Following MAVLink messages are added (in the MAVLink submodule currently linked to GA’s MAVLink repo):
+	a. Message ID = 7007; Name = BOUNDARY_COUNT
+	b. Message ID = 7008; Name = BOUNDARY_REQUEST_INT
+	c. Message ID = 7009; Name = BOUNDARY_ITEM_INT
+	d. Message ID = 7010; Name = BOUNDARY_ACK
 
 Controls:
 1. Fixed Auto/Guided mode bug: 	If Takeoff command is setup in TERRAIN frame and the current Alt with repect to origin is more than 1m,
