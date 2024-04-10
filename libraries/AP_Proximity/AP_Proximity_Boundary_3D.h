@@ -17,6 +17,7 @@
 
 #include "AP_Proximity.h"
 
+
 #if HAL_PROXIMITY_ENABLED
 
 #include <Filter/LowPassFilter.h>
@@ -85,6 +86,12 @@ public:
 
     // check if a face has valid distance even if it was updated a long time back
     void check_face_timeout();
+    uint32_t _delay;
+    void set_obstacle_distance_message_delay(uint32_t);
+
+    uint32_t get_obstacle_distance_message_delay(){
+              
+        return _delay;}
 
     // get distance for a face.  returns true on success and fills in distance argument with distance in meters
     bool get_distance(const Face &face, float &distance) const;

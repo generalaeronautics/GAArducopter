@@ -16,6 +16,7 @@
 
 #include "AP_Proximity.h"
 
+
 #if HAL_PROXIMITY_ENABLED
 #include <AP_HAL/AP_HAL.h>
 #include <AP_Common/AP_Common.h>
@@ -54,6 +55,10 @@ public:
 
     // get total number of obstacles, used in GPS based Simple Avoidance
     uint8_t get_obstacle_count() { return boundary.get_obstacle_count(); }
+
+    uint32_t get_obstacle_distance_message_delay(){
+  
+        return boundary.get_obstacle_distance_message_delay();}
     
     // get vector to obstacle based on obstacle_num passed, used in GPS based Simple Avoidance
     bool get_obstacle(uint8_t obstacle_num, Vector3f& vec_to_obstacle) const { return boundary.get_obstacle(obstacle_num, vec_to_obstacle); }

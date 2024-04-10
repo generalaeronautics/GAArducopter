@@ -15,6 +15,8 @@
 
 #include "AP_Proximity_Boundary_3D.h"
 
+#include <iostream>
+
 #if HAL_PROXIMITY_ENABLED
 #include "AP_Proximity_Backend.h"
 
@@ -40,6 +42,9 @@ void AP_Proximity_Boundary_3D::init()
             _boundary_points[layer][sector] = _sector_edge_vector[layer][sector] * PROXIMITY_BOUNDARY_DIST_DEFAULT;
         }
     }
+}
+void AP_Proximity_Boundary_3D::set_obstacle_distance_message_delay(uint32_t delay)
+{_delay = static_cast<uint32_t>(delay);
 }
 
 // returns face corresponding to the provided yaw and (optionally) pitch

@@ -139,6 +139,15 @@ void AP_Proximity_MAV::handle_obstacle_distance_msg(const mavlink_message_t &msg
     _distance_min = packet.min_distance * 0.01f;
     _distance_max = packet.max_distance * 0.01f;
     _last_update_ms = AP_HAL::millis();
+    if (AP_HAL::millis()>(packet.time_usec))  {
+    _delay = static_cast<uint32_t>(AP_HAL::millis()-(packet.time_usec));}
+    else {
+        _delay = 0;
+}
+    boundary.set_obstacle_distance_message_delay(_delay);
+
+
+    
 
     // get user configured yaw correction from front end
     const float param_yaw_offset = constrain_float(frontend.get_yaw_correction(state.instance), -360.0f, +360.0f);
