@@ -14,6 +14,10 @@
  */
 
 #include "AP_Proximity_MAV.h"
+#include <limits>
+
+
+
 
 #if HAL_PROXIMITY_ENABLED
 #include <AP_HAL/AP_HAL.h>
@@ -139,11 +143,23 @@ void AP_Proximity_MAV::handle_obstacle_distance_msg(const mavlink_message_t &msg
     _distance_min = packet.min_distance * 0.01f;
     _distance_max = packet.max_distance * 0.01f;
     _last_update_ms = AP_HAL::millis();
-    if (AP_HAL::millis()>(packet.time_usec))  {
-    _delay = static_cast<uint32_t>(AP_HAL::millis()-(packet.time_usec));}
-    else {
-        _delay = 0;
-}
+
+    int int_min = std::numeric_limits<int>::min();
+    int int_max = std::numeric_limits<int>::max();
+
+    // Perform the floating-point calculation
+    double float_result = (float(AP_HAL::micros64()) - float(packet.time_usec)) / 1000;
+
+    // Check if the floating-point result is within the range of int
+    if (float_result >= int_min && float_result <= int_max) {
+        // Convert the floating-point value to int
+        _delay = static_cast<int>(float_result);
+
+    } else {
+        // Handle the case where the floating-point value is out of range
+        _delay = int_max;}
+
+
     boundary.set_obstacle_distance_message_delay(_delay);
 
 

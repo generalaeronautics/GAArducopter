@@ -86,10 +86,10 @@ public:
 
     // check if a face has valid distance even if it was updated a long time back
     void check_face_timeout();
-    uint32_t _delay;
-    void set_obstacle_distance_message_delay(uint32_t);
+    int _delay;
+    void set_obstacle_distance_message_delay(int delay);
 
-    uint32_t get_obstacle_distance_message_delay(){
+    int get_obstacle_distance_message_delay(){
               
         return _delay;}
 

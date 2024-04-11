@@ -43,8 +43,8 @@ void AP_Proximity_Boundary_3D::init()
         }
     }
 }
-void AP_Proximity_Boundary_3D::set_obstacle_distance_message_delay(uint32_t delay)
-{_delay = static_cast<uint32_t>(delay);
+void AP_Proximity_Boundary_3D::set_obstacle_distance_message_delay(int delay)
+{_delay = delay;
 }
 
 // returns face corresponding to the provided yaw and (optionally) pitch

@@ -12,6 +12,7 @@
 #include "LoggerMessageWriter.h"
 
 
+
 extern const AP_HAL::HAL& hal;
 
 
@@ -461,7 +462,10 @@ void AP_Logger::Write_Proximity(AP_Proximity &proximity)
         return;
     }
 
-    uint32_t _delay = proximity.get_obstacle_distance_message_delay();
+    
+    int _delay = proximity.get_obstacle_distance_message_delay();
+
+    
     AP_Proximity::Proximity_Distance_Array dist_array{}; // raw distances stored here
     AP_Proximity::Proximity_Distance_Array filt_dist_array{}; //filtered distances stored here
     for (uint8_t i = 0; i < proximity.get_num_layers(); i++) {
@@ -474,6 +478,8 @@ void AP_Logger::Write_Proximity(AP_Proximity &proximity)
         if (!proximity.get_upward_distance(dist_up)) {
             dist_up = 0.0f;
         }
+
+    
 
         float closest_ang = 0.0f;
         float closest_dist = 0.0f;
@@ -495,7 +501,7 @@ void AP_Logger::Write_Proximity(AP_Proximity &proximity)
                 closest_angle   : closest_ang,
                 closest_dist    : closest_dist
         };
-
+        
         
         WriteBlock(&pkt_proximity, sizeof(pkt_proximity));
        
