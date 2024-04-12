@@ -1126,7 +1126,7 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @Description: System Info
     AP_GROUPINFO("SYS_INFO", 54, ParametersG2, sys_info, 0), 
 
-    // @Param: SYS_TST_FETR
+    // @Param: SYS_TST_FTR
     // @DisplayName: Bitmask to enable test features
     // @Description: Enable Test Features
     AP_GROUPINFO("SYS_TST_FTR", 55, ParametersG2, sys_test_feature, 0),
@@ -1175,7 +1175,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @Range: 50 3000
     // @Increment: 1
     // @User: Advanced
-    AP_GROUPINFO("WS_PIT_DET_SLOPE", 2, ParametersG2, pit_threshold, 300),
+    AP_GROUPINFO("WS_PIT_DET_SLOPE", 2, ParametersG2, pit_threshold, 0),
 
     // @Param: WS_PIT_EXT_H_THR
     // @DisplayName: Maximum expected diameter of the Well
@@ -1183,7 +1183,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @Range: 100 4000
     // @Increment: 1
     // @User: Advanced
-    AP_GROUPINFO("WS_PIT_EXT_H_THR", 3, ParametersG2, pit_hexit_threshold, 1600),
+    AP_GROUPINFO("WS_PIT_EXT_H_THR", 3, ParametersG2, pit_hexit_threshold, 0),
 
     // @Param: WS_PIT_EXT_V_THR
     // @DisplayName: Expected delta variation in Terrain altitude during the Well-exit, with respect to Well-entry point
@@ -1191,7 +1191,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @Range: 50 1500
     // @Increment: 1
     // @User: Advanced
-    AP_GROUPINFO("WS_PIT_EXT_V_THR", 4, ParametersG2, pit_vexit_threshold, 150),
+    AP_GROUPINFO("WS_PIT_EXT_V_THR", 4, ParametersG2, pit_vexit_threshold, 0),
 
     // @Param: WS_OBJ_DET_HGT
     // @DisplayName: The terrain height change threshold, exceeding which it will be identified as a object other than well to be discarded.
@@ -1199,7 +1199,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @Range: 50 3000
     // @Increment: 1
     // @User: Advanced
-    AP_GROUPINFO("WS_OBJ_DET_HGT", 5, ParametersG2, obj_det_threshold, 150),
+    AP_GROUPINFO("WS_OBJ_DET_HGT", 5, ParametersG2, obj_det_threshold, 0),
 
     // @Param: WS_OBJ_EXT_H_THR
     // @DisplayName: Maximum expected length of the object
@@ -1207,7 +1207,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @Range: 100 4000
     // @Increment: 1
     // @User: Advanced
-    AP_GROUPINFO("WS_OBJ_EXT_H_THR", 6, ParametersG2, obj_hexit_threshold, 1000),
+    AP_GROUPINFO("WS_OBJ_EXT_H_THR", 6, ParametersG2, obj_hexit_threshold, 0),
 
     // @Param: WS_OBJ_EXT_V_THR
     // @DisplayName: Expected delta variation in Terrain altitude during the Object-exit, with respect to Object-entry point
@@ -1215,7 +1215,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @Range: 50 1500
     // @Increment: 1
     // @User: Advanced
-    AP_GROUPINFO("WS_OBJ_EXT_V_THR", 7, ParametersG2, obj_vexit_threshold, 100),
+    AP_GROUPINFO("WS_OBJ_EXT_V_THR", 7, ParametersG2, obj_vexit_threshold, 0),
 
     // @Param: LOG_ROTATION_NUM
     // @DisplayName: Whether to enable the Log Rotation code, and if enabled what is max number of logs to keep
