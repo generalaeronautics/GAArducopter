@@ -1217,13 +1217,13 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     AP_GROUPINFO("WS_OBJ_EXT_V_THR", 7, ParametersG2, obj_vexit_threshold, 0),
 
-    // @Param: LOG_ROTATION_NUM
+    // @Param: LOG_ROTATION_LIM
     // @DisplayName: Whether to enable the Log Rotation code, and if enabled what is max number of logs to keep
     // @Description: Whether to enable the Log Rotation code, and if enabled what is max number of logs to keep. (-1: Disable; Min:10; Max:90)
     // @Range: 10 90 (-1: Disable)
     // @Increment: 1
     // @User: Advanced    
-    AP_GROUPINFO("LOG_ROTATION_NUM", 8, ParametersG2, log_rotation_num, -1),
+    AP_GROUPINFO("LOG_ROTATION_LIM", 8, ParametersG2, log_rotation_num, -1),
 
     AP_GROUPEND
 };
