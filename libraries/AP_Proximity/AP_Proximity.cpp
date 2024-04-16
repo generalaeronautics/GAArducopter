@@ -391,7 +391,7 @@ uint8_t AP_Proximity::get_num_layers() const
 
 
 // get number of layers.
-uint32_t AP_Proximity::get_obstacle_distance_message_delay() 
+float AP_Proximity::get_obstacle_distance_message_delay() 
 {   
     if (!valid_instance(primary_instance)) {
         return 0;

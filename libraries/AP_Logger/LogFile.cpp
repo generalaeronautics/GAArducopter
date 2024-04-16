@@ -13,6 +13,8 @@
 
 
 
+
+
 extern const AP_HAL::HAL& hal;
 
 
@@ -463,7 +465,7 @@ void AP_Logger::Write_Proximity(AP_Proximity &proximity)
     }
 
     
-    int _delay = proximity.get_obstacle_distance_message_delay();
+    float _delay = proximity.get_obstacle_distance_message_delay();
 
     
     AP_Proximity::Proximity_Distance_Array dist_array{}; // raw distances stored here
@@ -497,7 +499,7 @@ void AP_Logger::Write_Proximity(AP_Proximity &proximity)
                 dist225         : filt_dist_array.distance[5],
                 dist270         : filt_dist_array.distance[6],
                 dist315         : filt_dist_array.distance[7],
-                distup          : static_cast<float>(_delay),
+                distup          : _delay,
                 closest_angle   : closest_ang,
                 closest_dist    : closest_dist
         };
@@ -505,7 +507,7 @@ void AP_Logger::Write_Proximity(AP_Proximity &proximity)
         
         WriteBlock(&pkt_proximity, sizeof(pkt_proximity));
        
-
+        
         if (proximity.get_raw_log_enable()) {
             const struct log_Proximity_raw pkt_proximity_raw{
                 LOG_PACKET_HEADER_INIT(LOG_RAW_PROXIMITY_MSG),
@@ -522,7 +524,9 @@ void AP_Logger::Write_Proximity(AP_Proximity &proximity)
             };
             WriteBlock(&pkt_proximity_raw, sizeof(pkt_proximity_raw));
         }
+        
     }
+
 }
 #endif
 

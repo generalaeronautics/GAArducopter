@@ -36,7 +36,7 @@ private:
    AP_Proximity_Temp_Boundary temp_boundary;
 
     // horizontal distance support
-    int _delay;
+    float _delay;
     uint32_t _last_update_ms;   // system time of last mavlink message received
     uint32_t _last_msg_update_timestamp_ms;   // last stored mavlink message timestamp
     float _distance_max;        // max range of sensor in meters
