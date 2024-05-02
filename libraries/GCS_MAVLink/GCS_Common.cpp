@@ -853,7 +853,7 @@ ap_message GCS_MAVLINK::mavlink_id_to_ap_message_id(const uint32_t mavlink_id) c
         { MAVLINK_MSG_ID_WINCH_STATUS,          MSG_WINCH_STATUS},
         { MAVLINK_MSG_ID_ESC_TELEMETRY_1_TO_4,  MSG_ESC_TELEMETRY},
         { MAVLINK_MSG_ID_WATER_DEPTH,           MSG_WATER_DEPTH},
-        { MAVLINK_MSG_ID_OBSTACLE_MSG_DELAY,           MSG_OBSTACLE_MSG_DELAY},
+        { MAVLINK_MSG_ID_OBSTACLE_MSG_DELAY,    MSG_OBSTACLE_MSG_DELAY},
             };
 
     for (uint8_t i=0; i<ARRAY_SIZE(map); i++) {
@@ -4967,14 +4967,13 @@ void GCS_MAVLINK::send_obstacle_msg_delay() const
     AP_Proximity *proximity = AP_Proximity::get_singleton();
     if (proximity == nullptr) {
         return; // this is wrong, but pretend we sent data and don't requeue
-    }
-    else{        
+    } else {
         float _delay = proximity->get_obstacle_distance_message_delay();
         mavlink_msg_obstacle_msg_delay_send(
-        chan,
-        AP_HAL::millis(),   // time since system boot TODO: take time of measurement
-        _delay);       
-        }
+                chan,
+                AP_HAL::millis(),   // time since system boot TODO: take time of measurement
+                _delay);       
+    }
 #endif
 }
 
