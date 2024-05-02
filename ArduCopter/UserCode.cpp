@@ -14,6 +14,8 @@
 
 AP_HAL::UARTDriver *ptr;
 #define HAL_BOARD_LOG_DIRECTORY "/APM/LOGS"
+#define RENAME_LOG_FILES 0
+
 const char *lastLog = "/APM/LOGS/LASTLOG.TXT";
 static THD_WORKING_AREA(sdCardReaderThread, 1024);
 static void cardReaderThread(void *arg);
@@ -36,17 +38,13 @@ static bool file_exists(const char *filename)
 }
 
 static THD_FUNCTION(cardReaderThread, arg) {
-    struct dirent *de;
     int fd = -1;
     static uint8_t writeBuff[RESP_BUF_SIZE];
     int nFileNo = 0;
     char *pEnd;
     static char oldFile[24];
-    static char newFile[24];
     static char oldTXTFile[24];
-    static char newTXTFile[24];
 
-    auto *d = AP::FS().opendir(HAL_BOARD_LOG_DIRECTORY);
     fd = AP::FS().open(lastLog, O_RDWR);
     if (fd < -1) {
         printf("Failed to open the logfile\r\n");
@@ -57,10 +55,12 @@ static THD_FUNCTION(cardReaderThread, arg) {
         printf("Not able to read file\r\n");
     }
     nFileNo = strtol((const char*)writeBuff, &pEnd, 10);
+    memset(writeBuff, 0, sizeof(writeBuff));
     printf("File Number = %d\r\n", nFileNo);
 	AP::FS().close(fd);
 
     if (nFileNo >= nFileMax) {
+        // deleting the older files, and keeping only the latest (nFileMax-1) no. of files
         for (uint16_t n = 1; n <= (nFileNo-nFileMax+1); n++) {	
 			memset(oldFile, 0, sizeof(oldFile));
             memset(oldTXTFile, 0, sizeof(oldTXTFile));
@@ -80,9 +80,13 @@ static THD_FUNCTION(cardReaderThread, arg) {
                 chThdSleepMilliseconds(1);
             }
 		}
-
         chThdSleepMilliseconds(200);
 
+
+#if RENAME_LOG_FILES
+        // Renaming the files in-order, starting from 1
+        static char newFile[24];
+        static char newTXTFile[24];
 		uint8_t file_no = 1;
         for (uint16_t n = (nFileNo-nFileMax+2); n <= nFileNo; n++) {
             memset(newFile, 0, sizeof(newFile));
@@ -113,23 +117,24 @@ static THD_FUNCTION(cardReaderThread, arg) {
             chThdSleepMilliseconds(1);
         }
 
-        memset(writeBuff, 0, sizeof(writeBuff));
-
         printf("Resetting the file number in LASTLOG.TXT\r\n");
 		fd = AP::FS().open(lastLog, O_WRONLY|O_CREAT);
 		char lastLogFile[30];
 		snprintf(lastLogFile, sizeof(lastLogFile), "%u\r\n", (file_no-1));
 		AP::FS().write(fd, lastLogFile, strlen(lastLogFile));
         AP::FS().close(fd);
+#endif
     }
 
-    while (true) {
-        chThdSleepMilliseconds(50);
-        for (de = AP::FS().readdir(d); de; de = AP::FS().readdir(d)) {
-            printf("Filename = %s\r\n", (char*)de->d_name);
-        }
-        chThdSleepMilliseconds(200);
-    }
+    // struct dirent *de;
+    // auto *d = AP::FS().opendir(HAL_BOARD_LOG_DIRECTORY);
+    // while (true) {
+    //     chThdSleepMilliseconds(50);
+    //     for (de = AP::FS().readdir(d); de; de = AP::FS().readdir(d)) {
+    //         printf("Filename = %s\r\n", (char*)de->d_name);
+    //     }
+    //     chThdSleepMilliseconds(200);
+    // }
 }
 #endif
 
