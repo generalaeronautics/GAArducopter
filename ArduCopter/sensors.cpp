@@ -382,6 +382,7 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
                                 well_terr = prev_actual_terr;
                             }
                             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well detected");
+                            // gcs().notify_cc_that((char*)"WELL_FUNCTION", (char*)"DETECTED");
                         }
                     } else {
                         // well_salt = ws_ref.rfnd_alt;
@@ -392,11 +393,13 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
                     if (del_dist_since_well >= ws_pit_hexit_threshold) {
                         well_detected = false;
                         GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well exited (h)");
+                        // gcs().notify_cc_that((char*)"WELL_FUNCTION", (char*)"EXITED");
                     }
                     float act_terr_diff = actual_terr - well_terr;
                     if ((abs(act_terr_diff) <= ws_pit_vexit_threshold) || (act_terr_diff >= ws_pit_vexit_threshold)) {
                         well_detected = false;
                         GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well exited (v)");
+                        // gcs().notify_cc_that((char*)"WELL_FUNCTION", (char*)"EXITED");
                     }
                 }
                 well_snubber_update_ref(inertial_position, inertial_altitude, rangefinder_alt_cm);
