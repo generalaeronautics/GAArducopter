@@ -2241,9 +2241,9 @@ void AP_GPS::write_GNSS_stats(void)
                         "QBfffbbbbbbb",
                         AP_HAL::micros64(),
                         i,
-                        (float)drivers[i]->latitude_error,
-                        (float)drivers[i]->longitude_error,
-                        (float)drivers[i]->altitude_error,
+                        drivers[i]->latitude_error,
+                        drivers[i]->longitude_error,
+                        drivers[i]->altitude_error,
                         drivers[i]->constellation_status[0],
                         drivers[i]->constellation_status[1],
                         drivers[i]->constellation_status[2],
@@ -2251,6 +2251,21 @@ void AP_GPS::write_GNSS_stats(void)
                         drivers[i]->constellation_status[4],
                         drivers[i]->constellation_status[5],
                         drivers[i]->constellation_status[6]
+                        );
+
+                    AP::logger().Write( "GPI2", "TimeUS, I, NE, EE, UE, RMSE, StdDevE, PAT, PPT", // getting this info from RAWDATA enhanced type 29
+                        "s#mmmmmmm",
+                        "F--------",
+                        "QBfffffbb",
+                        AP_HAL::micros64(),
+                        i,
+                        drivers[i]->north_pos_error,
+                        drivers[i]->east_pos_error,
+                        drivers[i]->up_pos_error,
+                        drivers[i]->rms_pos_error,
+                        drivers[i]->std_dev_pos_error,
+                        drivers[i]->pos_augment_type,
+                        drivers[i]->pos_augment_type
                         );
 
                     last_gnss_stats_check = time_ms;
