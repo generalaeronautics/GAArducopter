@@ -332,9 +332,12 @@ bool AP_GPS_NMEA::_decode(char c)
                 north_pos_error = (float)pos_error_north;
                 east_pos_error = (float)pos_error_east;
                 up_pos_error = (float)pos_error_up;
-
                 rms_pos_error = (float)pos_error_rms;
                 std_dev_pos_error = (float)pos_error_std_dev;
+                enable_poserror_logging = true;
+
+                pos_augment_type = pos_processing_type;
+                pos_process_type = pos_augmentation_type;
 
                 // modifying to comply with _term_complete() function runs
                 _is_checksum_term = true;
@@ -977,6 +980,7 @@ bool AP_GPS_NMEA::_term_complete()
                         longitude_error = (float)_longitude_err;
                         altitude_error = (float)_altitude_err;
                         _last_err_info_ms = now;
+                        enable_posstatus_logging = true;
                     }
                     break;
                 case _GPS_SENTENCE_GNS:
@@ -984,6 +988,7 @@ bool AP_GPS_NMEA::_term_complete()
                     if (have_constellation_status) {
                         memcpy(constellation_status, _constellation_fix_status, sizeof(_constellation_fix_status));
                         _last_constellation_status_ms = now;
+                        enable_posstatus_logging = true;
                     }    
                     break;
              /* case _GPS_SENTENCE_PHD:

@@ -117,6 +117,8 @@ public:
 
     bool have_error_info = false;
     bool have_constellation_status = false;
+    bool enable_poserror_logging = false;
+    bool enable_posstatus_logging = false;
     float heading_error;                                       // error in heading (deg.) w.r.t True North
     float latitude_error;                                      // (1-sigma) error in latitude (meters)
     float longitude_error;                                     // (1-sigma) error in longitude (meters)
