@@ -79,6 +79,8 @@ private:
         _GPS_SENTENCE_GST = 260,
         _GPS_SENTENCE_RAWDATA = 300,
         _GPS_SENTENCE_GNS = 340,
+        _GPS_SENTENCE_KSXT = 370,   // Velocity data from SinoGNSS K827 module
+        _GPS_SENTENCE_SYSRTS = 400, // Antenna status data from SinoGNSS K827 module
         _GPS_SENTENCE_TYPE_SHR = 10000, // SHR Message from Trimble
         _GPS_SENTENCE_OTHER = 0
     };

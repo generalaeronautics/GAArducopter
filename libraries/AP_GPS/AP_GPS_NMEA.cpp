@@ -1073,6 +1073,9 @@ bool AP_GPS_NMEA::_term_complete()
         } else if (strcmp(term_type, "SHR") == 0) {
             _gps_data_good = true;
             _sentence_type = _GPS_SENTENCE_TYPE_SHR;
+        } else if (strcmp(term_type, "XT") == 0) {
+            _gps_data_good = true;
+            _sentence_type = _GPS_SENTENCE_KSXT;
         } else {
             _sentence_type = _GPS_SENTENCE_OTHER;
         }
@@ -1186,18 +1189,21 @@ bool AP_GPS_NMEA::_term_complete()
         // Speed NED components
         //
         case _GPS_SENTENCE_VEL + 4: // Easting Velocity
+        case _GPS_SENTENCE_KSXT + 17:
             _have_gps_vel = sizeof(_term) > 0 ? true : false;
             if(_have_gps_vel){
                 _vel_y = atof(_term);
             }
             break;
         case _GPS_SENTENCE_VEL + 5: // Northin Velocity
+        case _GPS_SENTENCE_KSXT + 18:
             _have_gps_vel = sizeof(_term) > 0 ? true : false;
             if(_have_gps_vel){
                 _vel_x = atof(_term);
             }
             break;
         case _GPS_SENTENCE_VEL + 6: // Up Velocity
+        case _GPS_SENTENCE_KSXT + 19:
             _have_gps_vel = sizeof(_term) > 0 ? true : false;
             if(_have_gps_vel){
                 _vel_z = -1*atof(_term);
