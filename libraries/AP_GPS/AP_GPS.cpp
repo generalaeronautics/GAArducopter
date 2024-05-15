@@ -2051,9 +2051,7 @@ void AP_GPS::Write_GPS(uint8_t i)
                         vel.z
                         );
 
-    if (enable_status_logging || enable_error_logging) {
-        write_GNSS_stats();
-    }
+    write_GNSS_stats();
 }
 
 /*

@@ -956,6 +956,7 @@ bool AP_GPS_NMEA::_term_complete()
                 case _GPS_SENTENCE_PBN:
                 case _GPS_SENTENCE_RAWDATA:
                 case _GPS_SENTENCE_VEL:
+                case _GPS_SENTENCE_KSXT:
                     if(_have_gps_vel){
                         _last_vel_x = state.velocity.x;
                         _last_vel_y = state.velocity.y;
@@ -968,7 +969,7 @@ bool AP_GPS_NMEA::_term_complete()
                         _last_VEL_ms = now;
                     }
                     if (!is_equal(state.velocity.x,_last_vel_x) || !is_equal(state.velocity.y,_last_vel_y) || !is_equal(state.velocity.z,_last_vel_z)) {
-                        // velocity has changed since last VEL/PBN message
+                        // velocity has changed since last velocity message
                         _last_vel_changed_ms = now;
                     }
                     break;
