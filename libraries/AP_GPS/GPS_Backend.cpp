@@ -491,12 +491,12 @@ void AP_GPS_Backend::logging_loop(void)
                 const uint8_t *p;
 
                 struct {
-                    uint32_t start = 0x00007b00U;       // '  { '
+                    uint32_t start = 0x007b0a0dU;       // '\n{ '
                     uint32_t time_sec;                  // time (seconds part)
                     uint32_t time_millisec;             // time (milliseconds part)
                     uint32_t separator = 0x003a3a00U;   // ' :: '
                     uint32_t n;                         // no. of characters
-                    uint32_t end = 0x0a0d7d00U;         // ' } \n'
+                    uint32_t end = 0x0a0d7d00U;         // ' }\n'
                 } header;
 
                 header.time_sec = (uint32_t)(time_now/1000);
