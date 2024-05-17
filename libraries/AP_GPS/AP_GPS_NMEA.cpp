@@ -1111,8 +1111,13 @@ bool AP_GPS_NMEA::_term_complete()
             _gps_data_good = _term[0] == 'A';
             break;
         case _GPS_SENTENCE_GGA + 6: // Fix data (GGA)
-            _gps_data_good = _term[0] > '0';
-            _new_quality_indicator = _term[0] - '0';
+            // _gps_data_good = _term[0] > '0';
+            _new_quality_indicator = 0;
+            for (uint8_t i = 0; i < _term_offset; i++) {
+                _new_quality_indicator += ((_term[i] - '0') * pow(10, _term_offset-1 - i));
+            }
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS status %u", _new_quality_indicator);
+            _gps_data_good = true;
             break;
         case _GPS_SENTENCE_THS + 2: // validity (THS)
             _gps_data_good = _term[0] == 'A';
@@ -1252,7 +1257,7 @@ bool AP_GPS_NMEA::_term_complete()
                 if (now - _last_constellation_status_ms > 5000)
                     memcpy(_constellation_fix_status, _rst_fix_status, sizeof(_rst_fix_status));
 
-                for (int i = 0; i < _term_offset; i++) {
+                for (uint8_t i = 0; i < _term_offset; i++) {
                     int8_t val = -1;
                     switch(_term[i]) // Statuses are from Trimble GNS messages
                     {
