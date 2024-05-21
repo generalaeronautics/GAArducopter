@@ -117,11 +117,20 @@ public:
 
     bool have_error_info = false;
     bool have_constellation_status = false;
-    double heading_error;                                       // error in heading (deg.) w.r.t True North
-    double latitude_error;                                      // (1-sigma) error in latitude (meters)
-    double longitude_error;                                     // (1-sigma) error in longitude (meters)
-    double altitude_error;                                      // (1-sigma) error in altitude (meters)
-    int8_t constellation_status[8];                             /// Constellation fix status   (order: GPS, GLONASS, Galileo, BeiDou, QZSS, unassigned, unassigned, unassigned)
+    bool enable_poserror_logging = false;
+    bool enable_posstatus_logging = false;
+    float heading_error;                                       // error in heading (deg.) w.r.t True North
+    float latitude_error;                                      // (1-sigma) error in latitude (meters)
+    float longitude_error;                                     // (1-sigma) error in longitude (meters)
+    float altitude_error;                                      // (1-sigma) error in altitude (meters)
+    float north_pos_error;                                     // (1-sigma) error in north (meters)
+    float east_pos_error;                                      // (1-sigma) error in east (meters)
+    float up_pos_error;                                        // (1-sigma) error in up (meters)
+    float rms_pos_error;                                       // Position error RMS value
+    float std_dev_pos_error;                                   // Position error Std. Dev. value
+    uint8_t pos_augment_type;                                  // BD992 - RAWDATA position augmentation type
+    uint8_t pos_process_type;                                  // BD992 - RAWDATA position processing type
+    int8_t constellation_status[8];                            /// Constellation fix status   (order: GPS, GLONASS, Galileo, BeiDou, QZSS, unassigned, unassigned, unassigned)
 
 protected:
     AP_HAL::UARTDriver *port;           ///< UART we are attached to

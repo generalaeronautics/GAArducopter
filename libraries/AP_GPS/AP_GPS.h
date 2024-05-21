@@ -548,6 +548,8 @@ public:
     // Query GNSS satellites and accuracy status
     void write_GNSS_stats(void);
 
+    uint32_t gps_raw_lognum[GPS_MAX_RECEIVERS];
+
 protected:
 
     // configuration parameters
@@ -577,7 +579,7 @@ protected:
     AP_Float _fs_gps_status_timeout_sec;     // GPS status (<5) timeout duration to trigger failsafe
     AP_Int8 _log_raw_gps_msg;                 // Log the raw GPS stream onto a file
     AP_Int8 _prearm_yaw_error;                 // Allowed yaw error between ATT & GPS heading values (+/- 15)
-    AP_Int8 _enable_bd992_messages;            // enable_bd992_messages
+    AP_Int8 _enable_rawdata_messages;            // enable_bd992_messages
 #if GPS_MAX_RECEIVERS > 1 && HAL_ENABLE_LIBUAVCAN_DRIVERS
     AP_Int32 _node_id[GPS_MAX_RECEIVERS];
     AP_Int32 _override_node_id[GPS_MAX_RECEIVERS];

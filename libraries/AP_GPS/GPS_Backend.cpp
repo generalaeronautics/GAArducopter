@@ -426,11 +426,8 @@ bool AP_GPS_Backend::log_thread_created;
 // logging loop, needs to be static to allow for re-alloc of GPS backends
 void AP_GPS_Backend::logging_loop(void)
 {
-    char* _log_dir = log_param.raw_log_directory;
-
     while (true) {
         hal.scheduler->delay(20);
-        static uint32_t lognum;
         static uint8_t printed[2] = {0, 0};
         static uint32_t armed_time = 0;
         AP_Motors *motors = AP_Motors::get_singleton();
@@ -460,43 +457,17 @@ void AP_GPS_Backend::logging_loop(void)
             }
             
             if (!log_param.enable_logging[instance]) { continue; }
-
-            if (logging[instance].fd == -1) {
-                char fname[] = "gpsN_XXXXX_raw.log";
-                char *fnamepath = {};
-                bool append_ok = false;
-                fname[3] = '1' + instance;
-                if (lognum == 0) {
-                    for (lognum=1; lognum<100000; lognum++) {
-                        struct stat st;
-                        hal.util->snprintf(&fname[5], 14, "%05u_raw.log", lognum);
-                        if (_log_dir != nullptr) {
-                            append_ok = asprintf(&fnamepath, "%s/%s", _log_dir, fname) == -1 ? false : true;
-                        } else {
-                            append_ok = false;
-                        }
-                        fnamepath = append_ok ? fnamepath : fname;
-                        if (AP::FS().stat(fnamepath, &st) != 0) {
-                            char *tmp = nullptr;
-                            log_param.raw_log_names[instance] = (asprintf(&tmp, "%s", fname) != -1) ? (char*)tmp : (char*)"--";
-                            break;
-                        }
-                    }
-                }
-
-                logging[instance].fd = AP::FS().open(fnamepath, O_WRONLY|O_CREAT|O_APPEND);
-            }
             if (logging[instance].fd != -1) {
                 uint32_t n = 0;
                 const uint8_t *p;
 
                 struct {
-                    uint32_t start = 0x00007b00U;       // '  { '
+                    uint32_t start = 0x007b0a0dU;       // '\n{ '
                     uint32_t time_sec;                  // time (seconds part)
                     uint32_t time_millisec;             // time (milliseconds part)
                     uint32_t separator = 0x003a3a00U;   // ' :: '
                     uint32_t n;                         // no. of characters
-                    uint32_t end = 0x0a0d7d00U;         // ' } \n'
+                    uint32_t end = 0x0a0d7d00U;         // ' }\n'
                 } header;
 
                 header.time_sec = (uint32_t)(time_now/1000);
@@ -533,13 +504,43 @@ void AP_GPS_Backend::logging_start(void)
     hal.scheduler->delay(500);
 
     log_param.num_instances = gps.num_instances;
+    if (AP::logger().get_log_directory(0) != nullptr) {
+        log_param.raw_log_directory = AP::logger().get_log_directory(0);
+    }
+    char* _log_dir = log_param.raw_log_directory;
+
     for (uint8_t instance=0; instance<log_param.num_instances; instance++) {
         log_param.enable_logging[instance] = gps.drivers[instance]->raw_logging_enabled;
-        if (AP::logger().get_log_directory(0) != nullptr) {
-            log_param.raw_log_directory = AP::logger().get_log_directory(0);
+
+        if (!log_param.enable_logging[instance]) { continue; }
+        if (logging[instance].fd == -1) {
+            uint32_t lognum = 0;
+            char fname[] = "gpsN_XXXXX_raw.log"; // N is instance & XXXXX is the log's serial number
+            char *fnamepath = {};
+            bool append_ok = false;
+            fname[3] = '1' + instance;
+            if (lognum == 0) {
+                for (lognum=1; lognum<100000; lognum++) {
+                    struct stat st;
+                    hal.util->snprintf(&fname[5], 14, "%05u_raw.log", lognum);
+                    if (_log_dir != nullptr) {
+                        append_ok = asprintf(&fnamepath, "%s/%s", _log_dir, fname) == -1 ? false : true;
+                    } else {
+                        append_ok = false;
+                    }
+                    fnamepath = append_ok ? fnamepath : fname;
+                    if (AP::FS().stat(fnamepath, &st) != 0) {
+                        char *tmp = nullptr;
+                        log_param.raw_log_names[instance] = (asprintf(&tmp, "%s", fname) != -1) ? (char*)tmp : (char*)"--";
+                        break;
+                    }
+                }
+            }
+            gps.gps_raw_lognum[instance] = lognum;
+
+            logging[instance].fd = AP::FS().open(fnamepath, O_WRONLY|O_CREAT|O_APPEND);
         }
     }
-   
     logging_loop();
 }
 #endif // AP_GPS_DEBUG_LOGGING_ENABLED

@@ -15,6 +15,7 @@
 
 #include "AP_Proximity.h"
 
+
 #if HAL_PROXIMITY_ENABLED
 #include "AP_Proximity_LightWareSF40C_v09.h"
 #include "AP_Proximity_RPLidarA2.h"
@@ -359,6 +360,7 @@ bool AP_Proximity::get_horizontal_distances(Proximity_Distance_Array &prx_dist_a
     return drivers[primary_instance]->get_horizontal_distances(prx_dist_array);
 }
 
+
 // get raw and filtered distances in 8 directions per layer. used for logging
 bool AP_Proximity::get_active_layer_distances(uint8_t layer, AP_Proximity::Proximity_Distance_Array &prx_dist_array, AP_Proximity::Proximity_Distance_Array &prx_filt_dist_array) const
 {
@@ -385,6 +387,17 @@ uint8_t AP_Proximity::get_num_layers() const
         return 0;
     }
     return drivers[primary_instance]->get_num_layers();
+}
+
+
+// get number of layers.
+float AP_Proximity::get_obstacle_distance_message_delay() 
+{   
+    if (!valid_instance(primary_instance)) {
+        return 0;
+    }
+   
+    return drivers[primary_instance]->get_obstacle_distance_message_delay();
 }
 
 // get vector to obstacle based on obstacle_num passed, used in GPS based Simple Avoidance

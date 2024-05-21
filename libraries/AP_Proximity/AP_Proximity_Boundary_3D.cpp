@@ -41,6 +41,8 @@ void AP_Proximity_Boundary_3D::init()
         }
     }
 }
+void AP_Proximity_Boundary_3D::set_obstacle_distance_message_delay(float delay)
+{_delay = delay;}
 
 // returns face corresponding to the provided yaw and (optionally) pitch
 // pitch is the vertical body-frame angle (in degrees) to the obstacle (0=directly ahead, 90 is above the vehicle)
