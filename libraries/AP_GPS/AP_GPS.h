@@ -548,6 +548,8 @@ public:
     // Query GNSS satellites and accuracy status
     void write_GNSS_stats(void);
 
+    uint32_t gps_raw_lognum[GPS_MAX_RECEIVERS];
+
 protected:
 
     // configuration parameters
