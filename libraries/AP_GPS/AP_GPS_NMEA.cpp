@@ -1119,7 +1119,7 @@ bool AP_GPS_NMEA::_term_complete()
             for (uint8_t i = 0; i < _term_offset; i++) {
                 _new_quality_indicator += ((_term[i] - '0') * pow(10, _term_offset-1 - i));
             }
-            _gps_data_good = true;
+            _gps_data_good = _new_quality_indicator > 0;
             break;
         case _GPS_SENTENCE_THS + 2: // validity (THS)
             _gps_data_good = _term[0] == 'A';
