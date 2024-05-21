@@ -14,6 +14,11 @@
  */
 
 #include "AP_Proximity_MAV.h"
+#include <limits>
+
+
+
+
 
 #if HAL_PROXIMITY_ENABLED
 #include <AP_HAL/AP_HAL.h>
@@ -139,6 +144,15 @@ void AP_Proximity_MAV::handle_obstacle_distance_msg(const mavlink_message_t &msg
     _distance_min = packet.min_distance * 0.01f;
     _distance_max = packet.max_distance * 0.01f;
     _last_update_ms = AP_HAL::millis();
+    
+    
+    // Perform the floating-point calculation
+    _delay = (float(AP_HAL::micros64()) - float(packet.time_usec)) / 1000;
+    
+
+    boundary.set_obstacle_distance_message_delay(_delay);
+
+    
 
     // get user configured yaw correction from front end
     const float param_yaw_offset = constrain_float(frontend.get_yaw_correction(state.instance), -360.0f, +360.0f);

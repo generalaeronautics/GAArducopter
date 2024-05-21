@@ -1106,8 +1106,8 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @Param: TKOFF_IGL_ALTMAX
     // @DisplayName: Reduce angular rates I_GAIN till this altitude after take-off
     // @Description: Reduction in angular rates I_GAIN at take-off is active until TKOFF_IGL_ALTMAX (cm) AGL
-    // @Range: 10 300
-    // @Increment: 10
+    // @Range: 10 200
+    // @Increment: 1
     // @User: Advanced
     AP_GROUPINFO("TKOFF_IGL_ALTMAX", 51, ParametersG2, gain_reduc_alt_max_cm, 100), 
 
@@ -1116,17 +1116,17 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @Description: String in ASCII format (each ASCII character is converted into 2-digit decimal value and appended together i.e. KAS = 756583). Max. 4 characters
     AP_GROUPINFO("SYS_VEH_TYPE", 52, ParametersG2, vehicle_type_id, 756583), 
 
-    // @Param: SYS_INFO_1
-    // @DisplayName: Information-1 related to the Vehicle/System
-    // @Description: System Info 1
-    AP_GROUPINFO("SYS_INFO_1", 53, ParametersG2, sys_info_1, 0), 
+    // @Param: SYS_PARM_FWVER
+    // @DisplayName: This Parameter setup belongs to Firmware version of?
+    // @Description: Parameter of Firmware version
+    AP_GROUPINFO("SYS_PARM_FWVER", 53, ParametersG2, sys_parm_fwver, 0), 
 
-    // @Param: SYS_INFO_2
-    // @DisplayName: Information-2 related to the Vehicle/System
-    // @Description: System Info 2
-    AP_GROUPINFO("SYS_INFO_2", 54, ParametersG2, sys_info_2, 0), 
+    // @Param: SYS_INFO
+    // @DisplayName: Information related to the Vehicle/System
+    // @Description: System Info
+    AP_GROUPINFO("SYS_INFO", 54, ParametersG2, sys_info, 0), 
 
-    // @Param: SYS_TST_FETR
+    // @Param: SYS_TST_FTR
     // @DisplayName: Bitmask to enable test features
     // @Description: Enable Test Features
     AP_GROUPINFO("SYS_TST_FTR", 55, ParametersG2, sys_test_feature, 0),
@@ -1139,8 +1139,95 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
     // @User: Advanced    
     AP_GROUPINFO("AUTO_TKOFF_WAIT", 56, ParametersG2, auto_tkoff_spool_wait, 0),
 
+    // @Param: TKOFF_IGL_TMOUT
+    // @DisplayName: Reduce angular rates I_GAIN till only until this duration till NOT_LANDED status
+    // @Description: Reduction in angular rates I_GAIN at take-off is active only until TKOFF_IGL_TMOUT (seconds), provided TKOFF_IGL_ALTMAX is not yet attained (=-1 to disable)
+    // @Range: 10 90
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("TKOFF_IGL_TMOUT", 57, ParametersG2, gain_reduc_timeout_sec, 30), 
+
+
+
+    // extend to a new group
+    AP_SUBGROUPEXTENSION("", 63, ParametersG2, var_info2),
+
     AP_GROUPEND
 };
+
+
+/*
+  extension to g2 parameters
+ */
+const AP_Param::GroupInfo ParametersG2::var_info2[] = {
+
+    // @Param: WS_ENABLE
+    // @DisplayName: Whether to Enable/Disable Well-Snubber functionality
+    // @Description: Whether to Enable/Disable Well-Snubber functionality. (0: Disable; 1: Enable always; 2: Enable only in AUTO mode)
+    // @Range: 0 2
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("WS_ENABLE", 1, ParametersG2, ws_enable, 0), 
+
+    // @Param: WS_PIT_DET_SLOPE
+    // @DisplayName: The terrain slope threshold, exceeding which it will be identified as a well.
+    // @Description: This threshold should not exceed the typical alteration in ground elevation per meter of horizontal movement. Once this threshold is crossed, it will signify the presence of a well. (Unitless, since it Vertical-meter/Horizotal-meter)
+    // @Range: 50 3000
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("WS_PIT_DET_SLOPE", 2, ParametersG2, pit_threshold, 0),
+
+    // @Param: WS_PIT_EXT_H_THR
+    // @DisplayName: Maximum expected diameter of the Well
+    // @Description: Maximum expected diameter of the Well. (Units: centimeters)
+    // @Range: 100 4000
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("WS_PIT_EXT_H_THR", 3, ParametersG2, pit_hexit_threshold, 0),
+
+    // @Param: WS_PIT_EXT_V_THR
+    // @DisplayName: Expected delta variation in Terrain altitude during the Well-exit, with respect to Well-entry point
+    // @Description: Expected delta variation in Terrain altitude during the Well-exit, with respect to Well-entry point. (Units: centimeters)
+    // @Range: 50 1500
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("WS_PIT_EXT_V_THR", 4, ParametersG2, pit_vexit_threshold, 0),
+
+    // @Param: WS_OBJ_DET_HGT
+    // @DisplayName: The terrain height change threshold, exceeding which it will be identified as a object other than well to be discarded.
+    // @Description: This threshold should be set as minimal change in terrain altitude due to objects in the field. Once this threshold is crossed, it will signify the presence of a Object above ground. (Unit: centimeters)
+    // @Range: 50 3000
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("WS_OBJ_DET_HGT", 5, ParametersG2, obj_det_threshold, 0),
+
+    // @Param: WS_OBJ_EXT_H_THR
+    // @DisplayName: Maximum expected length of the object
+    // @Description: Maximum expected lenght of the object. (Units: centimeters)
+    // @Range: 100 4000
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("WS_OBJ_EXT_H_THR", 6, ParametersG2, obj_hexit_threshold, 0),
+
+    // @Param: WS_OBJ_EXT_V_THR
+    // @DisplayName: Expected delta variation in Terrain altitude during the Object-exit, with respect to Object-entry point
+    // @Description: Expected delta variation in Terrain altitude during the Object-exit, with respect to Object-entry point. (Units: centimeters)
+    // @Range: 50 1500
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("WS_OBJ_EXT_V_THR", 7, ParametersG2, obj_vexit_threshold, 0),
+
+    // @Param: LOG_ROTATION_NUM
+    // @DisplayName: Whether to enable the Log Rotation code, and if enabled what is max number of logs to keep
+    // @Description: Whether to enable the Log Rotation code, and if enabled what is max number of logs to keep. (-1: Disable; Min:10; Max:90)
+    // @Range: 10 90 (-1: Disable)
+    // @Increment: 1
+    // @User: Advanced    
+    AP_GROUPINFO("LOG_ROTATION_NUM", 8, ParametersG2, log_rotation_num, -1),
+
+    AP_GROUPEND
+};
+
 
 /*
   constructor for g2 object
@@ -1183,6 +1270,7 @@ ParametersG2::ParametersG2(void)
 #endif
 {
     AP_Param::setup_object_defaults(this, var_info);
+    AP_Param::setup_object_defaults(this, var_info2);
 }
 
 /*

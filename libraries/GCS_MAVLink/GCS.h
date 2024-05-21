@@ -108,6 +108,7 @@ public:
     void        request_cc_for(char* request_id);
     void        instruct_cc_that(char* instruct_id, char* instruct_val);
     void        notify_cc_that(char* instruct_id, char* instruct_val);
+    void        notify_that(char* instruct_id, char* instruct_val);
     void        queued_param_send();
     void        queued_mission_request_send();
 
@@ -986,6 +987,7 @@ public:
     void request_cc_for(char* request_id);
     void instruct_cc_that(char* instruct_id, char* instruct_val);
     void notify_cc_that(char* instruct_id, char* instruct_val);
+    void notify_that(char* instruct_id, char* instruct_val); // broadcast message
 
     static MissionItemProtocol_Waypoints *_missionitemprotocol_waypoints;
     static MissionItemProtocol_Rally *_missionitemprotocol_rally;

@@ -1,5 +1,4 @@
 #include <stdlib.h>
-
 #include <AP_AHRS/AP_AHRS.h>
 #include <AP_Compass/AP_Compass.h>
 #include <AP_HAL/AP_HAL.h>
@@ -11,6 +10,10 @@
 #include "AP_Logger_File.h"
 #include "AP_Logger_MAVLink.h"
 #include "LoggerMessageWriter.h"
+
+
+
+
 
 extern const AP_HAL::HAL& hal;
 
@@ -461,6 +464,10 @@ void AP_Logger::Write_Proximity(AP_Proximity &proximity)
         return;
     }
 
+    
+    float _delay = proximity.get_obstacle_distance_message_delay();
+
+    
     AP_Proximity::Proximity_Distance_Array dist_array{}; // raw distances stored here
     AP_Proximity::Proximity_Distance_Array filt_dist_array{}; //filtered distances stored here
     for (uint8_t i = 0; i < proximity.get_num_layers(); i++) {
@@ -474,10 +481,11 @@ void AP_Logger::Write_Proximity(AP_Proximity &proximity)
             dist_up = 0.0f;
         }
 
+    
+
         float closest_ang = 0.0f;
         float closest_dist = 0.0f;
         proximity.get_closest_object(closest_ang, closest_dist);
-
         const struct log_Proximity pkt_proximity{
                 LOG_PACKET_HEADER_INIT(LOG_PROXIMITY_MSG),
                 time_us         : AP_HAL::micros64(),
@@ -491,12 +499,15 @@ void AP_Logger::Write_Proximity(AP_Proximity &proximity)
                 dist225         : filt_dist_array.distance[5],
                 dist270         : filt_dist_array.distance[6],
                 dist315         : filt_dist_array.distance[7],
-                distup          : dist_up,
+                distup          : _delay,
                 closest_angle   : closest_ang,
                 closest_dist    : closest_dist
         };
+        
+        
         WriteBlock(&pkt_proximity, sizeof(pkt_proximity));
-
+       
+        
         if (proximity.get_raw_log_enable()) {
             const struct log_Proximity_raw pkt_proximity_raw{
                 LOG_PACKET_HEADER_INIT(LOG_RAW_PROXIMITY_MSG),
@@ -513,7 +524,9 @@ void AP_Logger::Write_Proximity(AP_Proximity &proximity)
             };
             WriteBlock(&pkt_proximity_raw, sizeof(pkt_proximity_raw));
         }
+        
     }
+
 }
 #endif
 

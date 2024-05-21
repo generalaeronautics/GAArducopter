@@ -578,7 +578,7 @@ protected:
     AP_Float _fs_gps_msg_timeout_sec;        // No NMEA GPS messages timeout duration to trigger failsafe
     AP_Float _fs_gps_status_timeout_sec;     // GPS status (<5) timeout duration to trigger failsafe
     AP_Int8 _log_raw_gps_msg;                 // Log the raw GPS stream onto a file
-    AP_Int8 _prearm_yaw_bias;                 // Allowed yaw bias between compass & GPS heading values (+/- 120)
+    AP_Int8 _prearm_yaw_error;                 // Allowed yaw error between ATT & GPS heading values (+/- 15)
     AP_Int8 _enable_rawdata_messages;            // enable_bd992_messages
 #if GPS_MAX_RECEIVERS > 1 && HAL_ENABLE_LIBUAVCAN_DRIVERS
     AP_Int32 _node_id[GPS_MAX_RECEIVERS];

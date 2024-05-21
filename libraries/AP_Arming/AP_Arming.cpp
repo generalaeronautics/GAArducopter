@@ -126,6 +126,13 @@ const AP_Param::GroupInfo AP_Arming::var_info[] = {
     // @User: Standard
     AP_GROUPINFO("CHECK",        8,     AP_Arming,  checks_to_perform,       ARMING_CHECK_ALL),
 
+    // @Param: CHECK_RTX
+    // @DisplayName: Arm Checks to Perform for GPS Status
+    // @Description: Checks GPS Status prior to arming motor. This arming checks verifies whether the GPS status (provided GPS-lock arming check is enabled) is atleast the specified value before arming the vehicle.
+    // @Values: 0:Disabled, 4:Waits for 3D-DGPS, 5:Waits for RTK float, 6:Waits for RTK fix
+    // @User: Advanced
+    AP_GROUPINFO("CHECK_RTX",        9,     AP_Arming,  checks_gps_status,       0),
+
     AP_GROUPEND
 };
 
@@ -484,9 +491,19 @@ bool AP_Arming::gps_checks(bool report)
             return false;
         }
 
-        if (gps.status() < AP_GPS::GPS_OK_FIX_3D_RTK_FLOAT) {
-            check_failed(ARMING_CHECK_GPS, report, "GPS waiting for RTX Fix");
-            return false;
+        if ((checks_gps_status > AP_GPS::GPS_OK_FIX_3D) && 
+            (checks_gps_status <= AP_GPS::GPS_OK_FIX_3D_RTK_FIXED)) { // checking validity of GPS-status check
+            if (gps.status() < checks_gps_status) {
+                switch (checks_gps_status) {
+                    case AP_GPS::GPS_OK_FIX_3D_DGPS:
+                        check_failed(ARMING_CHECK_GPS, report, "GPS waiting for 3D-DGPS Fix");
+                        break;
+                    default: // for GPS status 5 and 6 
+                        check_failed(ARMING_CHECK_GPS, report, "GPS waiting for RTX Fix (%u)", (uint8_t)checks_gps_status);
+                        break;
+                }
+                return false;
+            }
         }
 
         //GPS update rate acceptable
@@ -540,9 +557,9 @@ bool AP_Arming::gps_yaw_check(bool report)
 {
     const AP_GPS &gps = AP::gps();
     
-    //GPS heading compared with compass heading
+    //GPS heading compared with ATT heading
     if (!gps.is_yaw_valid()) {
-        check_failed(ARMING_CHECK_GPS, report, "GPS yaw is not valid");
+        check_failed(ARMING_CHECK_GPS, report, "Waiting for EKF Yaw convergence!");
         return false;
     }
 

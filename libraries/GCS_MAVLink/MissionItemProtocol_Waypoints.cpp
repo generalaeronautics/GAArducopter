@@ -18,10 +18,13 @@
 
 #include "MissionItemProtocol_Waypoints.h"
 
+#include <AP_HAL/AP_HAL.h>
 #include <AP_Logger/AP_Logger.h>
 #include <AP_Mission/AP_Mission.h>
 
 #include "GCS.h"
+
+extern const AP_HAL::HAL& hal;
 
 MAV_MISSION_RESULT MissionItemProtocol_Waypoints::append_item(const mavlink_mission_item_int_t &mission_item_int)
 {
@@ -53,6 +56,8 @@ bool MissionItemProtocol_Waypoints::clear_all_items()
 MAV_MISSION_RESULT MissionItemProtocol_Waypoints::complete(const GCS_MAVLINK &_link)
 {
     _link.send_text(MAV_SEVERITY_INFO, "Flight plan received");
+    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Flight plan received");
+    mission.notify_flight_plan_received = 3;
     AP::logger().Write_EntireMission();
     return MAV_MISSION_ACCEPTED;
 }

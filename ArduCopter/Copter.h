@@ -173,6 +173,10 @@
 #include <SITL/SITL.h>
 #endif
 
+# define DIST_LIM 50.0 // Well-snubber function is triggered only after the drone has moved horizontally by this specific distance (in centimeters)
+
+# define DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM 175 // acceptable error between del_EKFAlt & del_RFNDAlt in cm (for finding issues in RFND)
+
 #include "mode.h"
 
 class Copter : public AP_Vehicle {
@@ -225,7 +229,7 @@ public:
 
     // at take-off, reduce the IGAIN when below set altitude
     int8_t prev_armed_state = 0;
-    int16_t armed_alt_cm = 0;
+    int32_t armed_alt_cm[3] = {0, 0, 0};
     void toggle_gain_reduc();
 
     // 1 Hz (user) checks
@@ -277,6 +281,7 @@ private:
 
     struct SensorsEpoch {
         bool initialised = false;
+        bool do_checks = true; // do required checks
         uint32_t  time;        // time in milliseconds
         float    alt = 0;      // AHRS altitude (in cm)
         int16_t  rfnd_alt = 0; // Rangefinder altitude (in cm)
@@ -614,6 +619,35 @@ private:
         float takeoff_alt_cm;
     } gndeffect_state;
 
+    struct RefValues {
+        float    alt = 0;      // AHRS altitude (in cm)
+        int16_t  rfnd_alt = 0; // Rangefinder altitude (in cm)
+        Vector3f pos{0,0,0};   // AHRS position wrt Home (in cm)
+    } ws_ref;
+
+    // Well-snubber config Parameters
+    uint8_t well_snubber_enable = 0;
+    uint16_t ws_pit_slope_threshold = 0;
+    uint16_t ws_pit_hexit_threshold = 0;
+    uint16_t ws_pit_vexit_threshold = 0;
+    uint16_t ws_obj_threshold = 0;
+    uint16_t ws_obj_hexit_threshold = 0;
+    uint16_t ws_obj_vexit_threshold = 0;
+
+    bool well_detected = false;
+    bool l_step_detected = false;
+    bool enable_well_detect = true;
+    float well_terr = 0;
+    Vector3f well_pos{0, 0, 0};
+    Vector3f l_step_pos{0, 0, 0};
+    float actual_salt = 0;
+    float terr_change = 0;
+    float terr_change_per_m = 0;
+    float actual_terr = 0;
+    float l_step_terr = 0;
+    float del_dist_since_well = 0;
+    float del_dist_since_l_step = 0;
+
     bool standby_active;
 
     static const AP_Scheduler::Task scheduler_tasks[];
@@ -921,6 +955,8 @@ private:
     void accel_cal_update(void);
     void init_proximity();
     void update_proximity();
+    void well_snubber(Vector3f inertial_position, float inertial_altitude, int16_t &rangefinder_alt_cm);
+    void well_snubber_update_ref(Vector3f inertial_position, float inertial_altitude, int16_t &rangefinder_alt_cm);
 
     // RC_Channel.cpp
     void save_trim();

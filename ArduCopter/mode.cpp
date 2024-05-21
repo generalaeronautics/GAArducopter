@@ -514,6 +514,60 @@ int32_t Mode::get_alt_above_ground_cm(void)
     return copter.current_loc.alt;
 }
 
+/*
+  get a height above ground estimate for landing, along with the type of alt returned
+  This is a replica of the "get_alt_above_ground_cm()" function
+ */
+int32_t Mode::get_alt_above_ground_cm(int8_t& alt_type)
+{
+    int32_t alt_above_ground_cm;
+
+    if (copter.get_rangefinder_height_interpolated_cm(alt_above_ground_cm)) {
+        alt_type = 1;
+        return alt_above_ground_cm;
+    }
+    if (!pos_control->is_active_xy()) {
+        alt_type = 2;
+        return copter.current_loc.alt;
+    }
+    if (copter.current_loc.get_alt_cm(Location::AltFrame::ABOVE_TERRAIN, alt_above_ground_cm)) {
+        alt_type = 2;
+        return alt_above_ground_cm;
+    }
+
+    // Assume the Earth is flat:
+    alt_type = 2;
+    return copter.current_loc.alt;
+}
+
+/*
+  get a height above ground estimate for landing, depending on the type of alt requested
+  This is a replica of the "get_alt_above_ground_cm(int8_t& alt_type)" function
+ */
+int32_t Mode::get_alt_above_ground_cm_from_alt_type(int8_t alt_type)
+{
+    int32_t alt_above_ground_cm;
+
+    switch (alt_type)
+    {
+        case 1:
+            if (copter.get_rangefinder_height_interpolated_cm(alt_above_ground_cm)) {
+                return alt_above_ground_cm;
+            }
+            break;
+        case 2:
+            if (!pos_control->is_active_xy()) {
+                return copter.current_loc.alt;
+            }
+            if (copter.current_loc.get_alt_cm(Location::AltFrame::ABOVE_TERRAIN, alt_above_ground_cm)) {
+                return alt_above_ground_cm;
+            }
+            return copter.current_loc.alt;
+            break;
+    }
+    return -10000;
+}
+
 void Mode::land_run_vertical_control(bool pause_descent)
 {
     float cmb_rate = 0;
@@ -535,15 +589,14 @@ void Mode::land_run_vertical_control(bool pause_descent)
 
         use_Alt = get_alt_above_ground_cm();
         int16_t terrain_undul_var = constrain_int16(g2.land_consider_local_Terr_und.get(),-1,10000);; // local terrain undulations/variations wrt home
-        int32_t RNGFNDAlt = copter.surface_tracking.get_valid_rangefinder_alt(); // Processed/filtered Rangefinder Altitude
-
-        if (terrain_undul_var != (int16_t)g2.land_consider_local_Terr_und.get()) {
-            g2.land_consider_local_Terr_und.set_and_notify(terrain_undul_var); // setting the parameter back within contraints if greater than the range defined
-        }      
+        int32_t RNGFNDAlt = copter.well_detected ? copter.actual_salt : copter.surface_tracking.get_valid_rangefinder_alt(); // Processed/filtered Rangefinder Altitude
 
         // setting whether to use rangefinder Alt or not and also printing the status text in GCS
         if (terrain_undul_var >= 0) {
             if (land_status_txt_en[0]) {
+                if (copter.well_detected) {
+                    GCS_SEND_TEXT(MAV_SEVERITY_WARNING,"Warning: Triggering land over Well");
+                }
                 GCS_SEND_TEXT(MAV_SEVERITY_INFO,"Landing (using rangefinder)");
                 land_status_txt_en[0] = false;
                 land_status_txt_en[1] = true;

@@ -94,6 +94,8 @@ public:
     // return sensor health
     Status get_status(uint8_t instance) const;
     Status get_status() const;
+    float _delay;
+    float get_obstacle_distance_message_delay();
 
     // Return the number of proximity sensors
     uint8_t num_sensors(void) const {
