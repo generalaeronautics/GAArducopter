@@ -841,6 +841,9 @@ bool AP_GPS_NMEA::_term_complete()
                     _last_pos_lng = state.location.lng;
                     _last_pos_alt = state.location.alt;
                     _last_gps_status = state.status;
+                    make_gps_time(_new_date, _new_time * 10);
+                    set_uart_timestamp(_sentence_length);
+                    state.last_gps_time_ms = now;
                     // updating
                     // state.location.alt  = _new_altitude;
                     // state.location.lat  = _new_latitude;
@@ -1116,7 +1119,6 @@ bool AP_GPS_NMEA::_term_complete()
             for (uint8_t i = 0; i < _term_offset; i++) {
                 _new_quality_indicator += ((_term[i] - '0') * pow(10, _term_offset-1 - i));
             }
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS status %u", _new_quality_indicator);
             _gps_data_good = true;
             break;
         case _GPS_SENTENCE_THS + 2: // validity (THS)
