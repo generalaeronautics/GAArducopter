@@ -997,6 +997,9 @@ bool AP_GPS_NMEA::_term_complete()
                         enable_posstatus_logging = true;
                     }    
                     break;
+                case _GPS_SENTENCE_YBM:
+                    memcpy(state.board_serial_num, _string_data, sizeof _string_data);
+                    break;
              /* case _GPS_SENTENCE_PHD:
                     if (_phd.msg_id == 12) {
                         state.velocity.x = _phd.fields[0] * 0.01;
@@ -1082,6 +1085,9 @@ bool AP_GPS_NMEA::_term_complete()
         } else if (strcmp(term_type, "XT") == 0) {
             _gps_data_good = true;
             _sentence_type = _GPS_SENTENCE_KSXT;
+        } else if (strcmp(term_type, "YBM") == 0) {
+            _gps_data_good = true;
+            _sentence_type = _GPS_SENTENCE_YBM;
         } else {
             _sentence_type = _GPS_SENTENCE_OTHER;
         }
@@ -1142,6 +1148,12 @@ bool AP_GPS_NMEA::_term_complete()
             break;
         case _GPS_SENTENCE_RMC + 9: // Date (GPRMC)
             _new_date = atol(_term);
+            break;
+
+        // Board Serial no. and Antenna status
+        //
+        case _GPS_SENTENCE_YBM + 1: // K827 board Serial number
+            memcpy(_string_data, _term, sizeof _term);
             break;
 
         // location

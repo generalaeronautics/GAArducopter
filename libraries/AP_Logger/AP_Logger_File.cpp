@@ -1388,6 +1388,12 @@ void AP_Logger_File::io_timer(void)
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "SDCard status unknown");
                 }
 
+                if (AP::gps() != nullptr) {
+                    if (strlen(AP::gps().state[0].board_serial_num) != 0) { // checking only for GNSS first instance
+                        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS Sno.: %s", AP::gps().state[0].board_serial_num);
+                    }
+                }
+
                 gcs().request_cc_for((char*)"CC_VERSION");
                 hal.scheduler->delay(250);
                 gcs().request_cc_for((char*)"DRONE_ID");

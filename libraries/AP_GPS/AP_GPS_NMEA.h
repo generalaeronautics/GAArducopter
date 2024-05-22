@@ -81,6 +81,7 @@ private:
         _GPS_SENTENCE_GNS = 340,
         _GPS_SENTENCE_KSXT = 370,   // Velocity data from SinoGNSS K827 module
         _GPS_SENTENCE_SYSRTS = 400, // Antenna status data from SinoGNSS K827 module
+        _GPS_SENTENCE_YBM = 440,    // Serial No. status data from SinoGNSS K827 module
         _GPS_SENTENCE_TYPE_SHR = 10000, // SHR Message from Trimble
         _GPS_SENTENCE_OTHER = 0
     };
@@ -196,6 +197,8 @@ private:
     uint32_t _last_vel_changed_ms = 0;
     uint32_t _last_pos_changed_ms = 0;
     uint32_t _last_gps_status_as_five_ms = 0;
+
+    char _string_data[100] = "";
 
     /// @name	Init strings
     ///			In ::init, an attempt is made to configure the GPS
