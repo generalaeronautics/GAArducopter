@@ -862,17 +862,17 @@ bool AP_GPS_NMEA::_term_complete()
                         state.status = AP_GPS::GPS_OK_FIX_3D;
                         break;
                     case 2: // Differential GPS, SPS Mode, fix valid
-                    case 15: // K827 GNSS PPP-converged
                         state.status = AP_GPS::GPS_OK_FIX_3D_DGPS;
                         break;
                     case 3: // GPS PPS Mode, fix valid
-                    case 16: // K827 GNSS PPP-converging
                         state.status = AP_GPS::GPS_OK_FIX_3D;
                         break;
                     case 4: // Real Time Kinematic. System used in RTK mode with fixed integers
+                    case 15: // K827 GNSS PPP-converged
                         state.status = AP_GPS::GPS_OK_FIX_3D_RTK_FIXED;
                         break;
                     case 5: // Float RTK. Satellite system used in RTK mode, floating integers
+                    case 16: // K827 GNSS PPP-converging
                         state.status = AP_GPS::GPS_OK_FIX_3D_RTK_FLOAT;
                         break;
                     case 6: // Estimated (dead reckoning) Mode
