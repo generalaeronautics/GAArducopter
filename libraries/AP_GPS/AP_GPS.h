@@ -427,6 +427,10 @@ public:
         return state[instance].gps_yaw_configured;
     }
 
+    const char *board_serial_num() const {
+        return state[primary_instance].board_serial_num;
+    }
+
     const char *board_serial_num(uint8_t instance) const {
         return state[instance].board_serial_num;
     }

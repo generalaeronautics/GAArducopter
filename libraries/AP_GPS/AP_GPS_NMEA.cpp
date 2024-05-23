@@ -998,7 +998,9 @@ bool AP_GPS_NMEA::_term_complete()
                     }    
                     break;
                 case _GPS_SENTENCE_YBM:
-                    memcpy(state.board_serial_num, _string_data, sizeof _string_data);
+                    if (strlen(_string_data) > 0) {
+                        memcpy(state.board_serial_num, _string_data, sizeof _string_data);
+                    }
                     break;
              /* case _GPS_SENTENCE_PHD:
                     if (_phd.msg_id == 12) {
@@ -1153,7 +1155,9 @@ bool AP_GPS_NMEA::_term_complete()
         // Board Serial no. and Antenna status
         //
         case _GPS_SENTENCE_YBM + 1: // K827 board Serial number
-            memcpy(_string_data, _term, sizeof _term);
+            if (strlen(_term) > 0) {
+                memcpy(_string_data, _term, sizeof _term);
+            }
             break;
 
         // location
