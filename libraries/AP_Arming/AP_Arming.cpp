@@ -491,17 +491,43 @@ bool AP_Arming::gps_checks(bool report)
             return false;
         }
 
-        if ((checks_gps_status > AP_GPS::GPS_OK_FIX_3D) && 
+        static uint32_t status_attained_time_ms = 0;
+        if ((checks_gps_status >= AP_GPS::GPS_OK_FIX_3D) && 
             (checks_gps_status <= AP_GPS::GPS_OK_FIX_3D_RTK_FIXED)) { // checking validity of GPS-status check
             if (gps.status() < checks_gps_status) {
                 switch (checks_gps_status) {
                     case AP_GPS::GPS_OK_FIX_3D_DGPS:
-                        check_failed(ARMING_CHECK_GPS, report, "GPS waiting for 3D-DGPS Fix");
+                        check_failed(ARMING_CHECK_GPS, report, "GNSS waiting for 3D-DGPS Fix");
                         break;
                     default: // for GPS status 5 and 6 
-                        check_failed(ARMING_CHECK_GPS, report, "GPS waiting for RTX Fix (%u)", (uint8_t)checks_gps_status);
+                        check_failed(ARMING_CHECK_GPS, report, "GNSS waiting for RTX Fix (%u)", (uint8_t)checks_gps_status);
                         break;
                 }
+                status_attained_time_ms = 0;
+                return false;
+            }
+        }
+
+        // GNSS-Convergence Arming check (as of now, its time-based)
+        if (checks_gps_status >= 3) {
+            // Updating the time at when the required GNSS status was achieved (if code is at this section, then the status requirement must have been met)
+            if (status_attained_time_ms == 0) {
+                    status_attained_time_ms = AP_HAL::millis();
+            }
+            uint32_t elapsed_time_ms = AP_HAL::millis() - status_attained_time_ms;
+
+            // Minimum duration required to be in the required GNSS status
+            uint32_t status_minimum_duration_req_ms = 120000;
+            switch (checks_gps_status) {
+                case AP_GPS::GPS_OK_FIX_3D: // for GPS status 3
+                    status_minimum_duration_req_ms = 60000;
+                    break;
+                default: // for GPS status 4, 5 and 6 
+                    break;
+            }
+
+            if ((status_attained_time_ms == 0) || (elapsed_time_ms < status_minimum_duration_req_ms)) {
+                check_failed(ARMING_CHECK_GPS, report, "Waiting for GNSS convergence (ETA %us)", (uint32_t)((status_minimum_duration_req_ms - elapsed_time_ms)/1e3));
                 return false;
             }
         }
