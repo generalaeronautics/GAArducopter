@@ -290,6 +290,15 @@ const AP_Param::GroupInfo AC_PosControl::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("_JERK_Z", 11, AC_PosControl, _shaping_jerk_z, POSCONTROL_JERK_Z),
 
+    // @Param: _ACCEL_XY
+    // @DisplayName: Accel limit for the horizontal kinematic input shaping
+    // @Description: Accel limit of the horizontal kinematic path generation used to determine how quickly the aircraft varies the velocity target
+    // @Units: cm/s2
+    // @Range: 50 500
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("_ACCEL_XY", 12, AC_PosControl, _psc_accel_max_xy_cmss, POSCONTROL_ACCEL_XY),
+
     AP_GROUPEND
 };
 
