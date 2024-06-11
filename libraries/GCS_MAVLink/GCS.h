@@ -275,6 +275,7 @@ public:
     void send_generator_status() const;
     virtual void send_winch_status() const {};
     void send_water_depth() const;
+    void send_obstacle_msg_delay() const;
 
     // lock a channel, preventing use by MAVLink
     void lock(bool _lock) {

@@ -83,6 +83,8 @@ public:
     /// get_max_accel_xy_cmss - get the maximum horizontal acceleration in cm/s/s
     float get_max_accel_xy_cmss() const { return _accel_max_xy_cmss; }
 
+/// get_max_accel_xy_cmss - get the maximum horizontal acceleration in cm/s/s set from parameters
+    float get_psc_accel_max_xy_cmss() { return MIN(MAX(50,_psc_accel_max_xy_cmss),500);}
     // set the maximum horizontal position error that will be allowed in the horizontal plane
     void set_pos_error_max_xy_cm(float error_max) { _p_pos_xy.set_error_max(error_max); }
     float get_pos_error_max_xy_cm() { return _p_pos_xy.get_error_max(); }
@@ -441,6 +443,7 @@ protected:
     AC_PID_2D       _pid_vel_xy;        // XY axis velocity controller to convert velocity error to desired acceleration
     AC_PID_Basic    _pid_vel_z;         // Z axis velocity controller to convert climb rate error to desired acceleration
     AC_PID          _pid_accel_z;       // Z axis acceleration controller to convert desired acceleration to throttle output
+AP_Float       _psc_accel_max_xy_cmss;  //max acceleration values from position controller parameters
 
     // internal variables
     float       _dt;                    // time difference (in seconds) between calls from the main program
