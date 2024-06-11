@@ -130,7 +130,7 @@ public:
     float std_dev_pos_error;                                   // Position error Std. Dev. value
     uint8_t pos_augment_type;                                  // BD992 - RAWDATA position augmentation type
     uint8_t pos_process_type;                                  // BD992 - RAWDATA position processing type
-    int8_t constellation_status[8];                            /// Constellation fix status   (order: GPS, GLONASS, Galileo, BeiDou, QZSS, unassigned, unassigned, unassigned)
+    int8_t constellation_status[8];                            // Constellation fix status   (order: GPS, GLONASS, Galileo, BeiDou, QZSS, unassigned, unassigned, unassigned)
 
 protected:
     AP_HAL::UARTDriver *port;           ///< UART we are attached to

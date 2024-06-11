@@ -862,17 +862,17 @@ bool AP_GPS_NMEA::_term_complete()
                         state.status = AP_GPS::GPS_OK_FIX_3D;
                         break;
                     case 2: // Differential GPS, SPS Mode, fix valid
-                    case 15: // K827 GNSS PPP-converged
                         state.status = AP_GPS::GPS_OK_FIX_3D_DGPS;
                         break;
                     case 3: // GPS PPS Mode, fix valid
-                    case 16: // K827 GNSS PPP-converging
                         state.status = AP_GPS::GPS_OK_FIX_3D;
                         break;
                     case 4: // Real Time Kinematic. System used in RTK mode with fixed integers
+                    case 15: // K827 GNSS PPP-converged
                         state.status = AP_GPS::GPS_OK_FIX_3D_RTK_FIXED;
                         break;
                     case 5: // Float RTK. Satellite system used in RTK mode, floating integers
+                    case 16: // K827 GNSS PPP-converging
                         state.status = AP_GPS::GPS_OK_FIX_3D_RTK_FLOAT;
                         break;
                     case 6: // Estimated (dead reckoning) Mode
@@ -997,6 +997,11 @@ bool AP_GPS_NMEA::_term_complete()
                         enable_posstatus_logging = true;
                     }    
                     break;
+                case _GPS_SENTENCE_YBM:
+                    if (strlen(_string_data) > 0) {
+                        memcpy(state.board_serial_num, _string_data, sizeof _string_data);
+                    }
+                    break;
              /* case _GPS_SENTENCE_PHD:
                     if (_phd.msg_id == 12) {
                         state.velocity.x = _phd.fields[0] * 0.01;
@@ -1082,6 +1087,9 @@ bool AP_GPS_NMEA::_term_complete()
         } else if (strcmp(term_type, "XT") == 0) {
             _gps_data_good = true;
             _sentence_type = _GPS_SENTENCE_KSXT;
+        } else if (strcmp(term_type, "YBM") == 0) {
+            _gps_data_good = true;
+            _sentence_type = _GPS_SENTENCE_YBM;
         } else {
             _sentence_type = _GPS_SENTENCE_OTHER;
         }
@@ -1119,7 +1127,7 @@ bool AP_GPS_NMEA::_term_complete()
             for (uint8_t i = 0; i < _term_offset; i++) {
                 _new_quality_indicator += ((_term[i] - '0') * pow(10, _term_offset-1 - i));
             }
-            _gps_data_good = true;
+            _gps_data_good = _new_quality_indicator > 0;
             break;
         case _GPS_SENTENCE_THS + 2: // validity (THS)
             _gps_data_good = _term[0] == 'A';
@@ -1142,6 +1150,14 @@ bool AP_GPS_NMEA::_term_complete()
             break;
         case _GPS_SENTENCE_RMC + 9: // Date (GPRMC)
             _new_date = atol(_term);
+            break;
+
+        // Board Serial no. and Antenna status
+        //
+        case _GPS_SENTENCE_YBM + 1: // K827 board Serial number
+            if (strlen(_term) > 0) {
+                memcpy(_string_data, _term, sizeof _term);
+            }
             break;
 
         // location
