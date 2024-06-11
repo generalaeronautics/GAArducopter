@@ -75,7 +75,7 @@ void Copter::read_rangefinder(void)
                 rfnd_epoch.pos = inertial_nav.get_position();
                 rfnd_epoch.alt = inertial_nav.get_altitude();
                 rf_state.alt_cm  = MAX(0, MIN(rf_state.alt_cm, rangefinder.ground_clearance_cm_orient(ROTATION_PITCH_270))); // forcing value within the ground clearance height of the sensor (to avoid glitches affecting controller initialization)
-            } else if ((now - rfnd_epoch.time < 1600) && rf_state.alt_healthy && rf_state.alt_cm <= 50 && !rfnd_epoch.initialised) {
+            } else if ((now - rfnd_epoch.time < 3000) && rf_state.alt_healthy && rf_state.alt_cm <= 50 && !rfnd_epoch.initialised) {
                 rfnd_epoch.pos = inertial_nav.get_position();
                 rfnd_epoch.alt = inertial_nav.get_altitude();
                 rfnd_epoch.rfnd_alt = rf_state.alt_cm;
@@ -88,7 +88,7 @@ void Copter::read_rangefinder(void)
                 delta.alt = inertial_nav.get_altitude() - rfnd_epoch.alt;
                 delta.rfnd_alt = rf_state.alt_cm - rfnd_epoch.rfnd_alt;
 
-                if (rfnd_epoch.do_checks && ((abs(delta.pos.xy().length()) > 150) || (delta.time > 90000))) { // checks are done and validated within the takeoff vicinity and only in the first 90sec after take-off
+                if (rfnd_epoch.do_checks && ((abs(delta.pos.xy().length()) > 50) || (delta.time > 90000))) { // checks are done and validated within the takeoff vicinity and only in the first 90sec after take-off
                     rfnd_epoch.do_checks = false;
                 } else if (rfnd_epoch.do_checks && rf_state.alt_healthy && delta.alt >= rfnd_min+50) {
                     if (abs(delta.alt - delta.rfnd_alt) > DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM) {
