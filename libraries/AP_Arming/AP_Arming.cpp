@@ -528,7 +528,7 @@ bool AP_Arming::gps_checks(bool report)
             }
 
             if ((status_attained_time_ms == 0) || (elapsed_time_ms < status_minimum_duration_req_ms)) {
-                check_failed(ARMING_CHECK_GPS, report, "Waiting for GNSS convergence (ETA %us)", (uint16_t)((status_minimum_duration_req_ms - elapsed_time_ms)/1e3));
+                check_failed(ARMING_CHECK_GPS, report, "Waiting for GNSS convergence (ETA %u sec)", (uint16_t)((status_minimum_duration_req_ms - elapsed_time_ms)/1e3));
                 return false;
             }
         }
