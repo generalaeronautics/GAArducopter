@@ -221,7 +221,7 @@ void Copter::yaw_imbalance_check()
             if ((yout > yout_limit) && (I > yIgain_limit)) {
                 // Motor misalignment "Category" determination
                 uint8_t category = 0;
-                if ((yout >= yout_max_lim) && (I >= (0.95*I_max))) {
+                if ((yout >= yout_max_lim) && (I >= (0.8*I_max))) {
                     category = 3;
                 } else if (yout <= (yout_limit + 0.05f)) {
                     if (I <= 2*yIgain_limit) {
