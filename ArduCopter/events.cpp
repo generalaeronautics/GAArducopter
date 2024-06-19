@@ -294,26 +294,26 @@ void Copter::failsafe_cc_on_event(void)
     // Conditions to deviate from FS_CC_ENABLE parameter setting
     if (!motors->armed()) {
         desired_action = Failsafe_Action_None;
-        gcs().send_text(MAV_SEVERITY_WARNING, "CC Failsafe");
+        gcs().send_text(MAV_SEVERITY_WARNING, "Payload system Failsafe");
 
     } else if (should_disarm_on_failsafe()) {
         // should immediately disarm when we're on the ground
         arming.disarm(AP_Arming::Method::CCFAILSAFE);
         desired_action = Failsafe_Action_None;
-        gcs().send_text(MAV_SEVERITY_WARNING, "CC Failsafe -> Disarming");
+        gcs().send_text(MAV_SEVERITY_WARNING, "Payload system Failsafe -> Disarming");
 
     } else if (flightmode->is_landing() && ((battery.has_failsafed() && battery.get_highest_failsafe_priority() <= FAILSAFE_LAND_PRIORITY))) {
         // Allow landing to continue when battery failsafe requires it (not a user option)
-        gcs().send_text(MAV_SEVERITY_WARNING, "CC + Battery Failsafe -> Continuing Landing");
+        gcs().send_text(MAV_SEVERITY_WARNING, "Payload system + Battery Failsafe -> Continuing Landing");
         desired_action = Failsafe_Action_Land;
 
     } else if (flightmode->is_landing() && failsafe_option(FailsafeOption::CONTINUE_IF_LANDING)) {
         // Allow landing to continue when FS_OPTIONS is set to continue landing
-        gcs().send_text(MAV_SEVERITY_WARNING, "CC Failsafe -> Continuing Landing");
+        gcs().send_text(MAV_SEVERITY_WARNING, "Payload system Failsafe -> Continuing Landing");
         desired_action = Failsafe_Action_Land;
 
     } else {
-        gcs().send_text(MAV_SEVERITY_WARNING, "CC Failsafe");
+        gcs().send_text(MAV_SEVERITY_WARNING, "Payload system Failsafe");
     }
 
     // Call the failsafe action handler
@@ -325,7 +325,7 @@ void Copter::failsafe_cc_on_event(void)
 // copy/reuse of failsafe_gcs_off_event()
 void Copter::failsafe_cc_off_event(void)
 {
-    gcs().send_text(MAV_SEVERITY_WARNING, "CC Failsafe Cleared");
+    gcs().send_text(MAV_SEVERITY_WARNING, "Payload system Failsafe Cleared");
     AP::logger().Write_Error(LogErrorSubsystem::FAILSAFE_CC, LogErrorCode::FAILSAFE_RESOLVED);
 }
 

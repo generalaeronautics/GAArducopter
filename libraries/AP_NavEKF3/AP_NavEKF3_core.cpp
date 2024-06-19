@@ -513,11 +513,13 @@ bool NavEKF3_core::InitialiseFilterBootstrap(void)
         AllowInitialisation = GPSyawAvailable;
         if (GPSyawAvailable) {
             if (is_equal(fmod((uint32_t)(AP_HAL::millis()/5)*5, 1000),(double)0)) {  // every 1 second
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "EKF3 core %u : GPS yaw available",(unsigned)core_index);
+                // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "EKF3 core %u : GPS yaw available",(unsigned)core_index);
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS Heading available");
             }
         } else {
-            if (is_equal(fmod((uint32_t)(AP_HAL::millis()/5)*5, 5000),(double)0)) {  // every 5 seconds
-                GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "EKF3 core %u : Waiting for GPS yaw",(unsigned)core_index);
+            if (is_equal(fmod((uint32_t)(AP_HAL::millis()/5)*5, 15000),(double)0)) {  // every 15 seconds
+                // GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "EKF3 core %u : Waiting for GPS yaw",(unsigned)core_index);
+                GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "Waiting for Heading");
             }
         }
     }   
@@ -603,8 +605,8 @@ bool NavEKF3_core::InitialiseFilterBootstrap(void)
 
     statesInitialisedChanged = (statesInitialisedChanged ^ statesInitialised) & statesInitialised; // becomes true when "statesInitialised" status changes from false to true
 
-    bool isTimeModOf2s = (((unsigned)(float)(std::fmod((float)AP_HAL::millis()/1000,2)*1000)) == 0);  // is current-time a multiple of 2sec
-    if (isTimeModOf2s | statesInitialisedChanged) {
+    bool isTimeModOf10s = (((unsigned)(float)(std::fmod((float)AP_HAL::millis()/1000,10)*1000)) == 0);  // is current-time a multiple of 10sec
+    if (isTimeModOf10s | statesInitialisedChanged) {
         GCS_SEND_TEXT(MAV_SEVERITY_INFO, "EKF3 IMU%u initialised",(unsigned)imu_index);
     }
 
