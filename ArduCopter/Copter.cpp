@@ -863,6 +863,12 @@ void Copter::one_hz_check()
         copter.mode_auto.mission.notify_flight_plan_received--;
     }
 
+    if (copter.misalign_notify_all > 0) {
+        char misalgn_cat[10];
+        snprintf(misalgn_cat, sizeof(misalgn_cat), "%u", copter.misalign_category);
+        gcs().notify_that((char*)"MOTOR_MISALIGNED", misalgn_cat);
+        copter.misalign_notify_all--;
+    }
 
 
     // Param setup within constraints? checks

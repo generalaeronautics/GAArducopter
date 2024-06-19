@@ -784,6 +784,7 @@ private:
     uint32_t last_misalign_warn_ms;
     uint16_t detect_count = 0;
     uint8_t misalign_category = 0;
+    uint8_t misalign_notify_all = 0;
     void parachute_check();
     void parachute_release();
     void parachute_manual_release();

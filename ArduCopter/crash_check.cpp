@@ -239,6 +239,7 @@ void Copter::yaw_imbalance_check()
                 if (now - last_misalign_warn_ms > MOT_MISALIGN_WARN_MS) {
                     detect_count = 0;
                     last_misalign_warn_ms = now;
+                    misalign_notify_all = 2;
                     gcs().send_text(MAV_SEVERITY_INFO, "Motor misalignment - Category %u", misalign_category);
                 }
             }
