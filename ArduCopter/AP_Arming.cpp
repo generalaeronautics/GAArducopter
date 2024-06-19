@@ -605,7 +605,7 @@ bool AP_Arming_Copter::cc_failsafe_check(bool display_failure)
 {
     uint32_t cc_last_seen_ms = gcs().sysid_mycc_last_seen_time_ms();
     if ((cc_last_seen_ms == 0 || cc_last_seen_ms <= (millis()-2000)) && (copter.g2.failsafe_cc == 1)) {
-        check_failed(display_failure, "Waiting for CC connection");
+        check_failed(display_failure, "Payload system initializing");
         return false;
     }
     return true;
@@ -665,7 +665,7 @@ bool AP_Arming_Copter::arm_checks(AP_Arming::Method method)
 
     // do not let the vehicle arm if [CC failsafe is turned ON] and [CC is not detected]
     if (!cc_failsafe_check(false)) {
-        check_failed(true, "CC not detected");
+        check_failed(true, "Payload system not detected");
         return false;
     }
 

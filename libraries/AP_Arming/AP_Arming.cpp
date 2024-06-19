@@ -487,7 +487,8 @@ bool AP_Arming::gps_checks(bool report)
         //GPS OK?
         if (!AP::ahrs().home_is_set() ||
             gps.status() < AP_GPS::GPS_OK_FIX_3D) {
-            check_failed(ARMING_CHECK_GPS, report, "Bad GPS Position");
+            // check_failed(ARMING_CHECK_GPS, report, "Bad GPS Position");
+            check_failed(ARMING_CHECK_GPS, report, "GNSS Initializing");
             return false;
         }
 
