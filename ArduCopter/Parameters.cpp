@@ -1225,6 +1225,22 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced    
     AP_GROUPINFO("LOG_FILES_LIM", 8, ParametersG2, log_rotation_num, -1),
 
+    // @Param: MOT_MSALGN_YOUT_MIN
+    // @DisplayName: Motor misalignment detection algorithm - minimum YOUT
+    // @Description: Minimum YOUT value for which motor misalignment logic will get triggered (0: Disable)
+    // @Range: 0 1
+    // @Increment: 0.01
+    // @User: Advanced
+    AP_GROUPINFO("MOT_MISALGN_YOUT", 9, ParametersG2, mot_misalign_yout, 0.1),
+
+    // @Param: MOT_MISALGN_YI_MIN
+    // @DisplayName: Motor misalignment detection algorithm - minimum Y_Integral value
+    // @Description: Minimum Y_Integral summation value for which motor misalignment logic will get triggered (0: Disable)
+    // @Range: 0 1
+    // @Increment: 0.01
+    // @User: Advanced
+    AP_GROUPINFO("MOT_MISALGN_YI", 10, ParametersG2, mot_misalign_yI, 0.06),
+
     AP_GROUPEND
 };
 

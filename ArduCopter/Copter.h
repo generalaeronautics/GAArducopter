@@ -781,6 +781,10 @@ private:
     void yaw_imbalance_check();
     LowPassFilterFloat yaw_I_filt{0.05f};
     uint32_t last_yaw_warn_ms;
+    uint32_t last_misalign_warn_ms;
+    uint16_t detect_count = 0;
+    uint8_t misalign_category = 0;
+    uint8_t misalign_notify_all = 0;
     void parachute_check();
     void parachute_release();
     void parachute_manual_release();

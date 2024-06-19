@@ -15,6 +15,7 @@
 // Yaw imbalance check
 #define YAW_IMBALANCE_IMAX_THRESHOLD 0.75f
 #define YAW_IMBALANCE_WARN_MS 10000
+#define MOT_MISALIGN_WARN_MS 10000
 
 // crash_check - disarms motors if a crash has been detected
 // crashes are detected by the vehicle being more than 20 degrees beyond it's angle limits continuously for more than 1 second
@@ -190,6 +191,8 @@ void Copter::yaw_imbalance_check()
     // return immediately if disarmed
     if (!motors->armed() || ap.land_complete) {
         yaw_I_filt.reset(0.0f);
+        misalign_category = 0;
+        detect_count = 0;
         return;
     }
 
@@ -208,13 +211,47 @@ void Copter::yaw_imbalance_check()
     }
 
     const float I_max = attitude_control->get_rate_yaw_pid().imax();
-    if ((is_positive(I_max) && ((I > YAW_IMBALANCE_IMAX_THRESHOLD * I_max) || (is_equal(I_term,I_max))))) {
-        // filtered using over precentage of I max or unfiltered = I max
-        // I makes up more than precentage of total available control power
-        const uint32_t now = millis();
-        if (now - last_yaw_warn_ms > YAW_IMBALANCE_WARN_MS) {
-            last_yaw_warn_ms = now;
-            gcs().send_text(MAV_SEVERITY_INFO, "Yaw Imbalance %0.0f%%", I *100);
+    const float yout_max_lim = 0.5f;
+    const float yout = abs(copter.motors->get_yaw());
+    const float yout_limit   = MIN(abs(copter.g2.mot_misalign_yout), yout_max_lim/3);
+    const float yIgain_limit = MIN(abs(copter.g2.mot_misalign_yI),   I_max/3);
+    const uint32_t now = millis();
+    if (is_positive(I_max)) {
+        if (is_positive(yout_limit) && is_positive(yIgain_limit)) {
+            if ((yout > yout_limit) && (I > yIgain_limit)) {
+                // Motor misalignment "Category" determination
+                uint8_t category = 0;
+                if ((yout >= yout_max_lim) && (I >= (0.8*I_max))) {
+                    category = 3;
+                } else if (yout <= (yout_limit + 0.05f)) {
+                    if (I <= 2*yIgain_limit) {
+                        category = 1;
+                    } else {
+                        category = 2;
+                    }
+                } else {
+                    category = 2;
+                }
+                detect_count++;
+                misalign_category = MAX(misalign_category, category);
+            }
+            if ((detect_count >= 100) && (misalign_category != 0)) {
+                if (now - last_misalign_warn_ms > MOT_MISALIGN_WARN_MS) {
+                    detect_count = 0;
+                    last_misalign_warn_ms = now;
+                    misalign_notify_all = 2;
+                    gcs().send_text(MAV_SEVERITY_INFO, "Motor misalignment - Category %u", misalign_category);
+                }
+            }
+        }
+
+        if ((I > YAW_IMBALANCE_IMAX_THRESHOLD * I_max) || (is_equal(I_term,I_max))) {
+            // filtered using over precentage of I max or unfiltered = I max
+            // I makes up more than precentage of total available control power
+            if (now - last_yaw_warn_ms > YAW_IMBALANCE_WARN_MS) {
+                last_yaw_warn_ms = now;
+                gcs().send_text(MAV_SEVERITY_INFO, "Yaw Imbalance %0.0f%%", I *100);
+            }
         }
     }
 }
