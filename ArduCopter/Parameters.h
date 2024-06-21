@@ -668,6 +668,7 @@ AP_Int16 pit_vexit_threshold;
 AP_Int16 obj_det_threshold;
 AP_Int16 obj_hexit_threshold;
 AP_Int16 obj_vexit_threshold;
+AP_Int16 hvr_terr_vchnge_threshold;
 
 // for some reason any data entry greater than 24bits from any GCS does not work properly
 AP_Int32 vehicle_type_id; // 3 character ASCII code of the vehicle

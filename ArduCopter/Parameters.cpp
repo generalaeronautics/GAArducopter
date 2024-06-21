@@ -1171,7 +1171,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
 
     // @Param: WS_PIT_DET_SLOPE
     // @DisplayName: The terrain slope threshold, exceeding which it will be identified as a well.
-    // @Description: This threshold should not exceed the typical alteration in ground elevation per meter of horizontal movement. Once this threshold is crossed, it will signify the presence of a well. (Unitless, since it Vertical-meter/Horizotal-meter)
+    // @Description: This threshold should not exceed the typical change in ground elevation per meter of horizontal movement. Once this threshold is crossed, it will signify the presence of a well. (Unitless, since it Vertical-meter/Horizotal-meter)
     // @Range: 50 3000
     // @Increment: 1
     // @User: Advanced
@@ -1180,7 +1180,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @Param: WS_PIT_EXT_H_THR
     // @DisplayName: Maximum expected diameter of the Well
     // @Description: Maximum expected diameter of the Well. (Units: centimeters)
-    // @Range: 100 4000
+    // @Range: 100 10000
     // @Increment: 1
     // @User: Advanced
     AP_GROUPINFO("WS_PIT_EXT_H_THR", 3, ParametersG2, pit_hexit_threshold, 1600),
@@ -1216,6 +1216,14 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @Increment: 1
     // @User: Advanced
     AP_GROUPINFO("WS_OBJ_EXT_V_THR", 7, ParametersG2, obj_vexit_threshold, 100),
+
+    // @Param: WS_HVR_TCHNG_THR
+    // @DisplayName: Expected variation in Terrain altitude during hover (i.e. with slight movements)
+    // @Description: Expected variation in Terrain altitude during hover, with respect to the previous terrain altitude (Units: centimeters)
+    // @Range: 50 1500
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("WS_HVR_TCHNG_THR", 8, ParametersG2, hvr_terr_vchnge_threshold, 150),
 
     AP_GROUPEND
 };

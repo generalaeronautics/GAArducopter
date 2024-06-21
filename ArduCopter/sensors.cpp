@@ -330,9 +330,17 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
         actual_terr = 0;
         del_dist_since_l_step = 0;
         del_dist_since_well = 0;
+        salt_mod = rangefinder_alt_cm;
+        salt_mod_past = salt_mod;
+        curr_alt = inertial_altitude;
+        prev_alt = curr_alt;
     } else {
         Vector3f curr_pos = inertial_position;
-        float curr_alt = inertial_altitude;
+        prev_alt = curr_alt;
+        curr_alt = inertial_altitude;
+
+        salt_mod_past = salt_mod;
+        salt_mod = rangefinder_alt_cm;
 
         float del_dist = (curr_pos - ws_ref.pos).xy().length();
         if (del_dist >= DIST_LIM) {
@@ -411,12 +419,17 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
             if (!well_detected) {
                 del_dist_since_well = 0;
             }
+        } else if (abs((salt_mod - salt_mod_past) - (curr_alt - prev_alt)) >= ws_hvr_terr_vchnge_threshold) {
+            salt_mod = salt_mod_past;
+            curr_alt = prev_alt;
         }
 
         actual_salt = rangefinder_alt_cm;
         if (well_detected) {
             float salt_target = (copter.pos_control->get_pos_target_z_cm() - copter.pos_control->get_pos_offset_z_cm());
             rangefinder_alt_cm = salt_target;
+        } else {
+            rangefinder_alt_cm = salt_mod;
         }
     }
 }
