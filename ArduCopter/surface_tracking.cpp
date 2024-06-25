@@ -146,16 +146,6 @@ void Copter::SurfaceTracking::log_surface_tracking()
                 copter.del_dist_since_l_step * 0.01f,
                 copter.pos_control->get_pos_offset_z_cm() * 0.01f
                 );
-
-            // AP::logger().Write("TST", "TimeUS, PTz, POz, DTO",
-            //     "smmm",
-            //     "F---",
-            //     "Qfff",
-            //     AP_HAL::micros64(),
-            //     copter.pos_control->get_pos_target_z_cm() * 0.01f,
-            //     copter.pos_control->get_pos_offset_z_cm() * 0.01f,
-            //     (copter.pos_control->get_pos_target_z_cm() - copter.pos_control->get_pos_offset_z_cm()) * 0.01f
-            //     );
     }
 }
 
