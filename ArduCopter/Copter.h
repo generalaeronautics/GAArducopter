@@ -633,6 +633,7 @@ private:
     uint16_t ws_obj_threshold = 0;
     uint16_t ws_obj_hexit_threshold = 0;
     uint16_t ws_obj_vexit_threshold = 0;
+    uint16_t ws_hvr_terr_vchnge_threshold = 0;
 
     bool well_detected = false;
     bool l_step_detected = false;
@@ -647,6 +648,10 @@ private:
     float l_step_terr = 0;
     float del_dist_since_well = 0;
     float del_dist_since_l_step = 0;
+    float salt_mod = 0;
+    float salt_mod_past = 0;
+    float curr_alt = 0;
+    float prev_alt = 0;
 
     bool standby_active;
 

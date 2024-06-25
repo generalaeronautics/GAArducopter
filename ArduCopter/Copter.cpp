@@ -922,7 +922,7 @@ void Copter::one_hz_check()
     }
     ws_pit_slope_threshold = (uint16_t)g2.pit_threshold;
 
-    check_val = constrain_int16(g2.pit_hexit_threshold.get(), 100, 4000); // well-snubber pit horizontal-exit threshold
+    check_val = constrain_int16(g2.pit_hexit_threshold.get(), 100, 5000); // well-snubber pit horizontal-exit threshold
     if (check_val != (int16_t)g2.pit_hexit_threshold.get()) {
         // setting the parameter back within contraints if greater than the range defined
         g2.pit_hexit_threshold.set_and_notify(check_val);
@@ -961,6 +961,14 @@ void Copter::one_hz_check()
         g2.obj_vexit_threshold.set_and_save(check_val);
     }
     ws_obj_vexit_threshold = (uint16_t)g2.obj_vexit_threshold;
+
+    check_val = constrain_int16(g2.hvr_terr_vchnge_threshold.get(), 50, 1500); // well-snubber hover vertical terrain change threshold
+    if (check_val != (int16_t)g2.hvr_terr_vchnge_threshold.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.hvr_terr_vchnge_threshold.set_and_notify(check_val);
+        g2.hvr_terr_vchnge_threshold.set_and_save(check_val);
+    }
+    ws_hvr_terr_vchnge_threshold = (uint16_t)g2.hvr_terr_vchnge_threshold;
 
     check_val = constrain_int16(g2.land_consider_local_Terr_und.get(), -1, 10000);; // local terrain undulations/variations wrt home
     if (check_val != (int16_t)g2.land_consider_local_Terr_und.get()) {
