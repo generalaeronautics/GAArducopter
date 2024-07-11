@@ -293,6 +293,8 @@ private:
     uint32_t last_good_rfnd_status_ms; // recent timestamp when rangefinder status was good
     uint32_t last_valid_rfnd_meas_ms;  // recent timestamp when rangefinder measurement was valid
 
+    bool process_well_snubber = false;
+
     /*
       return rangefinder height interpolated using inertial altitude
      */
