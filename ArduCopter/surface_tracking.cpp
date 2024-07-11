@@ -105,17 +105,18 @@ void Copter::SurfaceTracking::log_surface_tracking()
     // log surface tracking related info
     if (copter.rangefinder_state.enabled && copter.rangefinder.has_orientation(ROTATION_PITCH_270)) {
             RangeFinderState &rf_state = copter.rangefinder_state;
-            AP::logger().Write( "SURF", "TimeUS, SurfType, RFhlth, RFglt, RFalt_filt, EKFTerr, valTime",
-                "s---mms",
-                "F-----C",
-                "QiiiffI",
+            AP::logger().Write( "SURF", "TimeUS, SType, RFhlt, RFglt, RFaltFilt, EKFTerr, valTime, ZOff",
+                "s---mmsm",
+                "F-----C-",
+                "QBBbffIf",
                 AP_HAL::micros64(),
-                (int32_t)surface,
-                (int32_t)rf_state.alt_healthy,
-                (int32_t)rf_state.glitch_count,
+                (uint8_t)surface,
+                (uint8_t)rf_state.alt_healthy,
+                rf_state.glitch_count,
                 (rf_state.alt_cm_filt.get() * 0.01f),
                 (copter.flightmode->get_alt_above_ground_cm_from_alt_type(2) * 0.01f),
-                copter.last_valid_rfnd_meas_ms
+                copter.last_valid_rfnd_meas_ms,
+                copter.pos_control->get_pos_offset_z_cm() * 0.01f
                 );
 
             AP::logger().Write( "SURD", "TimeUS, DelA, DelRfA, DelposNE, DelTime, DelSpdNE",
@@ -130,22 +131,23 @@ void Copter::SurfaceTracking::log_surface_tracking()
                 (copter.delta.spd * 0.01f)
                 );
 
-            AP::logger().Write( "WSF", "TimeUS, E, ASAlt, WDet, ODet, ATer, dT, dTpm, WDist, ODist, ZOff",
-                "s-m--mm-mmm",
-                "F----------",
-                "QBfffffffff",
-                AP_HAL::micros64(),
-                uint8_t(copter.enable_well_detect),
-                copter.actual_salt * 0.01f,
-                uint8_t(copter.well_detected) * (copter.well_terr * 0.01f),
-                uint8_t(copter.l_step_detected) * (copter.l_step_terr * 0.01f),  
-                copter.actual_terr * 0.01f,
-                copter.terr_change * 0.01f,
-                copter.terr_change_per_m * 0.01f,
-                copter.del_dist_since_well * 0.01f,
-                copter.del_dist_since_l_step * 0.01f,
-                copter.pos_control->get_pos_offset_z_cm() * 0.01f
-                );
+            if (copter.process_well_snubber) {
+                AP::logger().Write( "WSF", "TimeUS, E, ASAlt, WDet, ODet, ATer, dT, dTpm, WDist, ODist",
+                    "s-m--mm-mm",
+                    "F---------",
+                    "QBffffffff",
+                    AP_HAL::micros64(),
+                    uint8_t(copter.enable_well_detect),
+                    copter.actual_salt * 0.01f,
+                    uint8_t(copter.well_detected) * (copter.well_terr * 0.01f),
+                    uint8_t(copter.l_step_detected) * (copter.l_step_terr * 0.01f),  
+                    copter.actual_terr * 0.01f,
+                    copter.terr_change * 0.01f,
+                    copter.terr_change_per_m * 0.01f,
+                    copter.del_dist_since_well * 0.01f,
+                    copter.del_dist_since_l_step * 0.01f
+                    );
+            }
     }
 }
 
