@@ -181,12 +181,25 @@ void Copter::read_rangefinder(void)
         }
 
         // filter rangefinder altitude
-        const bool timed_out = now - rf_state.last_healthy_ms > RANGEFINDER_TIMEOUT_MS;
+        const bool timed_out = (now - rf_state.last_healthy_ms) > RANGEFINDER_TIMEOUT_MS;
         if (rf_state.alt_healthy) {
             if (timed_out) {
                 // reset filter if we haven't used it within the last second
-                rf_state.alt_cm_filt.reset(rf_state.alt_cm);
-            } else if ((now - rf_state.glitch_cleared_ms < 10) || abs(rf_state.glitch_count) != 0) {
+                if (abs(rf_state.glitch_count) != 0) {
+                    // reset glitch_protected_value if we haven't used rangefinder within the last second
+                    // to account for possibilities where, when the rangefinder recovers the new value might be 
+                    // RANGEFINDER_GLITCH_ALT_CM more than the previous proper value and is detected as a glitch
+                    const float timed_out_climb_rate_lim = 0.5; // corresponds to allowing 5m change per second, when reseting post time-out
+                    if ((abs(rf_state.alt_cm - rf_state.alt_cm_glitch_protected)/(now - rf_state.last_healthy_ms)) < timed_out_climb_rate_lim) {
+                        rf_state.glitch_count = 0;
+                        rf_state.alt_cm_glitch_protected = rf_state.alt_cm;
+                        rf_state.glitch_cleared_ms = AP_HAL::millis();
+                    }
+                    rf_state.alt_cm_filt.reset(rf_state.alt_cm_glitch_protected);
+                } else {
+                    rf_state.alt_cm_filt.reset(rf_state.alt_cm);
+                }
+            } else if (((now - rf_state.glitch_cleared_ms) < 10) || (abs(rf_state.glitch_count) != 0)) {
                 // do not apply filter if glitch was cleared in this sample or when glitch exists
             } else {
                 rf_state.alt_cm_filt.apply(rf_state.alt_cm, 0.05f);

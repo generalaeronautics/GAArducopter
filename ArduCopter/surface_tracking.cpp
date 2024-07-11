@@ -118,7 +118,7 @@ void Copter::SurfaceTracking::log_surface_tracking()
                 copter.last_valid_rfnd_meas_ms
                 );
 
-            AP::logger().Write( "SURD", "TimeUS, DelA, DelRfA, DelposNE, DelTime, DelSpdNE",
+            AP::logger().Write( "SURD", "TimeUS, DelA, DelRfA, DelPosNE, DelTime, DelSpdNE",
                 "smmmsn",
                 "F---C-",
                 "QfffIf",
