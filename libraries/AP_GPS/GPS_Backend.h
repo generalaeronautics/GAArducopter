@@ -104,12 +104,15 @@ public:
     uint32_t timeout_dur_ms = 0;
     uint32_t fs_msg_timeout_dur_ms = 0;
     uint32_t fs_status_timeout_dur_ms = 0;
+    uint8_t gps_fs_trigger = 0;                     // GPS failsafe trigger type (0-no trigger; 1-trigger RTL mode; 2-trigger Land mode)
     bool enable_timeout_checks = false;
     bool enable_timeout_failsafe = false;
-    bool enable_RAWDATA_request = false;   // enable requesting for RAWDATA info from Trimble BD992 module
-    uint8_t gps_fs_trigger = 0; // GPS failsafe trigger type (0-no trigger; 1-trigger RTL mode; 2-trigger Land mode)
-    bool enable_status_shift_decay = false;  // && false => because, disabling the functionality
-    
+
+    // GPS NMEA parameters (only used in NMEA based GPS)
+    bool enable_RAWDATA_request = false;            // enable requesting for RAWDATA info from Trimble BD992 module
+    bool enable_status_shift_decay = false;         // false => because, disabling the functionality
+    int16_t heading_offset = 0;                     // Heading offset subtracted from the Heading computed by the GNSS module
+
     // GPS data check status
     bool gps_data_is_good = true;
     // Is raw GPS stream data logging enabled
