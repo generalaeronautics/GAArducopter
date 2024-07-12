@@ -941,13 +941,13 @@ bool AP_GPS_NMEA::_term_complete()
                         if (wrap_360(_new_gps_yaw*0.01f) >= 0) {
                             _last_gps_yaw = state.gps_yaw;
                             // updating
-                            state.gps_yaw = wrap_360(_new_gps_yaw*0.01f);
+                            state.gps_yaw = wrap_360(_new_gps_yaw*0.01f) - heading_offset;
                             state.have_gps_yaw = true;
                             state.gps_yaw_time_ms = now;
                             _last_HDT_THS_ms = now;
                         }
                         if (!is_equal(state.gps_yaw,_last_gps_yaw)) {
-                            // heading has changed since last THS message
+                            // heading has changed since last HDT/THS message
                             _last_yaw_changed_ms = now;
                         }
                     }
