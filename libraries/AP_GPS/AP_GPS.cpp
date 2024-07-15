@@ -423,9 +423,10 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     AP_GROUPINFO("_BD992_MSG_EN", 37, AP_GPS, _enable_rawdata_messages, 0),
 
     // @Param: _YAW_OFFSET
-    // @DisplayName: Enable BD992 GPS type messages
-    // @Description: When set, i.e. _enable_bd992_rawdata > 0, allows RAWDATA request and response processing
-    // @Values: 0:Disabled, 1:Enabled
+    // @DisplayName: GPS Yaw offset with respect to Flight forward direction
+    // @Description: This is the offset in the computed yaw by GNSS module with respect to flight forward direction. This offset is because of the flight forward vector's angle offset wrt two-antenna vector.
+    // @Increment: 1
+    // @Values: 0 to +/-180 deg; 0 to disable
     // @User: Advanced
     AP_GROUPINFO("_YAW_OFFSET", 38, AP_GPS, _gnss_heading_offset, 0),
 
