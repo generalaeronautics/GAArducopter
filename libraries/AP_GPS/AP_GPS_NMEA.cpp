@@ -1087,6 +1087,7 @@ bool AP_GPS_NMEA::_term_complete()
         } else if (strcmp(term_type, "XT") == 0) {
             _gps_data_good = true;
             _sentence_type = _GPS_SENTENCE_KSXT;
+            vel_multiplier = 1000/3600;     // km/h to m/s
         } else if (strcmp(term_type, "YBM") == 0) {
             _gps_data_good = true;
             _sentence_type = _GPS_SENTENCE_YBM;
@@ -1105,6 +1106,7 @@ bool AP_GPS_NMEA::_term_complete()
         const char *term_type = &_term[0];
         if (strcmp(term_type, "VEL") == 0) {
             _sentence_type = _GPS_SENTENCE_VEL;
+            vel_multiplier = 1;            // already in m/s
         } else if (strcmp(term_type, "PBN") == 0) {
             _sentence_type = _GPS_SENTENCE_PBN;
         } else {
@@ -1218,21 +1220,21 @@ bool AP_GPS_NMEA::_term_complete()
         case _GPS_SENTENCE_KSXT + 17:
             _have_gps_vel = sizeof(_term) > 0 ? true : false;
             if(_have_gps_vel){
-                _vel_y = atof(_term);
+                _vel_y = atof(_term) * vel_multiplier;
             }
             break;
         case _GPS_SENTENCE_VEL + 5: // Northin Velocity
         case _GPS_SENTENCE_KSXT + 18:
             _have_gps_vel = sizeof(_term) > 0 ? true : false;
             if(_have_gps_vel){
-                _vel_x = atof(_term);
+                _vel_x = atof(_term) * vel_multiplier;
             }
             break;
         case _GPS_SENTENCE_VEL + 6: // Up Velocity
         case _GPS_SENTENCE_KSXT + 19:
             _have_gps_vel = sizeof(_term) > 0 ? true : false;
             if(_have_gps_vel){
-                _vel_z = -1*atof(_term);
+                _vel_z = -1*atof(_term) * vel_multiplier;
             }
             break;
 
