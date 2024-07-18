@@ -605,7 +605,7 @@ bool AP_Arming_Copter::cc_failsafe_check(bool display_failure)
 {
     uint32_t cc_last_seen_ms = gcs().sysid_mycc_last_seen_time_ms();
     if ((cc_last_seen_ms == 0 || cc_last_seen_ms <= (millis()-2000)) && (copter.g2.failsafe_cc == 1)) {
-        check_failed(display_failure, "Payload system initializing");
+        check_failed(display_failure, "Payload system Initializing");
         return false;
     }
     return true;
