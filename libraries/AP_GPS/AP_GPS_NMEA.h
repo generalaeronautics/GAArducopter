@@ -134,6 +134,7 @@ private:
     uint16_t _sentence_length;
     bool _gps_data_good;                                        ///< set when the sentence indicates data is good
     bool _sentence_done;                                        ///< set when a sentence has been fully decoded
+    float vel_multiplier = 1;                                   ///< velocity multiplier, used to convert input data to meter/seconds
     bool _have_gps_vel = false;
     bool _have_gps_yaw = false;
 
