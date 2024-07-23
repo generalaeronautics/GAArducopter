@@ -1087,7 +1087,7 @@ bool AP_GPS_NMEA::_term_complete()
         } else if (strcmp(term_type, "XT") == 0) {
             _gps_data_good = true;
             _sentence_type = _GPS_SENTENCE_KSXT;
-            vel_multiplier = 1000/3600;     // km/h to m/s
+            vel_multiplier = 1000.0f/3600.0f;   // km/h to m/s
         } else if (strcmp(term_type, "YBM") == 0) {
             _gps_data_good = true;
             _sentence_type = _GPS_SENTENCE_YBM;
@@ -1106,7 +1106,7 @@ bool AP_GPS_NMEA::_term_complete()
         const char *term_type = &_term[0];
         if (strcmp(term_type, "VEL") == 0) {
             _sentence_type = _GPS_SENTENCE_VEL;
-            vel_multiplier = 1;            // already in m/s
+            vel_multiplier = 1.0f;              // already in m/s
         } else if (strcmp(term_type, "PBN") == 0) {
             _sentence_type = _GPS_SENTENCE_PBN;
         } else {
