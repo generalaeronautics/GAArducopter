@@ -9,6 +9,100 @@ This document includes highlights of custom changes done over and above 4.1.1 fo
 ============================================================================================================
 
 
+GA Copter 4.1.1 v15
+------------------------------------------------------------------------------------------------------------
+Functionality:
+1. Added Log limiting functionality. This functionality limits the total number of BIN logs that can be 
+	present in the SDcard. The oldest logs are removed while the latest N logs are retained. This
+	functionality is controlled using the "LOG_FILES_LIM" parameter.
+	"LOG_FILES_LIM" : =-1 disables the functionality; >=0 enables the functionality
+						 Range is [10, 90]number of (latest) files.
+2. Improved Well Snubber/Avoid functionality, wherein certain edge cases are also covered. The edge cases
+	covered are:
+	a. Handling RangeFinder glitches.
+	b. Hover/Minimal movement near the edge of the Well.
+3. Added Motor misalignment checks (for K1i/K2i systems), based on Yaw-controller-Integrator value. The
+	misalignment issue is classified into three categories at FCS/AP level which will be informed/broadcasted
+	using GA_PARAM with param_id="MOTOR_MISALIGNED" and the param_value=[misalignment category].
+4. Now, also decoding and logging the 1-σ N, E & D values from the BD992 RAWDATA message.
+5. Added support for obtaining N, E & D velocities and Heading (2-antenna system) from K827 (NMEA)
+	(ComNav/SinoGNSS) GNSS module.
+6. Added (duration-based) GNSS convergence arming check, i.e. this pre-arm check allows arming only if,
+	a. for "ARMING_CHECK_RTX" = 3, system will wait for 1minute since GNSS status-3 was achieved.
+	b. for "ARMING_CHECK_RTX" > 3, system will wait for 2minutes since the required GNSS status was achieved.
+		Note:
+		The timer resets whenever the GNSS status is less than the "ARMING_CHECK_RTX" value.
+		GNSS convergence arming check will be ignored only if "ARMING_CHECK_RTX" < 3.
+7. Added a new parameter "GPS_YAW_OFFSET", which is used to correct for the offset in the Heading caused by 
+	the angle between the GNSS's 2-antenna vector and the system's flight forward direction.
+	"GPS_YAW_OFFSET" parameter specifies the error angle, which will be subtracted from GNSS Heading data.
+						 Range is [0, +/-180]deg.
+		Note: This parameter is applicable only for NMEA-based GNSS modules.
+8. Some messages/notifications were rephrased/hidden,
+	a. Re-termed "CC" as "Payload system".
+	b. Re-termed "GPS" as "GNSS" (mostly).
+	c. Simplified the messages that contains the term "GPS yaw".		
+	d. Some of the messages' MAV_SEVERITY level is reduced to hide them from the Pilot app.
+9. Following MAVLink messages are added/modified (in the MAVLink submodule linked to GA’s MAVLink repo):
+	a. Modified: Message ID = 330;  Name = OBSTACLE_DISTANCE
+	b. Added:    Message ID = 7013; Name = OBSTACLE_MSG_DELAY
+	c. Added:    Message ID = 7014; Name = SMART_PATH_REQUEST_LIST
+	d. Added:    Message ID = 7015; Name = SMART_PATH_COUNT
+	e. Added:    Message ID = 7016; Name = SMART_PATH_REQUEST_INT
+	f. Added:    Message ID = 7017; Name = SMART_PATH_ITEM_INT
+	g. Added:    Message ID = 7018; Name = SMART_PATH_ACK
+	h. Modified: Message ID = 8000; Name = FCS_LOG_DATA_FORMAT
+	i. Modified: Message ID = 8001; Name = FCS_LOG_DATA_FLOAT
+	j. Added:    Message ID = 8002; Name = FCS_LOG_DATA_INT
+	k. Modified: Message ID = 8003; Name = FCS_LOG_DATA_FLAGS
+	l. Modified: Message ID = 8004; Name = FCS_LOG_DATA_SYNC
+10. Increased the stack size of GNSS raw logger thread "gps_log" by 500kB to 2.5MB.
+11. Other minor fixes and also modifications to bring in code uniformity.
+
+Controls:
+1. Sense and Avoid V2 related changes. Changes are mainly in the braking logic and towards this a new
+	parameter "PSC_ACCEL_XY" is introduced. This parameter only controls the braking aggressiveness.
+
+Parameters:
+1. New parameter file added for 2i system
+2. Added:
+	 Common: LOG_FILES_LIM -> 80
+			 WS_HVR_TCHNG_THR -> 150
+			 MOT_MISALGN_YOUT -> 0.1
+			 MOT_MISALGN_YI -> 0.06
+			 GPS_YAW_OFFSET -> 0
+			 AVOID_ALT_MIN -> 1
+			 AVOID_ANGLE_MAX -> 1000
+			 AVOID_BACKUP_DZ -> 1
+			 AVOID_BACKUP_SPD -> 0.3
+			 AVOID_BEHAVE -> 1
+			 AVOID_DIST_MAX -> 5
+			 AVOID_MARGIN -> 6
+			 AVOID_ACCEL_MAX -> 2.5
+		 V1: PSC_ACCEL_XY -> 150
+		 V2: PSC_ACCEL_XY -> 230
+		 1i: PSC_ACCEL_XY -> 350
+3. Modified: 
+	 Common: FENCE_TYPE -> 3
+	 		 SYS_PARM_FWVER -> 15
+	V1 & V2: BRD_PWM_VOLT_SEL -> 1
+		 V1: FENCE_MARGIN -> 1
+			 FENCE_RADIUS -> 1500
+		 V2: GPS_BD992_MSG_EN -> 1
+		 1i: COMPASS_AUTO_ROT -> 0
+			 COMPASS_CAL_FIT -> 8
+			 ARMING_CHECK_RTX -> 3
+			 GPS_HDOP_GOOD -> 110
+			 PRX_TYPE -> 2
+4. Removed:
+	 Common: BATT_AMP_OFFSET
+	 		 WELL_PIT_THRESH
+			 FENCE_TOTAL
+		 1i: INS_NOTCH_ATT
+			 INS_NOTCH_BW
+			 INS_NOTCH_FREQ
+
+
 GA Copter 4.1.1 v14
 ------------------------------------------------------------------------------------------------------------
 Functionality:
@@ -241,7 +335,7 @@ Temporarily disabled:
 		Note: "GPS_ARM_YAW_BIAS" : is the allowed error in degrees between GPS heading & Compass/DCM heading
 			   during the pre-arm check. 
 			   Range is [10,120]deg.
-    Parameter-wise, this functionlaity is temporarily disabled (i.e. GPS_ARM_YAW_BIAS setup = -1), due to 
+    Parameter-wise, this functionality is temporarily disabled (i.e. GPS_ARM_YAW_BIAS setup = -1), due to 
 	 compass calibration requirement. Will be enabled in the near future.
 13. (Code-wise disabled; TST_FTR 2) The delta value (added to smooth out jumps due to GPS status 
 	 switch from 5->4) will slowly decay to zero in under 10 seconds after a delay of 5 seconds
