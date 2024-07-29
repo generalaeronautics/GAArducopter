@@ -15,47 +15,49 @@ definitions:
     - step: &APCopterbuild
         name: 'Building ArduCopter'
         script:
-          - echo "Setting up release name..."
+          - echo " >> Setting up release name..."
           - export RELEASE_NAME=""
           - export FILE_NAME="arducopter_${BITBUCKET_COMMIT:0:8}"
           - export PARAM_FNAME=param_"${FILE_NAME//arducopter/ac}"
           - if [[ ! -z $BITBUCKET_TAG && -z $RELEASE_NAME ]]; then export RELEASE_NAME=$BITBUCKET_TAG; export FILE_NAME="${RELEASE_NAME//ga_/ardu}"; export PARAM_FNAME=param_"${FILE_NAME//arducopter/ac}"; fi
           - if [[ ! -z $BITBUCKET_BRANCH && -z $RELEASE_NAME ]]; then export RELEASE_NAME=${BITBUCKET_BRANCH}_\(${BITBUCKET_COMMIT:0:8}\); fi
           - if [[ ! -z $BITBUCKET_COMMIT && -z $RELEASE_NAME ]]; then export RELEASE_NAME=$BITBUCKET_COMMIT; fi
-          - echo "Build release name = $RELEASE_NAME"
-          - echo "Updating package repositories and installing packages..."
+          - echo " >> Build release name = $RELEASE_NAME"
+          - echo " >> Updating package repositories and installing packages..."
           - apt update -y
           - DEBIAN_FRONTEND=noninteractive apt install -y lsb-release tzdata git python3 sed python3-pip build-essential python3-future libtool autoconf pkg-config systemd gcc-arm-none-eabi p7zip-rar
           - lsb_release -a
-          - echo "Updating submodules..."
+          - echo " >> Updating submodules..."
           - sed -i "s/url = https:\/\/bitbucket.org\/general-aeronautics\/mavlink_ga.git/url = https:\/\/$BITBUCKET_USERNAME:$BITBUCKET_APP_PASSWORD@bitbucket.org\/general-aeronautics\/mavlink_ga.git/g" .gitmodules
           - git submodule update --init --recursive
-          - echo "Editing python to python3 in waf & waf-light"
+          - echo " >> Editing python to python3 in waf & waf-light"
           - sed -i 's/python/python3/g' waf
           - sed -i 's/python/python3/g' modules/waf/waf-light
-          - echo "Building Ardupilot release $RELEASE_NAME for CubeOrange"
+          - mkdir -p Ardupilot_$RELEASE_NAME/Parameters
+          - mkdir -p Ardupilot_$RELEASE_NAME/Archived/CubeOrange
+          - mkdir -p Ardupilot_$RELEASE_NAME/Archived/CubeOrangePlus
+          - mkdir -p Ardupilot_$RELEASE_NAME/Archived/System_specific_params
+          - mkdir -p arti/S3_release/firmwares
+          - mkdir -p arti/S3_release/parameters
+          - echo " >> Building Ardupilot release $RELEASE_NAME for CubeOrange"
           - python3 ./waf configure --board CubeOrange
           - python3 ./waf copter
-          - mkdir -p Ardupilot_$RELEASE_NAME/CubeOrange
-          - mkdir -p Ardupilot_$RELEASE_NAME/CubeOrangePlus
-          - mkdir -p Ardupilot_$RELEASE_NAME/Parameters/System_specific_params_source
-          - cp -R build/CubeOrange/bin/* Ardupilot_$RELEASE_NAME/CubeOrange
-          - echo "Building Ardupilot release $RELEASE_NAME for CubeOrangePlus"
+          - echo " >> Building Ardupilot release $RELEASE_NAME for CubeOrangePlus"
           - python3 ./waf configure --board CubeOrangePlus
           - python3 ./waf copter
-          - cp -R build/CubeOrangePlus/bin/* Ardupilot_$RELEASE_NAME/CubeOrangePlus
-          - echo "Creating Krishak V1 parameter file from version-generic parameters list"
+          - echo " >> Creating parameter files from version-generic parameters list"
           - cat ArduCopter/param_generic.param ArduCopter/param_file_KrishakV1.param > Ardupilot_$RELEASE_NAME/Parameters/${PARAM_FNAME}_KAS.param
-          - mv ArduCopter/param_file_KrishakV1.param Ardupilot_$RELEASE_NAME/Parameters/System_specific_params_source/${PARAM_FNAME}_KrishakV1_specific.param
-          - echo "Creating Krishak V2 parameter file from version-generic parameters list"
           - cat ArduCopter/param_generic.param ArduCopter/param_file_KrishakV2.param > Ardupilot_$RELEASE_NAME/Parameters/${PARAM_FNAME}_KEN.param
-          - mv ArduCopter/param_file_KrishakV2.param Ardupilot_$RELEASE_NAME/Parameters/System_specific_params_source/${PARAM_FNAME}_KrishakV2_specific.param
-          - echo "Creating Krishak 1i parameter file from version-generic parameters list"
           - cat ArduCopter/param_generic.param ArduCopter/param_file_Krishak1i.param > Ardupilot_$RELEASE_NAME/Parameters/${PARAM_FNAME}_K1i.param
-          - mv ArduCopter/param_file_Krishak1i.param Ardupilot_$RELEASE_NAME/Parameters/System_specific_params_source/${PARAM_FNAME}_Krishak1i_specific.param
-          - echo "Adding Release notes & extra info..."
+          - cat ArduCopter/param_generic.param ArduCopter/param_file_Krishak2i.param > Ardupilot_$RELEASE_NAME/Parameters/${PARAM_FNAME}_K2i.param
+          - mv ArduCopter/*.param Ardupilot_$RELEASE_NAME/Archived/System_specific_params/
+          - cp -R build/CubeOrange/bin/* Ardupilot_$RELEASE_NAME/Archived/CubeOrange
+          - cp -R build/CubeOrangePlus/bin/* Ardupilot_$RELEASE_NAME/Archived/CubeOrangePlus
+          - cp Ardupilot_$RELEASE_NAME/Archived/CubeOrange/arducopter.apj Ardupilot_$RELEASE_NAME/${FILE_NAME}_CubeOrange.apj
+          - cp Ardupilot_$RELEASE_NAME/Archived/CubeOrangePlus/arducopter.apj Ardupilot_$RELEASE_NAME/${FILE_NAME}_CubeOrangePlus.apj
+          - echo " >> Adding Release notes & extra info..."
           - cat ArduCopter/ReleaseNotes_GA.txt >> Ardupilot_$RELEASE_NAME/ReleaseNotes.txt
-          - echo -e "\n\n\n\n\n\nArdupilot-Copter original repository [Release Note] goes here >>\n" >> Ardupilot_$RELEASE_NAME/ReleaseNotes.txt
+          - echo -e "\n\n\n\n\n\nArdupilot-Copter original repository's [Release Note] goes here >>\n" >> Ardupilot_$RELEASE_NAME/ReleaseNotes.txt
           - cat ArduCopter/ReleaseNotes.txt >> Ardupilot_$RELEASE_NAME/ReleaseNotes.txt
           - echo "Current-build info " >> Ardupilot_$RELEASE_NAME/build_info.txt
           - echo "-------------------" >> Ardupilot_$RELEASE_NAME/build_info.txt
@@ -63,15 +65,12 @@ definitions:
           - echo "@ Commit hash    = $BITBUCKET_COMMIT" >> Ardupilot_$RELEASE_NAME/build_info.txt
           - echo "@ Branch         = $BITBUCKET_BRANCH" >> Ardupilot_$RELEASE_NAME/build_info.txt
           - echo "@ Tag            = $BITBUCKET_TAG" >> Ardupilot_$RELEASE_NAME/build_info.txt
-          - echo "Copying/archiving the build files..."
+          - echo " >> Copying/archiving the build files..."
           - 7z a Ardupilot_$RELEASE_NAME.zip Ardupilot_$RELEASE_NAME
-          - echo "Moving release folder contents to artifacts folder"
-          - mkdir -p arti/S3_release/firmwares
-          - mkdir -p arti/S3_release/parameters
+          - echo " >> Moving release folder contents to artifacts folder"
           - mv Ardupilot_$RELEASE_NAME arti
           - mv Ardupilot_$RELEASE_NAME.zip arti
-          - cp arti/Ardupilot_$RELEASE_NAME/CubeOrange/arducopter.apj arti/S3_release/firmwares/${FILE_NAME}_CubeOrange.apj
-          - cp arti/Ardupilot_$RELEASE_NAME/CubeOrangePlus/arducopter.apj arti/S3_release/firmwares/${FILE_NAME}_CubeOrangePlus.apj
+          - cp arti/Ardupilot_$RELEASE_NAME/*.apj arti/S3_release/firmwares/
           - cp arti/Ardupilot_$RELEASE_NAME/Parameters/*.param arti/S3_release/parameters/
         artifacts:
             - arti/**
