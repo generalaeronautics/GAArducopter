@@ -411,12 +411,12 @@ bad_yaw:
 */
 void AP_GPS_Backend::log_data(const uint8_t *data, uint16_t length)
 {
-    if (state.instance < 2) {
+    if ((state.instance < 2) && (logging[state.instance].fd != -1)) {
         logging[state.instance].buf.write(data, length);
     }
     if (!log_thread_created) {
         log_thread_created = true;
-        hal.scheduler->thread_create(FUNCTOR_BIND_MEMBER(&AP_GPS_Backend::logging_start, void), "gps_log", 2224, AP_HAL::Scheduler::PRIORITY_IO, 0);
+        hal.scheduler->thread_create(FUNCTOR_BIND_MEMBER(&AP_GPS_Backend::logging_start, void), "gps_log", 1904, AP_HAL::Scheduler::PRIORITY_IO, 0);
     }
 }
 
@@ -427,11 +427,13 @@ bool AP_GPS_Backend::log_thread_created;
 // logging loop, needs to be static to allow for re-alloc of GPS backends
 void AP_GPS_Backend::logging_loop(void)
 {
+    uint8_t printed[2] = {0, 0};
+    uint32_t armed_time = 0;
+    uint32_t n_prev = 0;
+    AP_Motors *motors = AP_Motors::get_singleton();
+
     while (true) {
-        hal.scheduler->delay(20);
-        static uint8_t printed[2] = {0, 0};
-        static uint32_t armed_time = 0;
-        AP_Motors *motors = AP_Motors::get_singleton();
+        hal.scheduler->delay(10);
 
         for (uint8_t instance=0; instance<log_param.num_instances; instance++) {
             uint32_t time_now = AP_HAL::millis();
@@ -448,7 +450,7 @@ void AP_GPS_Backend::logging_loop(void)
                 armed_time = 0;
             }
 
-            if ((time_now >= 20000 && printed[instance] == 0) || armed_print) { // print once 20s after boot-up and later, print every time the vehicle is armed
+            if ((time_now >= 30000 && printed[instance] == 0) || armed_print) { // print once 30s after boot-up and later, print every time the vehicle is armed
                 if (logging[instance].fd != -1) {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %01u: raw messages logged in %s", instance+1, log_param.raw_log_names[instance]);
                 } else {
@@ -479,14 +481,19 @@ void AP_GPS_Backend::logging_loop(void)
                 header.n = logging->buf_convert(logging->num_to_char(n));
 
                 if ((p = logging[instance].buf.readptr(n)) != nullptr && n != 0) {
-                    header.n = logging->buf_convert(logging->num_to_char(n));
 
                     // short writes are unlikely and are ignored (only FS full errors)
-                    AP::FS().write(logging[instance].fd, (const uint8_t *)&header, sizeof(header));
+                    if ((time_now - logging[instance].last_written_time_ms) >= 100) {
+                        header.n = logging->buf_convert(logging->num_to_char(n_prev + n));
+                        AP::FS().write(logging[instance].fd, (const uint8_t *)&header, sizeof(header));
+                        logging[instance].last_written_time_ms = time_now;
+                        n_prev = 0;
+                    } else {
+                        n_prev += n;
+                    }
                     AP::FS().write(logging[instance].fd, p, n);
                     logging[instance].buf.advance(n);
                     AP::FS().fsync(logging[instance].fd);
-                    logging[instance].last_written_time_ms = time_now;
 
                 } else if (time_now - logging[instance].last_written_time_ms >= 100) {
                     // short writes are unlikely and are ignored (only FS full errors)
@@ -502,7 +509,12 @@ void AP_GPS_Backend::logging_loop(void)
 // logging thread start, needs to be non-static for thread_create
 void AP_GPS_Backend::logging_start(void)
 {
-    hal.scheduler->delay(500);
+    uint32_t thread_start = AP_HAL::millis();
+    bool wait = true;
+    while (wait) {
+        wait = ((AP_HAL::millis() - thread_start) < 1000) || (gps.num_instances <= 0);
+    }
+    // hal.scheduler->delay(500);
 
     log_param.num_instances = gps.num_instances;
     if (AP::logger().get_log_directory(0) != nullptr) {

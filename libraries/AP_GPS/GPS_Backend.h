@@ -203,7 +203,7 @@ private:
     // support raw GPS logging
     static struct loginfo {
         int fd = -1;
-        ByteBuffer buf{16000};
+        ByteBuffer buf{20000};
         uint32_t last_written_time_ms;
         // convert to buffer write format
         uint32_t buf_convert(uint32_t data) {
