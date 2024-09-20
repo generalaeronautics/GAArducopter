@@ -358,6 +358,9 @@ public:
     //Param accessor for the NavEKF3 Class
     int return_ga_debug(void);
 
+    // Get the EKF Primary core's Yaw source
+    AP_NavEKF_Source::SourceYaw get_yaw_source() { return sources.getYawSource(); };
+
 private:
     uint8_t num_cores; // number of allocated cores
     uint8_t primary;   // current primary core

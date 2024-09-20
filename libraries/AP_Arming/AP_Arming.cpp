@@ -512,23 +512,34 @@ bool AP_Arming::gps_checks(bool report)
         // GNSS-Convergence Arming check (as of now, its time-based)
         if (checks_gps_status >= 3) {
             // Updating the time at when the required GNSS status was achieved (if code is at this section, then the status requirement must have been met)
+            uint32_t now_ms = AP_HAL::millis();
             if (status_attained_time_ms == 0) {
-                    status_attained_time_ms = AP_HAL::millis();
+                status_attained_time_ms = now_ms;
             }
-            uint32_t elapsed_time_ms = AP_HAL::millis() - status_attained_time_ms;
+            uint32_t elapsed_time_ms = now_ms - status_attained_time_ms;
 
             // Minimum duration required to be in the required GNSS status
-            uint32_t status_minimum_duration_req_ms = 120000;
+            uint32_t status_minimum_duration_req_ms = 180000; // 3 minutes
+            uint32_t rtx_minimum_boot_duration_req_ms = 480000; // 8 minutes (actually is 7.5 minutes, but added 30 sec for the GPS driver to initialise after boot-up)
+            uint32_t wait_time_ms = 0;
+
             switch (checks_gps_status) {
                 case AP_GPS::GPS_OK_FIX_3D: // for GPS status 3
-                    status_minimum_duration_req_ms = 60000;
+                    status_minimum_duration_req_ms = 60000; // 1 minute
+                    wait_time_ms = MAX(0, (int32_t)(status_minimum_duration_req_ms - elapsed_time_ms));
                     break;
-                default: // for GPS status 4, 5 and 6 
+                case AP_GPS::GPS_OK_FIX_3D_DGPS: // for GPS status 4
+                    status_minimum_duration_req_ms = 120000; // 2 minutes
+                    wait_time_ms = MAX(0, (int32_t)(status_minimum_duration_req_ms - elapsed_time_ms));
+                    break;
+                default: // for GPS status 5 and 6
+                    status_minimum_duration_req_ms = 180000; // 3 minutes
+                    wait_time_ms = MAX(0, MAX((int32_t)(rtx_minimum_boot_duration_req_ms - now_ms), (int32_t)(status_minimum_duration_req_ms - elapsed_time_ms)));
                     break;
             }
 
-            if ((status_attained_time_ms == 0) || (elapsed_time_ms < status_minimum_duration_req_ms)) {
-                check_failed(ARMING_CHECK_GPS, report, "Waiting for GNSS convergence (ETA %u sec)", (uint16_t)((status_minimum_duration_req_ms - elapsed_time_ms)/1e3));
+            if ((status_attained_time_ms == 0) || (wait_time_ms > 0)) {
+                check_failed(ARMING_CHECK_GPS, report, "Waiting for GNSS convergence (ETA %u sec)", (uint16_t)(wait_time_ms/1e3));
                 return false;
             }
         }
@@ -582,12 +593,16 @@ bool AP_Arming::gps_checks(bool report)
 
 bool AP_Arming::gps_yaw_check(bool report)
 {
-    const AP_GPS &gps = AP::gps();
-    
-    //GPS heading compared with ATT heading
-    if (!gps.is_yaw_valid()) {
-        check_failed(ARMING_CHECK_GPS, report, "Waiting for EKF Yaw convergence!");
-        return false;
+    if (AP::ahrs_navekf().EKF3.healthy()) {
+        AP_NavEKF_Source::SourceYaw yaw_src = AP::ahrs_navekf().EKF3.get_yaw_source();
+        if ((yaw_src == AP_NavEKF_Source::SourceYaw::GPS) || (yaw_src == AP_NavEKF_Source::SourceYaw::GPS_COMPASS_FALLBACK)) {
+            //GNSS heading compared with ATT heading
+            const AP_GPS &gps = AP::gps();   
+            if (!gps.is_yaw_valid()) {
+                check_failed(ARMING_CHECK_GPS, report, "Waiting for Heading convergence!");
+                return false;
+            }
+        }
     }
 
     return true;
@@ -877,8 +892,7 @@ bool AP_Arming::npnt_checks(bool report){
 		if(!npnt_allowed) {
 			if(npnt_reason[0]==0) {
 				check_failed(ARMING_CHECK_NPNT, report, "Awaiting Payload system clearance");
-			}
-            else {
+			} else {
                 check_failed(ARMING_CHECK_NPNT, report, "PS: %s",(const char*)&npnt_reason);
             }
 			return false;
