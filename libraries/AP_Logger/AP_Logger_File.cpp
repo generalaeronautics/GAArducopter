@@ -893,25 +893,32 @@ void AP_Logger_File::start_new_log(void)
                 if (asprintf(&logname_fullpath, "%s/%s.BIN", _log_directory, logname) == -1) {
                     return;
                 }
+                last_io_operation = "check_same_fname";
                 if (AP::FS().stat(logname_fullpath, &st) != 0) {
                     break;
                 }
             }
         }
+        last_io_operation = "";
         _old_write_fd = _write_fd;
         _old_filename = _write_filename;
         _write_filename = logname_fullpath;
 
+        last_io_operation = "log_rename";
         if (AP::FS().rename(_old_filename, _write_filename) == -1) {
             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "log rename errored");
             return;
         } else {
+            last_io_operation = "open_renamed_log";
             _write_fd = AP::FS().open(_write_filename, O_WRONLY|O_APPEND);
             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "log renamed: %u -> %s", _latest_log_num, logname);
         }
+        last_io_operation = "";
 
     } else { // Creating a new log file
+        last_io_operation = "find_last_log";
         log_num = find_last_log();
+        last_io_operation = "";
 
         if (recent_open_error()) {
             // we have previously failed to open a file - don't try again
@@ -943,12 +950,15 @@ void AP_Logger_File::start_new_log(void)
             _read_fd = -1;
         }
 
+        last_io_operation = "space_check";
         if (disk_space_avail() < _free_space_min_avail && disk_space() > 0) {
             hal.console->printf("Out of space for logging\n");
             return;
         }
+        last_io_operation = "";
      
         // re-use empty logs if possible
+        last_io_operation = "reuse_logs";
         if (_get_log_size(log_num) > 0 || log_num == 0) {
             log_num++;
         }
@@ -962,7 +972,9 @@ void AP_Logger_File::start_new_log(void)
             free(_write_filename);
             _write_filename = nullptr;        
         }
+        last_io_operation = "log_file_name";
         _write_filename = _log_file_name(log_num);
+        last_io_operation = "";
 
         if (_write_filename == nullptr) {
             write_fd_semaphore.give();
@@ -976,12 +988,15 @@ void AP_Logger_File::start_new_log(void)
 #endif
 
         // create the log directory if need be
+        last_io_operation = "dir_check";
         ensure_log_directory_exists();
 
+        last_io_operation = "open_file";
         EXPECT_DELAY_MS(3000);
         _write_fd = AP::FS().open(_write_filename, O_WRONLY|O_CREAT|O_TRUNC);
 
         // delete the TXT file once the BIN file is created
+        last_io_operation = "unlink_txt_file";
         char* _txtfilename = _write_filename;
         _txtfilename[strlen(_txtfilename)-3] = 'T';
         _txtfilename[strlen(_txtfilename)-2] = 'X';
@@ -990,6 +1005,7 @@ void AP_Logger_File::start_new_log(void)
             AP::FS().unlink(_txtfilename);
             free(_txtfilename);
         }
+        last_io_operation = "";
 
         _cached_oldest_log = 0;
         _latest_log_num = log_num;
@@ -1020,18 +1036,22 @@ void AP_Logger_File::start_new_log(void)
     char *fname = _lastlog_file_name();
 
     EXPECT_DELAY_MS(3000);
+    last_io_operation = "open_lastlog_txt";
     int fd = AP::FS().open(fname, O_WRONLY|O_CREAT);
     free(fname);
     if (fd == -1) {
         _open_error_ms = AP_HAL::millis();
         return;
     }
+    last_io_operation = "";
 
     char buf[30];
     _file_rename_status == 2 ? snprintf(buf, sizeof(buf), "%u\r\n%s <- %u\r\n", (unsigned)_latest_log_num-1, (char*)logname, (unsigned)_latest_log_num) : snprintf(buf, sizeof(buf), "%u\r\n", (unsigned)log_num);
     const ssize_t to_write = strlen(buf);
+    last_io_operation = "lastlog_txt_write";
     const ssize_t written = AP::FS().write(fd, buf, to_write);
     AP::FS().close(fd);
+    last_io_operation = "";
 
     if (written < to_write) {
         _open_error_ms = AP_HAL::millis();
@@ -1059,7 +1079,9 @@ void AP_Logger_File::write_mission_id_info_to_file(void)
     }
 
     EXPECT_DELAY_MS(1000);
+    last_io_operation = "open_mis_id_file";
     int fd = AP::FS().open(loginfo_file_fullpath, O_WRONLY|O_CREAT);
+    last_io_operation = "";
     free(loginfo_file_fullpath);
     if (fd == -1) {
         _failed_process = true;
@@ -1124,8 +1146,10 @@ uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
     }
 
     uint16_t index_no = 0;
+    last_io_operation = "get_last_log";
     uint16_t log_no = MAX(0, (_write_fd == -1) ? find_last_log() : _latest_log_num-1);
 
+    last_io_operation = "get_rep_mis_id";
     uint16_t iter_num = 0;
     while (log_no > 0) {
         uint16_t log_num = log_no--;
@@ -1167,6 +1191,7 @@ uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
             }
         }
     }
+    last_io_operation = "";
     mission_id_index = index_no + 1;
     return mission_id_index;
 }
@@ -1236,7 +1261,9 @@ void AP_Logger_File::io_timer(void)
 
     if (erase.log_num != 0) {
         // continue erase
+        last_io_operation = "erasing_files";
         erase_next();
+        last_io_operation = "";
         return;
     }
 
@@ -1330,8 +1357,10 @@ void AP_Logger_File::io_timer(void)
         if (_need_rtc_update) {
             uint64_t utc_usec;
             if (AP::rtc().get_utc_usec(utc_usec)) {
+                last_io_operation = "set_file_mtime";
                 AP::FS().set_mtime(_write_filename, utc_usec/(1000U*1000U));
                 _need_rtc_update = false;
+                last_io_operation = "";
             }
         }
 #endif
@@ -1388,11 +1417,9 @@ void AP_Logger_File::io_timer(void)
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "SDCard status unknown");
                 }
 
-                if (&AP::gps() != nullptr) {
-                    if (strlen(AP::gps().board_serial_num(0)) != 0) { // checking only for GNSS first instance
-                        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS Sno.: %s", AP::gps().board_serial_num(0));
-                    }
-                }
+                // if (strlen(AP::gps().board_serial_num(0)) != 0) { // checking only for GNSS first instance
+                //     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS Sno.: %s", AP::gps().board_serial_num(0));
+                // }
 
                 gcs().request_cc_for((char*)"CC_VERSION");
                 hal.scheduler->delay(250);
@@ -1447,6 +1474,9 @@ bool AP_Logger_File::logging_failed() const
         } else {
             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "SDCard status unknown");
         }
+        // if (strlen(AP::gps().board_serial_num(0)) != 0) { // checking only for GNSS first instance
+        //     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS Sno.: %s", AP::gps().board_serial_num(0));
+        // }
     }
 
     static uint8_t counter[3];
