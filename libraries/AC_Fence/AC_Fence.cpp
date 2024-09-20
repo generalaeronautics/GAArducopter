@@ -298,7 +298,7 @@ bool AC_Fence::pre_arm_check(const char* &fail_msg) const
         Vector2f position;
         if (!AP::ahrs().get_relative_position_NE_home(position)) {
             // fail_msg = "Fence requires position";
-            fail_msg = "Fence initializing";
+            fail_msg = "Fence Initializing";
             return false;
         }
     }
