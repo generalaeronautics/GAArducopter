@@ -678,6 +678,15 @@ uint16_t RangeFinder::distance_cm_orient(enum Rotation orientation) const
     return backend->distance_cm();
 }
 
+void RangeFinder::set_distance_glitch_prot_cm_orient(enum Rotation orientation, uint16_t dist_cm)
+{
+    AP_RangeFinder_Backend *backend = find_instance(orientation);
+    if (backend == nullptr) {
+        return;
+    }
+    backend->set_distance_glitch_prot_cm(dist_cm);
+}
+
 int16_t RangeFinder::max_distance_cm_orient(enum Rotation orientation) const
 {
     AP_RangeFinder_Backend *backend = find_instance(orientation);

@@ -206,6 +206,7 @@ void Copter::read_rangefinder(void)
             }
             rf_state.last_healthy_ms = now;
         }
+        rangefinder.set_distance_glitch_prot_cm_orient(rf_orient, (uint16_t)rf_state.alt_cm_glitch_protected);
 
         // send downward facing lidar altitude and health to the libraries that require it
         if (rf_orient == ROTATION_PITCH_270) {
