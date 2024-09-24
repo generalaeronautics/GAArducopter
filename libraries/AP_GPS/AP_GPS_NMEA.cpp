@@ -54,7 +54,7 @@ bool AP_GPS_NMEA::read(void)
     uint32_t now = AP_HAL::millis();
     static uint32_t last_RAWDATA_request_ms = 0;
     const uint8_t RAWDATA_request_interval_ms = 70;
-    if (enable_RAWDATA_request && !_rawdata_requested && ((now - last_RAWDATA_request_ms) > RAWDATA_request_interval_ms)) {
+    if (enable_BD922_mode && !_rawdata_requested && ((now - last_RAWDATA_request_ms) > RAWDATA_request_interval_ms)) {
         // RAWDATA request
         port->write((uint8_t)0x02); // start of request
         port->write((uint8_t)0x00);
@@ -135,7 +135,7 @@ bool AP_GPS_NMEA::_decode(char c)
         }
         RAW_message_bytes[byte_number++] = c;
         if (_term_offset == _rawdata_message_length+1 && c == 0x03) {
-            uint8_t msg_num = 0, motion_state = 0, sats_num_used_in_solution = 0, int_bits = 0, dec_bits = 0, pos_augmentation_type = 0, pos_processing_type = 0;
+            uint8_t msg_num = 0, int_bits = 0, dec_bits = 0, pos_augmentation_type = 0, pos_processing_type = 0;
             uint16_t checksum = 0, week_num = 0;
             uint32_t gpsmsec = 0;
             uint64_t temp = 0;
@@ -334,7 +334,7 @@ bool AP_GPS_NMEA::_decode(char c)
                 up_pos_error = (float)pos_error_up;
                 rms_pos_error = (float)pos_error_rms;
                 std_dev_pos_error = (float)pos_error_std_dev;
-                enable_poserror_logging = true;
+                enable_rawinfo_logging = true;
 
                 pos_augment_type = pos_processing_type;
                 pos_process_type = pos_augmentation_type;

@@ -589,9 +589,9 @@ protected:
     AP_Float _fs_gps_status_timeout_sec;     // GPS status (<5) timeout duration to trigger failsafe
     
     AP_Int8 _log_raw_gps_msg;                // Log the raw GPS stream onto a file
-    AP_Int8 _enable_rawdata_messages;        // enable_bd992_messages
     AP_Int8 _prearm_yaw_error;               // Allowed yaw error between ATT & GNSS heading values (+/- 15)
     AP_Int8 _prearm_comp_yaw_error;          // Allowed yaw error between Compass & GNSS heading values (+/- 35)
+    AP_Int8 _enable_bd992_messages;          // enable_bd992_messages
     AP_Int16 _gnss_heading_offset;           // GNSS Heading/Yaw offset with respect to system/flight forward
 
 #if GPS_MAX_RECEIVERS > 1 && HAL_ENABLE_LIBUAVCAN_DRIVERS

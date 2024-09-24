@@ -109,7 +109,7 @@ public:
     bool enable_timeout_failsafe = false;
 
     // GPS NMEA parameters (only used in NMEA based GPS)
-    bool enable_RAWDATA_request = false;            // enable requesting for RAWDATA info from Trimble BD992 module
+    bool enable_BD922_mode = false;                // enable requesting for RAWDATA & using GSOF messages from Trimble BD992 module
     bool enable_status_shift_decay = false;         // false => because, disabling the functionality
     int16_t heading_offset = 0;                     // Heading offset subtracted from the Heading computed by the GNSS module
 
@@ -118,9 +118,10 @@ public:
     // Is raw GPS stream data logging enabled
     bool raw_logging_enabled = false;
 
+    // Obtained from BD992
     bool have_error_info = false;
     bool have_constellation_status = false;
-    bool enable_poserror_logging = false;
+    bool enable_rawinfo_logging = false;
     bool enable_posstatus_logging = false;
     float heading_error;                                       // error in heading (deg.) w.r.t True North
     float latitude_error;                                      // (1-sigma) error in latitude (meters)
@@ -131,9 +132,30 @@ public:
     float up_pos_error;                                        // (1-sigma) error in up (meters)
     float rms_pos_error;                                       // Position error RMS value
     float std_dev_pos_error;                                   // Position error Std. Dev. value
+    float clock_drift;                                         // Receiver Clock drift
+    float clock_offset;                                        // Receiver Clock offset
+    uint8_t sats_num_used_in_solution;                         // Number of satellites used in the solution
+    uint8_t sats_num_tracked;                                  // Number of satellites actually tracked
+    uint8_t motion_state;                                      // Receiver Motion State
     uint8_t pos_augment_type;                                  // BD992 - RAWDATA position augmentation type
     uint8_t pos_process_type;                                  // BD992 - RAWDATA position processing type
     int8_t constellation_status[8];                            // Constellation fix status   (order: GPS, GLONASS, Galileo, BeiDou, QZSS, unassigned, unassigned, unassigned)
+
+    // GSOF data available
+    bool gsof_msg_num[60] = {false};                           // The GSOF_msg_num index get set as True when a particular GSOF message is available
+
+    // GSOF data
+    uint8_t g_velocity_flag;
+    uint8_t g_attitude_flag;
+    uint8_t g_attitude_num_of_sats_used;
+    uint8_t g_calculation_mode;
+    float g_horizontal_vel;
+    float g_vertical_vel;
+    float g_ground_course;
+    float g_yaw_variance;
+    float g_antennae_range_variance;
+    double g_heading;
+    double g_antennae_range;
 
 protected:
     AP_HAL::UARTDriver *port;           ///< UART we are attached to
