@@ -109,7 +109,7 @@ public:
     bool enable_timeout_failsafe = false;
 
     // GPS NMEA parameters (only used in NMEA based GPS)
-    bool enable_BD922_mode = false;                // enable requesting for RAWDATA & using GSOF messages from Trimble BD992 module
+    uint8_t enable_BD922_mode = 0;                  // enable requesting for RAWDATA & using GSOF messages from Trimble BD992 module
     bool enable_status_shift_decay = false;         // false => because, disabling the functionality
     int16_t heading_offset = 0;                     // Heading offset subtracted from the Heading computed by the GNSS module
 

@@ -45,6 +45,7 @@ extern const AP_HAL::HAL& hal;
 //
 #define DIGIT_TO_VAL(_x)        (_x - '0')
 #define hexdigit(x) ((x)>9?'A'+((x)-10):'0'+(x))
+#define ENABLE_PBN_MESSAGE false
 
 bool AP_GPS_NMEA::read(void)
 {
@@ -127,14 +128,13 @@ bool AP_GPS_NMEA::_decode(char c)
         const uint8_t RAW_msg_byte_start[RAW_msg_contents]  = {9,  11, 15, 17, 21, 22, 24, 30, 36, 40, 44, 48, 66, 68, 70, 72, 74};  // start byte location of each message in RAWDATA sentence
         const uint8_t RAW_msg_byte_length[RAW_msg_contents] = {2,   4,  1,  1,  1,  1,  6,  6,  4,  4,  4,  4,  2,  2,  2,  2,  2};  // length of each message in RAWDATA sentence
         const uint8_t RAW_msg_byte_split[RAW_msg_contents]  = {16, 32,  8,  8,  8,  8,  8,  9, 20, 11, 11, 11,  5,  5,  5,  2,  5};  // integer|decimal split bit from start for each item in RAWDATA sentence
-        static unsigned char RAW_message_bytes[300];
 
         _term_offset++;
-        if (_term_offset < _rawdata_message_length) {
+        if (_term_offset < _packet_message_length) {
             computed_checksum += (uint8_t)c;
         }
-        RAW_message_bytes[byte_number++] = c;
-        if (_term_offset == _rawdata_message_length+1 && c == 0x03) {
+        Packet_message_bytes[byte_number++] = c;
+        if (_term_offset == _packet_message_length+1 && c == 0x03) {
             uint8_t msg_num = 0, int_bits = 0, dec_bits = 0, pos_augmentation_type = 0, pos_processing_type = 0;
             uint16_t checksum = 0, week_num = 0;
             uint32_t gpsmsec = 0;
@@ -144,38 +144,38 @@ bool AP_GPS_NMEA::_decode(char c)
 
             msg_num = 1; // Week number
             for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                week_num = (week_num << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
+                week_num = (week_num << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
             }
 
             msg_num = 2; // Milliseconds of the GPS week
             for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                gpsmsec = (gpsmsec << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
+                gpsmsec = (gpsmsec << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
             }
 
             msg_num = 3; // Receiver Motion State
             for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                motion_state = (motion_state << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
+                motion_state = (motion_state << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
             }
 
             msg_num = 4; // Number of satellites used in the solution
             for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                sats_num_used_in_solution = (sats_num_used_in_solution << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
+                sats_num_used_in_solution = (sats_num_used_in_solution << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
             }
 
             msg_num = 5; // Position augmentation type values
             for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                pos_augmentation_type = (pos_augmentation_type << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
+                pos_augmentation_type = (pos_augmentation_type << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
             }
 
             msg_num = 6; // Position processing type values
             for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                pos_processing_type = (pos_processing_type << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
+                pos_processing_type = (pos_processing_type << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
             }
 
             msg_num = 7; // Latitude
             temp = 0;
             for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
             }
             int_bits = RAW_msg_byte_split[msg_num-1];
             dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
@@ -188,7 +188,7 @@ bool AP_GPS_NMEA::_decode(char c)
             msg_num = 8; // Longitude
             temp = 0;
             for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
             }
             int_bits = RAW_msg_byte_split[msg_num-1];
             dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
@@ -201,7 +201,7 @@ bool AP_GPS_NMEA::_decode(char c)
             msg_num = 9; // Altitude
             temp = 0;
             for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
             }
             int_bits = RAW_msg_byte_split[msg_num-1];
             dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
@@ -214,7 +214,7 @@ bool AP_GPS_NMEA::_decode(char c)
             msg_num = 10; // North velocity
             temp = 0;
             for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
             }
             int_bits = RAW_msg_byte_split[msg_num-1];
             dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
@@ -227,7 +227,7 @@ bool AP_GPS_NMEA::_decode(char c)
             msg_num = 11; // East velocity
             temp = 0;
             for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
             }
             int_bits = RAW_msg_byte_split[msg_num-1];
             dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
@@ -240,7 +240,7 @@ bool AP_GPS_NMEA::_decode(char c)
             msg_num = 12; // Up velocity
             temp = 0;
             for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
             }
             int_bits = RAW_msg_byte_split[msg_num-1];
             dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
@@ -253,7 +253,7 @@ bool AP_GPS_NMEA::_decode(char c)
             msg_num = 13; // 1-sigma N position error
             temp = 0;
             for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
             }
             int_bits = RAW_msg_byte_split[msg_num-1];
             dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
@@ -266,7 +266,7 @@ bool AP_GPS_NMEA::_decode(char c)
             msg_num = 14; // 1-sigma E position error
             temp = 0;
             for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
             }
             int_bits = RAW_msg_byte_split[msg_num-1];
             dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
@@ -279,7 +279,7 @@ bool AP_GPS_NMEA::_decode(char c)
             msg_num = 15; // 1-sigma U position error
             temp = 0;
             for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
             }
             int_bits = RAW_msg_byte_split[msg_num-1];
             dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
@@ -292,7 +292,7 @@ bool AP_GPS_NMEA::_decode(char c)
             msg_num = 16; // Position error RMS
             temp = 0;
             for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
             }
             int_bits = RAW_msg_byte_split[msg_num-1];
             dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
@@ -305,7 +305,7 @@ bool AP_GPS_NMEA::_decode(char c)
             msg_num = 17; // Position error Standard Deviation
             temp = 0;
             for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | RAW_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
             }
             int_bits = RAW_msg_byte_split[msg_num-1];
             dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
@@ -316,7 +316,7 @@ bool AP_GPS_NMEA::_decode(char c)
             pos_error_std_dev = temp_val;
 
             // The checksum term
-            checksum = RAW_message_bytes[_rawdata_message_length+4];
+            checksum = Packet_message_bytes[_packet_message_length+4];
 
             static uint32_t dropped_raw_msg_count = 0;
             if (computed_checksum == checksum) {
@@ -371,7 +371,7 @@ bool AP_GPS_NMEA::_decode(char c)
             }
             _sentence_type = _GPS_SENTENCE_OTHER;
             _rawdata_requested = false;
-        } else if (_term_offset > _rawdata_message_length+1) {
+        } else if (_term_offset > _packet_message_length+1) {
             // abort RAWDATA processing
             // because, sentence length has gone beyond the defined length and still End of Transmission byte (0x03) is yet to be received
             _sentence_type = _GPS_SENTENCE_OTHER;
@@ -393,7 +393,7 @@ bool AP_GPS_NMEA::_decode(char c)
                 _data_looks_like_rawdata = c == (uint8_t)0x57;
                 break;
             case 3:
-                _rawdata_message_length = (uint8_t)c;
+                _packet_message_length = (uint8_t)c;
                 break;
             case 4:
                 _data_looks_like_rawdata = c == (uint8_t)0x07;
@@ -421,18 +421,18 @@ bool AP_GPS_NMEA::_decode(char c)
             }
         } else {
             computed_checksum = 0;
-            _rawdata_message_length = 0;
+            _packet_message_length = 0;
             byte_number = 0;
         }
     } else {
         computed_checksum = 0;
-        _rawdata_message_length = 0;
+        _packet_message_length = 0;
         byte_number = 0;
     }
     }
     ////////////////////////////////////////////////////////////////////////////////////////////////////
 
-
+#if ENABLE_PBN_MESSAGE
     // PBN (an NMEA-like message) processing
     ////////////////////////////////////////////////////////////////////////////////////////////////////
     if (c != '$' && _sentence_type == _GPS_SENTENCE_PBN) { // if not a new sentence and if it is a PBN sentence
@@ -489,7 +489,7 @@ bool AP_GPS_NMEA::_decode(char c)
                 computed_checksum = computed_checksum + (PBN_message_bytes[k] << 8u | PBN_message_bytes[k+1]);
             }
 
-            static uint32_t dropped_pbn_msg_count = 0;
+            static uint16_t dropped_pbn_msg_count = 0;
             if (computed_checksum == checksum) {
                 // checksum matches
                 dropped_pbn_msg_count = 0;
@@ -517,11 +517,7 @@ bool AP_GPS_NMEA::_decode(char c)
                 dropped_pbn_msg_count++;
                 if (dropped_pbn_msg_count%10 == 5) {
                     _have_gps_vel = false;
-#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%i PBN messages dropped", dropped_pbn_msg_count);
-#else
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%li PBN messages dropped", dropped_pbn_msg_count);
-#endif
                 }
             }
             return valid_sentence;
@@ -529,6 +525,7 @@ bool AP_GPS_NMEA::_decode(char c)
         return valid_sentence; 
     }
     ////////////////////////////////////////////////////////////////////////////////////////////////////    
+#endif
 
     switch (c) {
     case ',': // term terminators
@@ -691,9 +688,9 @@ bool AP_GPS_NMEA::_have_new_message()
     }
 
     if ((state.gps_yaw_configured == true) && 
-        (now - _last_HDT_THS_ms > 300)) {
+        (now - _last_Heading_ms > 300)) {
         // we have lost GPS yaw
-        state.have_gps_yaw = false;
+        state.have_gps_yaw = false; // this status is used by EKF only for initialising the core
     }
 
     if (now - _last_err_info_ms > 30000) {
@@ -822,8 +819,8 @@ bool AP_GPS_NMEA::_term_complete()
                 switch (_sentence_type) {
                 case _GPS_SENTENCE_RMC:
                     _last_RMC_ms = now;
-                    //time                        = _new_time;
-                    //date                        = _new_date;
+                    // time                   = _new_time;
+                    // date                   = _new_date;
                     // state.location.lat     = _new_latitude;
                     // state.location.lng     = _new_longitude;
                     state.ground_speed     = _new_speed*0.01f;
@@ -941,10 +938,10 @@ bool AP_GPS_NMEA::_term_complete()
                         if (wrap_360(_new_gps_yaw*0.01f) >= 0) {
                             _last_gps_yaw = state.gps_yaw;
                             // updating
-                            state.gps_yaw = wrap_360(_new_gps_yaw*0.01f) - heading_offset;
+                            state.gps_yaw = wrap_360((_new_gps_yaw*0.01f) - heading_offset);
                             state.have_gps_yaw = true;
                             state.gps_yaw_time_ms = now;
-                            _last_HDT_THS_ms = now;
+                            _last_Heading_ms = now;
                         }
                         if (!is_equal(state.gps_yaw,_last_gps_yaw)) {
                             // heading has changed since last HDT/THS message
@@ -999,25 +996,26 @@ bool AP_GPS_NMEA::_term_complete()
                     break;
                 case _GPS_SENTENCE_YBM:
                     if (strlen(_string_data) > 0) {
-                        memcpy(state.board_serial_num, _string_data, sizeof _string_data);
-                    }
+                        memcpy(state.board_serial_num, _string_data, sizeof(_string_data));
+                     }
                     break;
-             /* case _GPS_SENTENCE_PHD:
-                    if (_phd.msg_id == 12) {
-                        state.velocity.x = _phd.fields[0] * 0.01;
-                        state.velocity.y = _phd.fields[1] * 0.01;
-                        state.velocity.z = _phd.fields[2] * 0.01;
-                        state.have_vertical_velocity = true;
-                        _last_PHD_12_ms = now;
-                    } else if (_phd.msg_id == 26) {
-                        state.horizontal_accuracy = MAX(_phd.fields[0],_phd.fields[1]) * 0.001;
-                        state.have_horizontal_accuracy = true;
-                        state.vertical_accuracy = _phd.fields[2] * 0.001;
-                        state.have_vertical_accuracy = true;
-                        state.speed_accuracy = MAX(_phd.fields[3],_phd.fields[4]) * 0.001;
-                        state.have_speed_accuracy = true;
-                        _last_PHD_26_ms = now;
-                    } */
+
+                // case _GPS_SENTENCE_PHD:
+                //     if (_phd.msg_id == 12) {
+                //         state.velocity.x = _phd.fields[0] * 0.01;
+                //         state.velocity.y = _phd.fields[1] * 0.01;
+                //         state.velocity.z = _phd.fields[2] * 0.01;
+                //         state.have_vertical_velocity = true;
+                //         _last_PHD_12_ms = now;
+                //     } else if (_phd.msg_id == 26) {
+                //         state.horizontal_accuracy = MAX(_phd.fields[0],_phd.fields[1]) * 0.001;
+                //         state.have_horizontal_accuracy = true;
+                //         state.vertical_accuracy = _phd.fields[2] * 0.001;
+                //         state.have_vertical_accuracy = true;
+                //         state.speed_accuracy = MAX(_phd.fields[3],_phd.fields[4]) * 0.001;
+                //         state.have_speed_accuracy = true;
+                //         _last_PHD_26_ms = now;
+                //     }
                 }
             } else {
                 switch (_sentence_type) {
@@ -1064,9 +1062,12 @@ bool AP_GPS_NMEA::_term_complete()
         } else if (strcmp(term_type, "GGA") == 0) {
             _sentence_type = _GPS_SENTENCE_GGA;
         } else if (strcmp(term_type, "HDT") == 0) {
-            _sentence_type = _GPS_SENTENCE_HDT;
-            // HDT doesn't have a data qualifier
-            _gps_data_good = true;
+            if (enable_BD922_mode != 1) {
+                // GSOF heading has priority, but if GSOF heading is disabled in BD992 then
+                // we are allowing it to use HDT
+                _sentence_type = _GPS_SENTENCE_HDT;
+                _gps_data_good = true;
+            }
         } else if (strcmp(term_type, "THS") == 0) {
             _sentence_type = _GPS_SENTENCE_THS;
         } else if (strcmp(term_type, "VTG") == 0) {
@@ -1158,7 +1159,7 @@ bool AP_GPS_NMEA::_term_complete()
         //
         case _GPS_SENTENCE_YBM + 1: // K827 board Serial number
             if (strlen(_term) > 0) {
-                memcpy(_string_data, _term, sizeof _term);
+                memcpy(_string_data, _term, sizeof(_term));
             }
             break;
 
