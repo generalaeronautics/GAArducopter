@@ -408,12 +408,12 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("_RAW_LOGS_EN", 35, AP_GPS, _log_raw_gps_msg, 0),
 
-    // @Param: _YAW_ERR_ARM
+    // @Param: _YAWE_EKF_ARM
     // @DisplayName: Heading bias allowed between the ATT & GPS heading during pre-arm
     // @Description: When set, i.e. _prearm_yaw_error >= 0, allows heading difference of set value between the ATT & GPS heading during pre-arm check
     // @Values: -1:Disabled, >= 0:Enabled, where range is [0, 15]
     // @User: Advanced
-    AP_GROUPINFO("_YAW_ERR_ARM", 36, AP_GPS, _prearm_yaw_error, 3),
+    AP_GROUPINFO("_YAWE_EKF_ARM", 36, AP_GPS, _prearm_yaw_error, 3),
 
     // @Param: _TYPE_BD992
     // @DisplayName: Enable BD992 GPS type messages
@@ -429,6 +429,13 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @Values: 0 to +/-180 deg; 0 to disable
     // @User: Advanced
     AP_GROUPINFO("_YAW_OFFSET", 38, AP_GPS, _gnss_heading_offset, 0),
+
+    // @Param: _YAWE_CMP_ARM
+    // @DisplayName: Heading bias allowed between the Compass & GNSS heading during pre-arm
+    // @Description: When set, i.e. _prearm_comp_yaw_error >= 0, allows heading difference of set value between the Compass & GNSS heading during pre-arm check
+    // @Values: -1:Disabled, >= 0:Enabled, where range is [0, 35]
+    // @User: Advanced
+    AP_GROUPINFO("_YAWE_CMP_ARM", 39, AP_GPS, _prearm_comp_yaw_error, 20),
 
     AP_GROUPEND
 };
@@ -2100,31 +2107,53 @@ bool AP_GPS::gps_yaw_deg(uint8_t instance, float &yaw_deg, float &accuracy_deg, 
 // is GPS heading OK/valid ?
 bool AP_GPS::is_yaw_valid(uint8_t instance) const
 {
-    // bypass if this value is set negative
+    // Checking GNSS vs. EKF Heading (i.e. making sure EKF has converged to GNSS' value) :
+    // ----------------------------------------------------------------------------------
+        
+    // Bypass, if this value is set negative
     if (_prearm_yaw_error < 0) {
         return true;
     }
-
     // ignore, if primary GPS is not configured for yaw 
     if (!have_gps_yaw_configured(primary_instance)) {
         return true;
     }
 
-    // primary GPS configured for yaw but no data (i.e. yaw = 0)
     float yaw_deg = 0.0f, yaw_accuracy_deg = 0.0f;
     uint32_t yaw_time_ms;
+    // float raw_compass_heading = AP::ahrs().get_raw_compass_heading();
+    // float heading_from_dcm = AP::ahrs().get_dcm_heading();
+
     if (!gps_yaw_deg(primary_instance, yaw_deg, yaw_accuracy_deg, yaw_time_ms)) {
-        return false; 
+        return false;
     }
+    // primary GPS configured for yaw but no data (i.e. yaw = 0)
     if (is_equal(yaw_deg, 0.0f)) {
         return false;
     }
+    float allowed_prearm_yaw_error = MAX(MIN(_prearm_yaw_error, 15), 0); // min & max yaw bias allowed is between 0 & 15 deg.
+    if (abs(heading_diff(yaw_deg, (float)AP::ahrs().yaw_sensor/100.0f )) > allowed_prearm_yaw_error) {
+        return false;
+    }
 
-    const float allowed_prearm_yaw_error = MAX(MIN(_prearm_yaw_error, 15), 0); // min & max yaw bias allowed is between 0 & 10 deg.
-    if (abs(heading_diff(yaw_deg, (float)AP::ahrs().yaw_sensor/100.0f )) <= allowed_prearm_yaw_error) {
+    // Checking GNSS vs. Compass Heading :
+    // ----------------------------------
+    // float raw_compass_heading = AP::ahrs().get_raw_compass_heading();
+    // float heading_from_dcm = AP::ahrs().get_dcm_heading();
+
+    // Bypass, if this value is set negative
+    if (_prearm_comp_yaw_error < 0) {
         return true;
     }
-    return false;
+
+    Vector3f euler;
+    if (AP::ahrs().get_secondary_attitude(euler)) {
+        allowed_prearm_yaw_error = MAX(MIN(_prearm_comp_yaw_error, 35), 0); // min & max yaw bias allowed is between 0 & 35 deg.
+        if (abs(heading_diff(yaw_deg, euler.z)) > allowed_prearm_yaw_error) {
+            return false;
+        }
+    }
+    return true;
 }
 
 namespace AP {
