@@ -99,295 +99,325 @@ bool AP_GPS_NMEA::_decode(char c)
     {
     static uint16_t byte_number = 0;
     static uint8_t computed_checksum = 0;
-    if (_sentence_type == _GPS_SENTENCE_RAWDATA) {
-        //
-        // Data record subtype 7: Enhanced position (record type 29)
-        // link: http://receiverhelp.trimble.com/oem-gnss/ICD_Pkt_Response57h_RAWDATA.html
-        //
-        // Byte     Item                            Type        Unit                                Msg. no. in code
-        // ------------------------------------------------------------------------------------------------------------
-        // 9-10	    WEEK NUMBER	                    2 (short)	                                    1
-        // 11-14	RECEIVER TIME	                4 (long)	msec                                2
-        // 15	    RECEIVER MOTION STATE	        1 (byte)	                                    3
-        // 17	    NUMBER OF SVs USED IN SOLUTION	1 (byte)	                                    4
-        // 21	    POSITION AUGMENTATION TYPE	    1 (byte)	                                    5
-        // 22	    POSITION PROCESSING TYPE	    1 (byte)	                                    6
-        // 24-29	LATITUDE	                    6 (integer)	Degrees                             7
-        // 30-35	LONGITUDE	                    6 (integer)	Degrees                             8
-        // 36-39	ALTITUDE	                    4 (long)	Meters                              9
-        // 40-43	VELOCITY N	                    4 (long)	Meters/sec                          10
-        // 44-47	VELOCITY E	                    4 (long)	Meters/sec                          11
-        // 48-51	VELOCITY U	                    4 (long)	Meters/sec                          12
-        // 66-67	1SIGMA N	                    2 (short)	Meters                              13
-        // 68-69	1SIGMA E	                    2 (short)	Meters                              14
-        // 70-71	1SIGMA U	                    2 (short)	Meters                              15
-        // 72-73	RMS	                            2 (short)	Meters                              16
-        // 74-75	UNIT STD DEV	                2 (short)	Square root of the unit variance    17
-        //
-        const uint8_t RAW_msg_contents = 17;
-        const uint8_t RAW_msg_byte_start[RAW_msg_contents]  = {9,  11, 15, 17, 21, 22, 24, 30, 36, 40, 44, 48, 66, 68, 70, 72, 74};  // start byte location of each message in RAWDATA sentence
-        const uint8_t RAW_msg_byte_length[RAW_msg_contents] = {2,   4,  1,  1,  1,  1,  6,  6,  4,  4,  4,  4,  2,  2,  2,  2,  2};  // length of each message in RAWDATA sentence
-        const uint8_t RAW_msg_byte_split[RAW_msg_contents]  = {16, 32,  8,  8,  8,  8,  8,  9, 20, 11, 11, 11,  5,  5,  5,  2,  5};  // integer|decimal split bit from start for each item in RAWDATA sentence
+    if (_sentence_type == _GPS_SENTENCE_RAWDATA || _sentence_type == _GPS_SENTENCE_TYPE_GSOF) {
 
         _term_offset++;
         if (_term_offset < _packet_message_length) {
             computed_checksum += (uint8_t)c;
         }
         Packet_message_bytes[byte_number++] = c;
+
         if (_term_offset == _packet_message_length+1 && c == 0x03) {
-            uint8_t msg_num = 0, int_bits = 0, dec_bits = 0, pos_augmentation_type = 0, pos_processing_type = 0;
-            uint16_t checksum = 0, week_num = 0;
-            uint32_t gpsmsec = 0;
-            uint64_t temp = 0;
-            double temp_val = 0.0f, latitude = 0.0f, longitude = 0.0f, altitude = 0.0f, north_vel = 0.0f, east_vel = 0.0f, up_vel = 0.0f;
-            double pos_error_north = 0.0f, pos_error_east = 0.0f, pos_error_up = 0.0f, pos_error_rms = 0.0f, pos_error_std_dev = 0.0f;
+            bool checksum_matched = false;
+            static uint16_t dropped_raw_msg_count = 0;
+            uint8_t checksum = Packet_message_bytes[_packet_message_length+4]; // +4 because there are four bytes not accounted here between [LENGTH] & [DATA]
 
-            msg_num = 1; // Week number
-            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                week_num = (week_num << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
-            }
+            if ((_sentence_type == _GPS_SENTENCE_RAWDATA) && (computed_checksum == checksum)) {
+                //
+                // Data record subtype 7: Enhanced position (record type 29)
+                // link: http://receiverhelp.trimble.com/oem-gnss/ICD_Pkt_Response57h_RAWDATA.html
+                //
+                // Byte     Item                            Type        Unit                                Msg. no. in code
+                // ------------------------------------------------------------------------------------------------------------
+                // 9-10	    WEEK NUMBER	                    2 (short)	                                    1
+                // 11-14	RECEIVER TIME	                4 (long)	msec                                2
+                // 15	    RECEIVER MOTION STATE	        1 (byte)	                                    3
+                // 17	    NUMBER OF SVs USED IN SOLUTION	1 (byte)	                                    4
+                // 21	    POSITION AUGMENTATION TYPE	    1 (byte)	                                    5
+                // 22	    POSITION PROCESSING TYPE	    1 (byte)	                                    6
+                // 24-29	LATITUDE	                    6 (integer)	Degrees                             7
+                // 30-35	LONGITUDE	                    6 (integer)	Degrees                             8
+                // 36-39	ALTITUDE	                    4 (long)	Meters                              9
+                // 40-43	VELOCITY N	                    4 (long)	Meters/sec                          10
+                // 44-47	VELOCITY E	                    4 (long)	Meters/sec                          11
+                // 48-51	VELOCITY U	                    4 (long)	Meters/sec                          12
+                // 66-67	1SIGMA N	                    2 (short)	Meters                              13
+                // 68-69	1SIGMA E	                    2 (short)	Meters                              14
+                // 70-71	1SIGMA U	                    2 (short)	Meters                              15
+                // 72-73	RMS	                            2 (short)	Meters                              16
+                // 74-75	UNIT STD DEV	                2 (short)	Square root of the unit variance    17
+                // 52-55	RECEIVER CLOCK OFFSET	        4 (long)	Milliseconds                        18
+                // 56-59	RECEIVER CLOCK DRIFT	        4 (long)	Clock drift in PPM                  19
+                // 16	    NUMBER SVs TRACKED	            1 (byte)	                                    20
+                //
+                const uint8_t RAW_msg_contents = 20;
+                const uint8_t RAW_msg_byte_start[RAW_msg_contents]  = {9,  11, 15, 17, 21, 22, 24, 30, 36, 40, 44, 48, 66, 68, 70, 72, 74, 52, 56, 16};  // start byte location of each message in RAWDATA sentence
+                const uint8_t RAW_msg_byte_length[RAW_msg_contents] = {2,   4,  1,  1,  1,  1,  6,  6,  4,  4,  4,  4,  2,  2,  2,  2,  2,  4,  4,  1};  // length of each message in RAWDATA sentence
+                const uint8_t RAW_msg_byte_split[RAW_msg_contents]  = {16, 32,  8,  8,  8,  8,  8,  9, 20, 11, 11, 11,  5,  5,  5,  2,  5,  6, 15,  8};  // integer|decimal split bit from start for each item in RAWDATA sentence
 
-            msg_num = 2; // Milliseconds of the GPS week
-            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                gpsmsec = (gpsmsec << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
-            }
+                uint8_t msg_num = 0, int_bits = 0, dec_bits = 0;
+                uint16_t week_num = 0;
+                uint32_t gpsmsec = 0;
+                uint64_t temp = 0;
+                double temp_val = 0.0f, latitude = 0.0f, longitude = 0.0f, altitude = 0.0f, north_vel = 0.0f, east_vel = 0.0f, up_vel = 0.0f;
 
-            msg_num = 3; // Receiver Motion State
-            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                motion_state = (motion_state << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
-            }
+                msg_num = 1; // Week number
+                for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                    week_num = (week_num << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
+                }
 
-            msg_num = 4; // Number of satellites used in the solution
-            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                sats_num_used_in_solution = (sats_num_used_in_solution << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
-            }
+                msg_num = 2; // Milliseconds of the GPS week
+                for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                    gpsmsec = (gpsmsec << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
+                }
 
-            msg_num = 5; // Position augmentation type values
-            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                pos_augmentation_type = (pos_augmentation_type << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
-            }
+                msg_num = 3; // Receiver Motion State
+                for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                    motion_state = (motion_state << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
+                }
 
-            msg_num = 6; // Position processing type values
-            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                pos_processing_type = (pos_processing_type << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
-            }
+                msg_num = 4; // Number of satellites used in the solution
+                for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                    sats_num_used_in_solution = (sats_num_used_in_solution << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
+                }
 
-            msg_num = 7; // Latitude
-            temp = 0;
-            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
-            }
-            int_bits = RAW_msg_byte_split[msg_num-1];
-            dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
-            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
-            if (temp_val > pow(2,int_bits-1)) {
-                temp_val = temp_val - pow(2,int_bits);
-            }
-            latitude = temp_val;
+                msg_num = 5; // Position augmentation type values
+                for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                    pos_augment_type = (pos_augment_type << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
+                }
 
-            msg_num = 8; // Longitude
-            temp = 0;
-            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
-            }
-            int_bits = RAW_msg_byte_split[msg_num-1];
-            dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
-            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
-            if (temp_val > pow(2,int_bits-1)) {
-                temp_val = temp_val - pow(2,int_bits);
-            }
-            longitude = temp_val;
+                msg_num = 6; // Position processing type values
+                for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                    pos_process_type = (pos_process_type << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
+                }
 
-            msg_num = 9; // Altitude
-            temp = 0;
-            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
-            }
-            int_bits = RAW_msg_byte_split[msg_num-1];
-            dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
-            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
-            if (temp_val > pow(2,int_bits-1)) {
-                temp_val = temp_val - pow(2,int_bits);
-            }
-            altitude = temp_val;
+                msg_num = 7; // Latitude
+                temp = 0;
+                for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                    temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                }
+                int_bits = RAW_msg_byte_split[msg_num-1];
+                dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
+                temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+                if (temp_val > pow(2,int_bits-1)) {
+                    temp_val = temp_val - pow(2,int_bits);
+                }
+                latitude = temp_val;
 
-            msg_num = 10; // North velocity
-            temp = 0;
-            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
-            }
-            int_bits = RAW_msg_byte_split[msg_num-1];
-            dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
-            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
-            if (temp_val > pow(2,int_bits-1)) {
-                temp_val = temp_val - pow(2,int_bits);
-            }
-            north_vel = temp_val;
+                msg_num = 8; // Longitude
+                temp = 0;
+                for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                    temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                }
+                int_bits = RAW_msg_byte_split[msg_num-1];
+                dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
+                temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+                if (temp_val > pow(2,int_bits-1)) {
+                    temp_val = temp_val - pow(2,int_bits);
+                }
+                longitude = temp_val;
 
-            msg_num = 11; // East velocity
-            temp = 0;
-            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
-            }
-            int_bits = RAW_msg_byte_split[msg_num-1];
-            dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
-            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
-            if (temp_val > pow(2,int_bits-1)) {
-                temp_val = temp_val - pow(2,int_bits);
-            }
-            east_vel = temp_val;
+                msg_num = 9; // Altitude
+                temp = 0;
+                for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                    temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                }
+                int_bits = RAW_msg_byte_split[msg_num-1];
+                dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
+                temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+                if (temp_val > pow(2,int_bits-1)) {
+                    temp_val = temp_val - pow(2,int_bits);
+                }
+                altitude = temp_val;
 
-            msg_num = 12; // Up velocity
-            temp = 0;
-            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
-            }
-            int_bits = RAW_msg_byte_split[msg_num-1];
-            dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
-            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
-            if (temp_val > pow(2,int_bits-1)) {
-                temp_val = temp_val - pow(2,int_bits);
-            }
-            up_vel = temp_val;
+                msg_num = 10; // North velocity
+                temp = 0;
+                for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                    temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                }
+                int_bits = RAW_msg_byte_split[msg_num-1];
+                dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
+                temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+                if (temp_val > pow(2,int_bits-1)) {
+                    temp_val = temp_val - pow(2,int_bits);
+                }
+                north_vel = temp_val;
 
-            msg_num = 13; // 1-sigma N position error
-            temp = 0;
-            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
-            }
-            int_bits = RAW_msg_byte_split[msg_num-1];
-            dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
-            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
-            if (temp_val > pow(2,int_bits-1)) {
-                temp_val = temp_val - pow(2,int_bits);
-            }
-            pos_error_north = temp_val;
+                msg_num = 11; // East velocity
+                temp = 0;
+                for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                    temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                }
+                int_bits = RAW_msg_byte_split[msg_num-1];
+                dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
+                temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+                if (temp_val > pow(2,int_bits-1)) {
+                    temp_val = temp_val - pow(2,int_bits);
+                }
+                east_vel = temp_val;
 
-            msg_num = 14; // 1-sigma E position error
-            temp = 0;
-            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
-            }
-            int_bits = RAW_msg_byte_split[msg_num-1];
-            dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
-            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
-            if (temp_val > pow(2,int_bits-1)) {
-                temp_val = temp_val - pow(2,int_bits);
-            }
-            pos_error_east = temp_val;
+                msg_num = 12; // Up velocity
+                temp = 0;
+                for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                    temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                }
+                int_bits = RAW_msg_byte_split[msg_num-1];
+                dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
+                temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+                if (temp_val > pow(2,int_bits-1)) {
+                    temp_val = temp_val - pow(2,int_bits);
+                }
+                up_vel = temp_val;
 
-            msg_num = 15; // 1-sigma U position error
-            temp = 0;
-            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
-            }
-            int_bits = RAW_msg_byte_split[msg_num-1];
-            dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
-            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
-            if (temp_val > pow(2,int_bits-1)) {
-                temp_val = temp_val - pow(2,int_bits);
-            }
-            pos_error_up = temp_val;
+                msg_num = 13; // 1-sigma N position error
+                temp = 0;
+                for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                    temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                }
+                int_bits = RAW_msg_byte_split[msg_num-1];
+                dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
+                temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+                if (temp_val > pow(2,int_bits-1)) {
+                    temp_val = temp_val - pow(2,int_bits);
+                }
+                north_pos_error = (float)temp_val;
 
-            msg_num = 16; // Position error RMS
-            temp = 0;
-            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
-            }
-            int_bits = RAW_msg_byte_split[msg_num-1];
-            dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
-            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
-            if (temp_val > pow(2,int_bits-1)) {
-                temp_val = temp_val - pow(2,int_bits);
-            }
-            pos_error_rms = temp_val;
+                msg_num = 14; // 1-sigma E position error
+                temp = 0;
+                for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                    temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                }
+                int_bits = RAW_msg_byte_split[msg_num-1];
+                dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
+                temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+                if (temp_val > pow(2,int_bits-1)) {
+                    temp_val = temp_val - pow(2,int_bits);
+                }
+                east_pos_error = (float)temp_val;
 
-            msg_num = 17; // Position error Standard Deviation
-            temp = 0;
-            for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
-            }
-            int_bits = RAW_msg_byte_split[msg_num-1];
-            dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
-            temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
-            if (temp_val > pow(2,int_bits-1)) {
-                temp_val = temp_val - pow(2,int_bits);
-            }
-            pos_error_std_dev = temp_val;
+                msg_num = 15; // 1-sigma U position error
+                temp = 0;
+                for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                    temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                }
+                int_bits = RAW_msg_byte_split[msg_num-1];
+                dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
+                temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+                if (temp_val > pow(2,int_bits-1)) {
+                    temp_val = temp_val - pow(2,int_bits);
+                }
+                up_pos_error = (float)temp_val;
 
-            // The checksum term
-            checksum = Packet_message_bytes[_packet_message_length+4];
+                msg_num = 16; // Position error RMS
+                temp = 0;
+                for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                    temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                }
+                int_bits = RAW_msg_byte_split[msg_num-1];
+                dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
+                temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+                if (temp_val > pow(2,int_bits-1)) {
+                    temp_val = temp_val - pow(2,int_bits);
+                }
+                rms_pos_error = (float)temp_val;
 
-            static uint32_t dropped_raw_msg_count = 0;
-            if (computed_checksum == checksum) {
+                msg_num = 17; // Position error Standard Deviation
+                temp = 0;
+                for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                    temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                }
+                int_bits = RAW_msg_byte_split[msg_num-1];
+                dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
+                temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+                if (temp_val > pow(2,int_bits-1)) {
+                    temp_val = temp_val - pow(2,int_bits);
+                }
+                std_dev_pos_error = (float)temp_val;
+
+                msg_num = 18; // Receiver Clock offset
+                temp = 0;
+                for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                    temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                }
+                int_bits = RAW_msg_byte_split[msg_num-1];
+                dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
+                temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+                if (temp_val > pow(2,int_bits-1)) {
+                    temp_val = temp_val - pow(2,int_bits);
+                }
+                clock_offset = temp_val;
+
+                msg_num = 19; // Receiver Clock drift
+                temp = 0;
+                for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                    temp = ((temp << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k]);
+                }
+                int_bits = RAW_msg_byte_split[msg_num-1];
+                dec_bits = RAW_msg_byte_length[msg_num-1]*8 - int_bits;
+                temp_val = (double)((uint64_t)(temp))/pow(2,dec_bits);
+                if (temp_val > pow(2,int_bits-1)) {
+                    temp_val = temp_val - pow(2,int_bits);
+                }
+                clock_drift = temp_val;
+
+                msg_num = 20; // Number of satellites actually tracked
+                for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
+                    sats_num_tracked = (sats_num_tracked << 8u) | Packet_message_bytes[RAW_msg_byte_start[msg_num-1]+k];
+                }
+
                 // checksum matches
-                dropped_raw_msg_count = 0;
+                checksum_matched = true;
                 _have_gps_vel = true;
-                _gps_data_good = true;
+                enable_rawinfo_logging = true;
 
                 _vel_x = north_vel;  // North velocity
                 _vel_y = east_vel;   // East velocity
                 _vel_z = -1*up_vel;  // Down velocity
-
-                north_pos_error = (float)pos_error_north;
-                east_pos_error = (float)pos_error_east;
-                up_pos_error = (float)pos_error_up;
-                rms_pos_error = (float)pos_error_rms;
-                std_dev_pos_error = (float)pos_error_std_dev;
-                enable_rawinfo_logging = true;
-
-                pos_augment_type = pos_processing_type;
-                pos_process_type = pos_augmentation_type;
-
-                // modifying to comply with _term_complete() function runs
-                _is_checksum_term = true;
-                _term[0] = '0'; 
-                _term[1] = '0';
-                uint8_t nibble_high = 0;
-                uint8_t nibble_low  = 0;
-                if (!hex_to_uint8(_term[0], nibble_high) || !hex_to_uint8(_term[1], nibble_low)) {
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "RAWDATA process error");
-                    return false;
-                }
-                _parity = (nibble_high << 4u) | nibble_low;
 
                 if (false) { // this 'if' part is to avoid "variables are not used" compiler error
                     latitude = latitude;
                     longitude = longitude;
                     altitude = altitude;
                 }
+            }
 
+            if (checksum_matched) {
+                // modifying to comply with _term_complete() function runs
+                dropped_raw_msg_count = 0;
+                _gps_data_good = true;
+                _is_checksum_term = true;
+                _term[0] = '0'; 
+                _term[1] = '0';
+                uint8_t nibble_high = 0;
+                uint8_t nibble_low  = 0;
+                if (!hex_to_uint8(_term[0], nibble_high) || !hex_to_uint8(_term[1], nibble_low)) {
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "RAWDATA/GSOF process error");
+                    return false;
+                }
+                _parity = (nibble_high << 4u) | nibble_low;
                 valid_sentence = _term_complete();
             } else {
                 dropped_raw_msg_count++;
-                if (dropped_raw_msg_count%10 <= 3) {
+                if (dropped_raw_msg_count%10 <= 10) {
                     _have_gps_vel = false;
-#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%i RAWDATA messages dropped", dropped_raw_msg_count);
-#else
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%li RAWDATA messages dropped", dropped_raw_msg_count);
-#endif
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%u - %u messages dropped", _sentence_type, dropped_raw_msg_count);
                 }
             }
+            if (_sentence_type == _GPS_SENTENCE_RAWDATA) {
+                _rawdata_requested = false;
+            } 
             _sentence_type = _GPS_SENTENCE_OTHER;
-            _rawdata_requested = false;
+
         } else if (_term_offset > _packet_message_length+1) {
-            // abort RAWDATA processing
+            // abort RAWDATA/GSOF processing
             // because, sentence length has gone beyond the defined length and still End of Transmission byte (0x03) is yet to be received
+            if (_sentence_type == _GPS_SENTENCE_RAWDATA) {
+                _rawdata_requested = false;
+            }
             _sentence_type = _GPS_SENTENCE_OTHER;
-            _rawdata_requested = false;
         }
         return valid_sentence; 
 
-    } else if (_rawdata_requested) {
-        // RAWDATA type 29 message detection
+    } else {
+        // RAWDATA type 29 & GSOF message detection
         switch (byte_number) {
             case 0:
                 _data_looks_like_rawdata = c == (uint8_t)0x02;
+                computed_checksum = 0;
                 break;
             case 1:
-                _data_looks_like_rawdata = true; // because sometimes GPS reply status comes as 28 instead of 08; therefore, ignoring this
-                // _data_looks_like_rawdata = c == (uint8_t)0x08;
+                // because sometimes GPS reply status comes as 0x28, and sometimes as 0x08; therefore, ignoring this
+                _data_looks_like_rawdata = true;
                 break;
             case 2:
                 _data_looks_like_rawdata = c == (uint8_t)0x57;
@@ -406,7 +436,7 @@ bool AP_GPS_NMEA::_decode(char c)
             if (byte_number != 0) {
                 computed_checksum += (uint8_t)c;
             }
-            if (byte_number == 4) {
+            if (_data_looks_like_rawdata && byte_number == 4) {
                 _term_number = _term_offset = 0;
                 _parity = 0;
                 _sentence_type = _GPS_SENTENCE_RAWDATA;
@@ -424,10 +454,6 @@ bool AP_GPS_NMEA::_decode(char c)
             _packet_message_length = 0;
             byte_number = 0;
         }
-    } else {
-        computed_checksum = 0;
-        _packet_message_length = 0;
-        byte_number = 0;
     }
     }
     ////////////////////////////////////////////////////////////////////////////////////////////////////
