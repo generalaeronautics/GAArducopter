@@ -55,6 +55,12 @@ bool AP_GPS_NMEA::read(void)
     uint32_t now = AP_HAL::millis();
     static uint32_t last_RAWDATA_request_ms = 0;
     const uint8_t RAWDATA_request_interval_ms = 70;
+    if (enable_BD922_mode && ((now - last_RAWDATA_request_ms) > (7*RAWDATA_request_interval_ms))) {
+        // By chance, if for any scenario, RAWDATA request was not sent for more than 500ms, then 
+        // request is forced by manipulating the variables 
+        _rawdata_requested = false;
+        last_RAWDATA_request_ms = now - (2*RAWDATA_request_interval_ms);
+    }
     if (enable_BD922_mode && !_rawdata_requested && ((now - last_RAWDATA_request_ms) > RAWDATA_request_interval_ms)) {
         // RAWDATA request
         port->write((uint8_t)0x02); // start of request
@@ -99,7 +105,9 @@ bool AP_GPS_NMEA::_decode(char c)
     {
     static uint16_t byte_number = 0;
     static uint8_t computed_checksum = 0;
+    static uint16_t dropped_msgs_count[2] = {0};
     if (_sentence_type == _GPS_SENTENCE_RAWDATA || _sentence_type == _GPS_SENTENCE_TYPE_GSOF) {
+        uint8_t ref_id = (_sentence_type == _GPS_SENTENCE_RAWDATA) ? 0 : 1;
 
         _term_offset++;
         if (_term_offset < _packet_message_length) {
@@ -109,13 +117,12 @@ bool AP_GPS_NMEA::_decode(char c)
 
         if (_term_offset == _packet_message_length+1 && c == 0x03) {
             bool checksum_matched = false;
-            static uint16_t dropped_raw_msg_count = 0;
             uint8_t checksum = Packet_message_bytes[_packet_message_length+4]; // +4 because there are four bytes not accounted here between [LENGTH] & [DATA]
 
             if ((_sentence_type == _GPS_SENTENCE_RAWDATA) && (computed_checksum == checksum)) {
                 //
                 // Data record subtype 7: Enhanced position (record type 29)
-                // link: http://receiverhelp.trimble.com/oem-gnss/ICD_Pkt_Response57h_RAWDATA.html
+                // link: https://receiverhelp.trimble.com/oem-gnss/icd-pkt-response57h-rawdata.html
                 //
                 // Byte     Item                            Type        Unit                                Msg. no. in code
                 // ------------------------------------------------------------------------------------------------------------
@@ -369,11 +376,155 @@ bool AP_GPS_NMEA::_decode(char c)
                     longitude = longitude;
                     altitude = altitude;
                 }
+            } else if ((_sentence_type == _GPS_SENTENCE_TYPE_GSOF) && (computed_checksum == checksum)) {
+                uint16_t process_byte = 7; // 0-based index
+
+                while ((process_byte+1) < (_packet_message_length+4)) {
+                    _gsof_msg_type = Packet_message_bytes[process_byte];
+                    _gsof_msg_length = Packet_message_bytes[process_byte+1];
+                    if (((process_byte+_gsof_msg_length) >= (_packet_message_length+4)) || (_gsof_page_index > 0)) { 
+                        // Data probably is overflowing in to the next page/packet
+                        // This kind of data needs to be handled
+                        break;
+                    }
+                    //
+                    // GSOF Messages: Overview
+                    // link: https://receiverhelp.trimble.com/alloy-gnss/en-us/GSOFmessages_Overview.html
+                    //
+                    // Message                              Msg. #          Function
+                    // ------------------------------------------------------------------------------------------------------------
+                    // Position Time	                    1	            Position time
+                    // Lat, Long, Height	                2	            Latitude, longitude, height
+                    // ECEF Position	                    3	            ECEF Position
+                    // Local LLH	                        4	            Local datum position - latitude, longitude, height
+                    // Local ENU	                        5	            Local zone north, east, and height - projection/calibration based
+                    // Delta ECEF	                        6	            Earth-Centered, Earth-Fixed Delta position
+                    // TPlane ENU	                        7	            Tangent Plane Delta
+                    // Velocity 	                        8	            Velocity data
+                    // DOP Info	                            9	            PDOP info
+                    // Clock Info	                        10	            Clock info
+                    // Position VCV	                        11	            Position VCV info
+                    // Position Sigma	                    12	            Position sigma information
+                    // Brief SV Info	                    13	            GPS SV brief info
+                    // Detail SV Info	                    14	            Detailed satellite information
+                    // Receiver Serial	                    15	            Receiver serial number
+                    // Current Time UTC	                    16	            Current UTC time
+                    // RTK Info	                            18	            [No info available]
+                    // RTK Stats	                        19	            [No info available]
+                    // RTK Error Report	                    20	            [No info available]
+                    // RTCM Gen Info	                    21	            [No info available]
+                    // RTCM SV Info	                        22	            [No info available]
+                    // Technical SV Info	                23	            [No info available]
+                    // Fault Detect Info	                24	            [No info available]
+                    // Receiver AD	                        25	            [No info available]
+                    // Attitude Info	                    27	            Attitude info
+                    // Rcvr Diagnostic	                    28	            [No info available]
+                    // Slave Rcvr Diag	                    29	            [No info available]
+                    // Controls Info	                    30	            [No info available]
+                    // Beta Info	                        31	            [No info available]
+                    // Compact Err Stats	                32	            [No info available]
+                    // Brief All SV Info	                33	            SV brief info (all satellite systems)
+                    // Detail All SV	                    34	            Detailed satellite information for all tracked satellites (all tracked satellite systems)
+                    // Received Base	                    35	            Received information about the base station
+                    // RTK Rover Info	                    36	            [No info available]
+                    // Battery/Memory Info	                37	            Receiver battery and memory status
+                    // Position Type Information	        38	            Position Type information
+                    // Quality Indicator	                39	            [No info available]
+                    // L-Band Status Info	                40	            L-Band status information
+                    // Base Position and Quality	        41	            Base station position and its quality
+                    // Multiple Page ALL SV Detailed Info	48	            Detailed satellite information for all tracked satellites in all tracked satellite systems
+                    // Event Markers	                    51	            Event Marker information
+                    // Radio Info	                        57	            [No info available]
+                    // Code Lat, Long, Ht	                62	            LLH from the code (pseudorange) position solution
+                    // Lat, Long, MSL Height	            70	            Latitude, longitude, MSL height
+                    //
+                    switch (_gsof_msg_type) {
+                        case 8: // Velocity data --------------------------------------------------
+                            {
+                            uint8_t msg_num = 0;
+
+                            uint8_t len = 4;
+                            uint8_t field_pos[len] =   {2, 3, 7, 11}; // byte position wrt start of GSOF message
+                            uint8_t data_length[len] = {1, 4, 4, 4};  // byte length
+
+                            msg_num = 1; // Velocity flag
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_velocity_flag);
+
+                            msg_num = 2; // Horizontal velocity
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_horizontal_vel);
+
+                            msg_num = 3; // Heading
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_ground_course);
+                            g_ground_course = RAD_TO_DEG * g_ground_course;                          
+
+                            msg_num = 4; // Vertical velocity (Up)
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_vertical_vel);
+                            g_vertical_vel = -1*g_vertical_vel; // converting to Down velocity
+                            }
+                            break;
+
+                        case 15: // Receiver serial number -----------------------------------------
+                            {
+                            uint8_t msg_num = 0;
+                            uint64_t temp = 0;
+
+                            uint8_t len = 1;
+                            uint8_t field_pos[len] =   {2}; // byte position wrt start of GSOF message
+                            uint8_t data_length[len] = {4}; // byte length
+
+                            msg_num = 1; // Serial number
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], temp);
+                            hal.util->snprintf(_string_data, sizeof(_string_data), "%u", temp);
+                            }
+                            break;
+
+                        case 27: // Attitude info ---------------------------------------------------
+                            {
+                            uint8_t msg_num = 0;
+                            
+                            uint8_t len = 7;
+                            uint8_t field_pos[len] =   {6, 7, 8, 18, 34, 48, 68}; // byte position wrt start of GSOF message
+                            uint8_t data_length[len] = {1, 1, 1, 8,  8,  4,  4};  // byte length
+
+                            msg_num = 1; // Attitude flag
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_attitude_flag);
+
+                            msg_num = 2; // Number of satellites used in calculating attitude
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_attitude_num_of_sats_used);
+
+                            msg_num = 3; // Calculation mode
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_calculation_mode);
+
+                            msg_num = 4; // Yaw
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_heading);
+                            g_heading = RAD_TO_DEG * g_heading;
+
+                            msg_num = 5; // Master-Slave antenna range
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_antennae_range);
+
+                            msg_num = 6; // Yaw variance
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_yaw_variance);
+                            g_yaw_variance = RAD_TO_DEG * g_yaw_variance;
+
+                            msg_num = 7; // Master-Slave antenna range variance
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_antennae_range_variance);
+                            }
+                            break;
+
+                        default:
+                            break;
+                    }
+                    gsof_msg_num[_gsof_msg_type] = true;
+                    process_byte += (2 + _gsof_msg_length); // move on to the next GSOF message in the Report packet 40h (GENOUT)
+                }
+
+                // checksum matches
+                checksum_matched = true;
             }
 
             if (checksum_matched) {
                 // modifying to comply with _term_complete() function runs
-                dropped_raw_msg_count = 0;
+                dropped_msgs_count[ref_id] = 0;
                 _gps_data_good = true;
                 _is_checksum_term = true;
                 _term[0] = '0'; 
@@ -382,75 +533,100 @@ bool AP_GPS_NMEA::_decode(char c)
                 uint8_t nibble_low  = 0;
                 if (!hex_to_uint8(_term[0], nibble_high) || !hex_to_uint8(_term[1], nibble_low)) {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "RAWDATA/GSOF process error");
+                    dropped_msgs_count[ref_id]++;
                     return false;
                 }
                 _parity = (nibble_high << 4u) | nibble_low;
                 valid_sentence = _term_complete();
             } else {
-                dropped_raw_msg_count++;
-                if (dropped_raw_msg_count%10 <= 10) {
-                    _have_gps_vel = false;
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%u - %u messages dropped", _sentence_type, dropped_raw_msg_count);
-                }
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "RAWDATA/GSOF checksum error");
+                dropped_msgs_count[ref_id]++;
             }
+
             if (_sentence_type == _GPS_SENTENCE_RAWDATA) {
                 _rawdata_requested = false;
-            } 
+            }
             _sentence_type = _GPS_SENTENCE_OTHER;
 
         } else if (_term_offset > _packet_message_length+1) {
             // abort RAWDATA/GSOF processing
             // because, sentence length has gone beyond the defined length and still End of Transmission byte (0x03) is yet to be received
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "RAWDATA/GSOF length error");
+            dropped_msgs_count[ref_id]++;
             if (_sentence_type == _GPS_SENTENCE_RAWDATA) {
                 _rawdata_requested = false;
             }
             _sentence_type = _GPS_SENTENCE_OTHER;
         }
-        return valid_sentence; 
+
+        if (dropped_msgs_count[ref_id]%5 == 1) {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%u - %u messages dropped", _sentence_type, dropped_msgs_count[ref_id]);
+        }
+        return valid_sentence;
 
     } else {
         // RAWDATA type 29 & GSOF message detection
         switch (byte_number) {
             case 0:
                 _data_looks_like_rawdata = c == (uint8_t)0x02;
+                _data_looks_like_gsof = _data_looks_like_rawdata;
                 computed_checksum = 0;
                 break;
             case 1:
                 // because sometimes GPS reply status comes as 0x28, and sometimes as 0x08; therefore, ignoring this
-                _data_looks_like_rawdata = true;
+                // _data_looks_like_rawdata = true;
+                // _data_looks_like_gsof = true;
                 break;
             case 2:
-                _data_looks_like_rawdata = c == (uint8_t)0x57;
+                _data_looks_like_rawdata = _data_looks_like_rawdata && c == (uint8_t)0x57;
+                _data_looks_like_gsof = _data_looks_like_gsof && c == (uint8_t)0x40;
                 break;
             case 3:
                 _packet_message_length = (uint8_t)c;
                 break;
             case 4:
-                _data_looks_like_rawdata = c == (uint8_t)0x07;
+                if (_data_looks_like_gsof) {
+                    _gsof_transmission_num = (uint8_t)c;
+                } else {
+                    _data_looks_like_rawdata = _data_looks_like_rawdata && c == (uint8_t)0x07;
+                }
+                break;
+            case 5:
+                _gsof_page_index = (uint8_t)c;
+                break;
+            case 6:
+                _gsof_max_page_index = (uint8_t)c;
                 break;
             default:
                 _data_looks_like_rawdata = false;
+                _data_looks_like_gsof = false;
                 break;
         }
-        if (_data_looks_like_rawdata) {
+        if (_data_looks_like_rawdata || _data_looks_like_gsof) {
             if (byte_number != 0) {
                 computed_checksum += (uint8_t)c;
             }
+
             if (_data_looks_like_rawdata && byte_number == 4) {
-                _term_number = _term_offset = 0;
-                _parity = 0;
+                _term_offset = 0;
+                _have_gps_vel = false;
                 _sentence_type = _GPS_SENTENCE_RAWDATA;
+            } else if (_data_looks_like_gsof && byte_number == 6) {
+                _term_offset = 2;
+                _sentence_type = _GPS_SENTENCE_TYPE_GSOF;
+            }
+            byte_number++;
+
+            if (_sentence_type == _GPS_SENTENCE_RAWDATA || _sentence_type == _GPS_SENTENCE_TYPE_GSOF) {
+                _term_number = 0;
+                _parity = 0;
                 _is_checksum_term = false;
                 _gps_data_good = false;
                 _sentence_length = 1;
                 _sentence_done = false;
-                byte_number++;
                 return valid_sentence;
-            } else {
-                byte_number++;
             }
         } else {
-            computed_checksum = 0;
             _packet_message_length = 0;
             byte_number = 0;
         }
@@ -964,7 +1140,7 @@ bool AP_GPS_NMEA::_term_complete()
                         if (wrap_360(_new_gps_yaw*0.01f) >= 0) {
                             _last_gps_yaw = state.gps_yaw;
                             // updating
-                            state.gps_yaw = wrap_360((_new_gps_yaw*0.01f) - heading_offset);
+                            state.gps_yaw = wrap_360((_new_gps_yaw*0.01f) - (float)heading_offset);
                             state.have_gps_yaw = true;
                             state.gps_yaw_time_ms = now;
                             _last_Heading_ms = now;
@@ -981,7 +1157,9 @@ bool AP_GPS_NMEA::_term_complete()
                     // HDT sentence.
                     state.gps_yaw_configured = true;
                     break;
+#if ENABLE_PBN_MESSAGE
                 case _GPS_SENTENCE_PBN:
+#endif
                 case _GPS_SENTENCE_RAWDATA:
                 case _GPS_SENTENCE_VEL:
                 case _GPS_SENTENCE_KSXT:
@@ -1024,6 +1202,26 @@ bool AP_GPS_NMEA::_term_complete()
                     if (strlen(_string_data) > 0) {
                         memcpy(state.board_serial_num, _string_data, sizeof(_string_data));
                      }
+                    break;
+                case _GPS_SENTENCE_TYPE_GSOF:
+                    if (gsof_msg_num[15] && strlen(_string_data) > 0) {
+                        memcpy(state.board_serial_num, _string_data, sizeof(_string_data));
+                    }
+                    if (gsof_msg_num[27] && (enable_BD922_mode == 1)) {
+                        if ((wrap_360((float)g_heading) >= 0) && (g_calculation_mode == 3) && (now - _last_bad_yaw_calc > 5000) && ((g_attitude_flag & 0x04) == 4)) {
+                            _last_gps_yaw = state.gps_yaw;
+                            // updating
+                            state.gps_yaw = wrap_360((float)g_heading - (float)heading_offset);
+                            state.gps_yaw_time_ms = now;
+                            state.have_gps_yaw = true;
+                            state.gps_yaw_configured = true;
+                            _last_Heading_ms = now;
+                            _last_yaw_changed_ms = now;
+                            _have_gps_yaw = false;
+                        } else if (g_calculation_mode < 3) { // calcmode should require (status) persistence to validate the Heading value
+                            _last_bad_yaw_calc = now;
+                        }
+                    }
                     break;
 
                 // case _GPS_SENTENCE_PHD:
@@ -1396,4 +1594,100 @@ AP_GPS_NMEA::_detect(struct NMEA_detect_state &state, uint8_t data)
 		break;
     }
     return false;
+}
+
+// decode function for GSOF for 64-bit unsigned integer data
+void AP_GPS_NMEA::gsof_decode(uint8_t pos, uint8_t length, uint64_t &out)
+{
+    out = 0;
+    for (uint8_t k = 0; k < length; k++) {
+        out = (out << 8u) | Packet_message_bytes[pos+k];
+    }
+    return;
+}
+
+// decode function for GSOF for 8-bit unsigned integer data
+void AP_GPS_NMEA::gsof_decode(uint8_t pos, uint8_t length, uint8_t &out)
+{
+    uint64_t uint_out = 0;
+    gsof_decode(pos, length, uint_out);
+
+    out = 0;
+    if (length == 1) {
+        out = (uint8_t)uint_out;
+    }
+    return;
+}
+
+// decode function for GSOF for 16-bit unsigned integer data
+void AP_GPS_NMEA::gsof_decode(uint8_t pos, uint8_t length, uint16_t &out)
+{
+    uint64_t uint_out = 0;
+    gsof_decode(pos, length, uint_out);
+
+    out = 0;
+    if (length == 2) {
+        out = (uint16_t)uint_out;
+    }
+    return;
+}
+
+// decode function for GSOF for 8-bit signed integer data
+void AP_GPS_NMEA::gsof_decode(uint8_t pos, uint8_t length, int8_t &out)
+{
+    uint64_t uint_out = 0;
+    gsof_decode(pos, length, uint_out);
+
+    out = 0;
+    if (length == 1) {
+        out = (int8_t)uint_out;
+    }
+    return;
+}
+
+// decode function for GSOF for 16-bit signed integer data
+void AP_GPS_NMEA::gsof_decode(uint8_t pos, uint8_t length, int16_t &out)
+{
+    uint64_t uint_out = 0;
+    gsof_decode(pos, length, uint_out);
+
+    out = 0;
+    if (length == 2) {
+        out = (int16_t)uint_out;
+    }
+    return;
+}
+
+// decode function for GSOF for float data
+void AP_GPS_NMEA::gsof_decode(uint8_t pos, uint8_t length, float &out)
+{
+    uint64_t uint_out = 0;
+    gsof_decode(pos, length, uint_out);
+
+    out = 0.0f;
+    if (length == 4) {
+        float temp = 0.0f;
+        memcpy(&temp, &uint_out, sizeof(float));
+        out = temp;
+    } else if (length == 8) {
+        double temp = 0.0f;
+        memcpy(&temp, &uint_out, sizeof(double));
+        out = (float)temp;
+    }
+    return;
+}
+
+// decode function for GSOF for double data
+void AP_GPS_NMEA::gsof_decode(uint8_t pos, uint8_t length, double &out)
+{
+    uint64_t uint_out = 0;
+    gsof_decode(pos, length, uint_out);
+
+    out = 0.0f;
+    if (length == 8) {
+        double temp = 0.0f;
+        memcpy(&temp, &uint_out, sizeof(double));
+        out = temp;
+    }
+    return;
 }

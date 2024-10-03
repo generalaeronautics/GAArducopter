@@ -2175,13 +2175,13 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning)
             if (_type[i] == GPS_TYPE_NMEA ||
                 _type[i] == GPS_TYPE_HEMI ||
                 _type[i] == GPS_TYPE_ALLYSTAR) {
-                drivers[i]->timeout_dur_ms = constrain_float(_gps_msg_timeout_sec,0.5,10)*1000; // constraining the parameter value within 0.5 & 10seconds
+                drivers[i]->timeout_dur_ms = constrain_float(_gps_msg_timeout_sec, 0.5, 10)*1000; // constraining the parameter value within 0.5 & 10seconds
 
                 if (_fs_gps_msg_timeout_sec > 0) {
-                    drivers[i]->fs_msg_timeout_dur_ms = constrain_float(_fs_gps_msg_timeout_sec,5,20)*1000; // constraining the parameter value within 5 & 20seconds
+                    drivers[i]->fs_msg_timeout_dur_ms = constrain_float(_fs_gps_msg_timeout_sec, 5, 20)*1000; // constraining the parameter value within 5 & 20seconds
 
                     if (drivers[i]->timeout_dur_ms >= drivers[i]->fs_msg_timeout_dur_ms) {
-                        drivers[i]->timeout_dur_ms = constrain_float(drivers[i]->fs_msg_timeout_dur_ms/1000-10,0.5,10)*1000;
+                        drivers[i]->timeout_dur_ms = constrain_float(drivers[i]->fs_msg_timeout_dur_ms/1000-10, 0.5, 10)*1000;
                         GCS_SEND_TEXT(MAV_SEVERITY_INFO,"param: GPS_MSG_TIMEOUT >= GPS_MSG_TMOUT_FS, constrained GPS_MSG_TIMEOUT = %ums",(uint16_t)drivers[i]->timeout_dur_ms);
                     }
                 } else {
@@ -2190,7 +2190,7 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning)
                 }
 
                 if (_fs_gps_status_timeout_sec > 0) {
-                    drivers[i]->fs_status_timeout_dur_ms = constrain_float(_fs_gps_status_timeout_sec,10,60)*1000; // constraining the parameter value within 10 & 60seconds
+                    drivers[i]->fs_status_timeout_dur_ms = constrain_float(_fs_gps_status_timeout_sec, 10, 60)*1000; // constraining the parameter value within 10 & 60seconds
                 }
 
                 if (drivers[i]->enable_timeout_checks != enable_warning) {

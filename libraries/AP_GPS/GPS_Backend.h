@@ -142,7 +142,7 @@ public:
     int8_t constellation_status[8];                            // Constellation fix status   (order: GPS, GLONASS, Galileo, BeiDou, QZSS, unassigned, unassigned, unassigned)
 
     // GSOF data available
-    bool gsof_msg_num[60] = {false};                           // The GSOF_msg_num index get set as True when a particular GSOF message is available
+    bool gsof_msg_num[300] = {false};                          // The GSOF_msg_num index get set as True when a particular GSOF message is available
 
     // GSOF data
     uint8_t g_velocity_flag;

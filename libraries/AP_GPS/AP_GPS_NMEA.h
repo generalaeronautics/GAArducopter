@@ -82,8 +82,8 @@ private:
         _GPS_SENTENCE_KSXT = 370,           // Velocity data from SinoGNSS K827 module
         _GPS_SENTENCE_SYSRTS = 400,         // Antenna status data from SinoGNSS K827 module
         _GPS_SENTENCE_YBM = 440,            // Serial No. status data from SinoGNSS K827 module
-        _GPS_SENTENCE_TYPE_SHR = 10000,     // SHR Message from Trimble
-        _GPS_SENTENCE_TYPE_GSOF = 20000,    // GSOF data from Trimble
+        _GPS_SENTENCE_TYPE_SHR = 2000,      // SHR Message from Trimble
+        _GPS_SENTENCE_TYPE_GSOF = 3000,     // GSOF data from Trimble
         _GPS_SENTENCE_OTHER = 0
     };
 
@@ -141,9 +141,22 @@ private:
 
     bool _rawdata_requested = false;                            // requested RAWDATA info
     bool _data_looks_like_rawdata = false;                      // verifying whether response is (Trimble) RAWDATA type 29
+    bool _data_looks_like_gsof = false;                         // verifying whether data is (Trimble) GSOF
     uint8_t _packet_message_length = 0;
+    uint8_t _gsof_page_index = 0;
+    uint8_t _gsof_max_page_index = 0;
+    uint16_t _gsof_transmission_num = 0;
+    uint16_t _gsof_msg_type = 0;                                // Trimble GSOF message type
+    uint16_t _gsof_msg_length = 0;                              // Trimble GSOF message length
 
     unsigned char Packet_message_bytes[300];                        // data from 40h Report packet (GSOF) & 57h Report packet (RAWDATA) are stored here
+    void gsof_decode(uint8_t pos, uint8_t length, uint64_t &out);   // decode function for GSOF for 64-bit unsigned integer data
+    void gsof_decode(uint8_t pos, uint8_t length, uint8_t &out);    // decode function for GSOF for 8-bit unsigned integer data
+    void gsof_decode(uint8_t pos, uint8_t length, uint16_t &out);   // decode function for GSOF for 16-bit unsigned integer data
+    void gsof_decode(uint8_t pos, uint8_t length, int8_t &out);     // decode function for GSOF for 8-bit signed integer data
+    void gsof_decode(uint8_t pos, uint8_t length, int16_t &out);    // decode function for GSOF for 16-bit signed integer data
+    void gsof_decode(uint8_t pos, uint8_t length, float &out);      // decode function for GSOF for float data
+    void gsof_decode(uint8_t pos, uint8_t length, double &out);     // decode function for GSOF for double data
 
     // The result of parsing terms within a message is stored temporarily until
     // the message is completely processed and the checksum validated.
@@ -198,6 +211,7 @@ private:
     bool _add_pos_delta = false;
 
     uint32_t _last_yaw_changed_ms = 0;
+    uint32_t _last_bad_yaw_calc = 0;
     uint32_t _last_vel_changed_ms = 0;
     uint32_t _last_pos_changed_ms = 0;
     uint32_t _last_gps_status_as_five_ms = 0;
