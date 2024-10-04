@@ -110,6 +110,7 @@ public:
 
     // GPS NMEA parameters (only used in NMEA based GPS)
     uint8_t enable_BD922_mode = 0;                  // enable requesting for RAWDATA & using GSOF messages from Trimble BD992 module
+    bool request_subscription_info = false;                    // If enabled, asks BD992 for subscription related info
     bool enable_status_shift_decay = false;         // false => because, disabling the functionality
     int16_t heading_offset = 0;                     // Heading offset subtracted from the Heading computed by the GNSS module
 
@@ -140,6 +141,9 @@ public:
     uint8_t pos_augment_type;                                  // BD992 - RAWDATA position augmentation type
     uint8_t pos_process_type;                                  // BD992 - RAWDATA position processing type
     int8_t constellation_status[8];                            // Constellation fix status   (order: GPS, GLONASS, Galileo, BeiDou, QZSS, unassigned, unassigned, unassigned)
+    uint16_t rtx_start_date;                                   // RTX subscription start day (wrt 6 Jan 1980)
+    uint16_t rtx_expiry_date;                                  // RTX subscription end day (wrt 6 Jan 1980)
+    char rtx_type[15] = "";                                    // RTX subscription type
 
     // GSOF data available
     bool gsof_msg_num[300] = {false};                          // The GSOF_msg_num index get set as True when a particular GSOF message is available

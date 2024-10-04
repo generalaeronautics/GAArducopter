@@ -82,6 +82,7 @@ private:
         _GPS_SENTENCE_KSXT = 370,           // Velocity data from SinoGNSS K827 module
         _GPS_SENTENCE_SYSRTS = 400,         // Antenna status data from SinoGNSS K827 module
         _GPS_SENTENCE_YBM = 440,            // Serial No. status data from SinoGNSS K827 module
+        _GPS_SENTENCE_RETOPT = 480,         // RETOPT 4Bh from Trimble
         _GPS_SENTENCE_TYPE_SHR = 2000,      // SHR Message from Trimble
         _GPS_SENTENCE_TYPE_GSOF = 3000,     // GSOF data from Trimble
         _GPS_SENTENCE_OTHER = 0
@@ -142,6 +143,7 @@ private:
     bool _rawdata_requested = false;                            // requested RAWDATA info
     bool _data_looks_like_rawdata = false;                      // verifying whether response is (Trimble) RAWDATA type 29
     bool _data_looks_like_gsof = false;                         // verifying whether data is (Trimble) GSOF
+    bool _data_looks_like_retopt = false;                       // verifying whether data is (Trimble) RETOPT
     uint8_t _packet_message_length = 0;
     uint8_t _gsof_page_index = 0;
     uint8_t _gsof_max_page_index = 0;

@@ -62,7 +62,7 @@ bool AP_GPS_NMEA::read(void)
         last_RAWDATA_request_ms = now - (2*RAWDATA_request_interval_ms);
     }
     if (enable_BD922_mode && !_rawdata_requested && ((now - last_RAWDATA_request_ms) > RAWDATA_request_interval_ms)) {
-        // RAWDATA request
+        // RAWDATA request (GETRAW)
         port->write((uint8_t)0x02); // start of request
         port->write((uint8_t)0x00);
         port->write((uint8_t)0x56);
@@ -78,6 +78,19 @@ bool AP_GPS_NMEA::read(void)
         // have been waiting too long for a RAWDATA response, 
         // therefore initiate a new request by resetting the flag to false
         _rawdata_requested = false;
+    }
+
+    static uint32_t last_GETOPT_request_ms = 0;
+    if (request_subscription_info && ((now - last_GETOPT_request_ms) > 10000)) {
+        // RETOPT request (GETOPT)
+        port->write((uint8_t)0x02); // start of request
+        port->write((uint8_t)0x00);
+        port->write((uint8_t)0x4a);
+        port->write((uint8_t)0x01);
+        port->write((uint8_t)0x02);
+        port->write((uint8_t)0x4d); // checksum (excludes start & end byte)
+        port->write((uint8_t)0x03); // end of request
+        last_GETOPT_request_ms = now;
     }
 
     numc = port->available();
@@ -376,6 +389,73 @@ bool AP_GPS_NMEA::_decode(char c)
                     longitude = longitude;
                     altitude = altitude;
                 }
+            } else if ((_sentence_type == _GPS_SENTENCE_RETOPT) && (computed_checksum == checksum)) {
+                //
+                // RETOPT (Report Packet 4Bh) Page 2
+                // link: https://receiverhelp.trimble.com/oem-gnss/icd-pkt-response4Bh-retopt.html
+                //
+                // Byte     Item                    Type            Description                                 Msg. no. in code
+                // ------------------------------------------------------------------------------------------------------------
+                // 85-86	Extended Receiver ID	2 (short)		Receiver ID (which may exceed 255)          1
+                // 77-78	CP-RTX Start		    2 (short)		CenterPoint RTX start day                   2 - 
+                // 64-65	CP-RTX Expiration	    2 (short)		CenterPoint RTX expiration day              3
+                // 87-88	FP-RTX Start		    2 (short)		FieldPoint RTX start day                    4 - 
+                // 89-90	FP-RTX Expiration	    2 (short)		FieldPoint RTX expiration day               5
+                // 91-92	RP-RTX Start		    2 (short)		RangePoint RTX start day                    6 - 
+                // 93-94	RP-RTX Expiration	    2 (short)		RangePoint RTX expiration day               7
+                // 95-96	VP-RTX Start		    2 (short)		ViewPoint RTX start day                     8 - 
+                // 97-98	VP-RTX Expiration	    2 (short)		ViewPoint RTX expiration day                9
+                //
+                // Note: Days are calculated as 'GPS days' from '6 Jan 1980'
+                //       0 or 0xFFFF = no subscription
+                //
+                const uint8_t OPT_msg_contents = 13;
+                const uint8_t OPT_msg_byte_start[OPT_msg_contents]  = {85, 77, 64, 87, 89, 91, 93, 95, 97}; // start byte location of each message in RETOPT sentence
+                const uint8_t OPT_msg_byte_length[OPT_msg_contents] = {2,  2,  2,  2,  2,  2,  2,  2,  2};  // length of each message in RETOPT sentence
+
+                uint8_t msg_num = 2; // CP-RTX Start
+                snprintf(rtx_type, sizeof(rtx_type), "CenterPoint");
+                while (msg_num > 0) {
+                    uint16_t temp = 0;
+                    for (uint8_t k = 0; k < OPT_msg_byte_length[msg_num-1]; k++) {
+                        temp = (temp << 8u) | Packet_message_bytes[OPT_msg_byte_start[msg_num-1]+k];
+                    }
+
+                    if (temp == 0x0000 || temp == 0xFFFF) {
+                        switch (msg_num)
+                        {
+                            case 2:
+                                msg_num = 4; // FP-RTX Start
+                                snprintf(rtx_type, sizeof(rtx_type), "FieldPoint");
+                                break;
+                            case 4:
+                                msg_num = 6; // RP-RTX Start
+                                snprintf(rtx_type, sizeof(rtx_type), "RangePoint");
+                                break;
+                            case 6:
+                                msg_num = 8; // VP-RTX Start
+                                snprintf(rtx_type, sizeof(rtx_type), "ViewPoint");
+                                break;
+                            case 8:
+                            default:
+                                msg_num = 0;
+                                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "RTX Subscription info unavailable");
+                                break;
+                        }
+                    } else {
+                        rtx_start_date = temp;
+                        msg_num += 1;
+                        for (uint8_t k = 0; k < OPT_msg_byte_length[msg_num-1]; k++) {
+                            rtx_expiry_date = (rtx_expiry_date << 8u) | Packet_message_bytes[OPT_msg_byte_start[msg_num-1]+k];
+                        }
+                        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%s RTX  Remaining = %u days (%u)", rtx_type, rtx_expiry_date - rtx_start_date, rtx_start_date);
+                        break;
+                    }
+                }
+
+                // checksum matches
+                checksum_matched = true;
+                request_subscription_info = false;
             } else if ((_sentence_type == _GPS_SENTENCE_TYPE_GSOF) && (computed_checksum == checksum)) {
                 uint16_t process_byte = 7; // 0-based index
 
@@ -570,16 +650,19 @@ bool AP_GPS_NMEA::_decode(char c)
             case 0:
                 _data_looks_like_rawdata = c == (uint8_t)0x02;
                 _data_looks_like_gsof = _data_looks_like_rawdata;
+                _data_looks_like_retopt = _data_looks_like_rawdata;
                 computed_checksum = 0;
                 break;
             case 1:
                 // because sometimes GPS reply status comes as 0x28, and sometimes as 0x08; therefore, ignoring this
                 // _data_looks_like_rawdata = true;
                 // _data_looks_like_gsof = true;
+                // _data_looks_like_retopt = true;
                 break;
             case 2:
                 _data_looks_like_rawdata = _data_looks_like_rawdata && c == (uint8_t)0x57;
                 _data_looks_like_gsof = _data_looks_like_gsof && c == (uint8_t)0x40;
+                _data_looks_like_retopt = _data_looks_like_retopt && c == (uint8_t)0x4b;
                 break;
             case 3:
                 _packet_message_length = (uint8_t)c;
@@ -589,6 +672,7 @@ bool AP_GPS_NMEA::_decode(char c)
                     _gsof_transmission_num = (uint8_t)c;
                 } else {
                     _data_looks_like_rawdata = _data_looks_like_rawdata && c == (uint8_t)0x07;
+                    _data_looks_like_retopt = _data_looks_like_retopt && c == (uint8_t)0x5c;
                 }
                 break;
             case 5:
@@ -600,9 +684,10 @@ bool AP_GPS_NMEA::_decode(char c)
             default:
                 _data_looks_like_rawdata = false;
                 _data_looks_like_gsof = false;
+                _data_looks_like_retopt = false;
                 break;
         }
-        if (_data_looks_like_rawdata || _data_looks_like_gsof) {
+        if (_data_looks_like_rawdata || _data_looks_like_gsof || _data_looks_like_retopt) {
             if (byte_number != 0) {
                 computed_checksum += (uint8_t)c;
             }
@@ -611,13 +696,16 @@ bool AP_GPS_NMEA::_decode(char c)
                 _term_offset = 0;
                 _have_gps_vel = false;
                 _sentence_type = _GPS_SENTENCE_RAWDATA;
+            } else if (_data_looks_like_retopt && byte_number == 4) {
+                _term_offset = 0;
+                _sentence_type = _GPS_SENTENCE_RETOPT;
             } else if (_data_looks_like_gsof && byte_number == 6) {
                 _term_offset = 2;
                 _sentence_type = _GPS_SENTENCE_TYPE_GSOF;
             }
             byte_number++;
 
-            if (_sentence_type == _GPS_SENTENCE_RAWDATA || _sentence_type == _GPS_SENTENCE_TYPE_GSOF) {
+            if (_sentence_type == _GPS_SENTENCE_RAWDATA || _sentence_type == _GPS_SENTENCE_TYPE_GSOF || _sentence_type == _GPS_SENTENCE_RETOPT) {
                 _term_number = 0;
                 _parity = 0;
                 _is_checksum_term = false;
