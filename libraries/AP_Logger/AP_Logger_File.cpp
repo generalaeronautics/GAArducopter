@@ -1154,8 +1154,8 @@ uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
     while (log_no > 0) {
         uint16_t log_num = log_no--;
 
-        // looking for the recurrency of the requested mission_id only in the last 50 files
-        if (iter_num++ > 50) {
+        // looking for the recurrency of the requested mission_id only in the last 30 files
+        if (iter_num++ > 30) {
             break; 
         }
 
@@ -1483,38 +1483,41 @@ bool AP_Logger_File::logging_failed() const
         }
     }
 
-    static uint8_t counter[3];
+    static uint8_t counter[4];
     const uint8_t counter_limit = 200;
     if (!_initialised) {
         if (++counter[0] > counter_limit) {
-            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: not initialised");
+            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: not initialised %s", last_io_operation);
         }
         return true;
     }
     counter[0] = 0;
     if (recent_open_error()) {
         if (++counter[1] > counter_limit) {
-        GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: open error");
+            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: open error %s", last_io_operation);
         }
         return true;
     }
     counter[1] = 0;
     if (!io_thread_alive()) {
-        // No heartbeat in a second.  IO thread is dead?! Very Not
-        // Good.
+        // No heartbeat in a second.  IO thread is dead?! Very Not Good.
         if ((tnow_ms - _io_timer_heartbeat) >= 20000) {
             // Print IO thread is dead only after 20 seconds of inactivity
-            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: IO thread dead");
+            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: IO thread dead %s", last_io_operation);
         }
-        return true;
-    }
-    if (_last_write_failed) {
         if (++counter[2] > counter_limit) {
-        GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: write failed");
+            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: IO thread dead (%u) %s", (uint8_t)((tnow_ms - _io_timer_heartbeat)/1000), last_io_operation);
         }
         return true;
     }
     counter[2] = 0;
+    if (_last_write_failed) {
+        if (++counter[3] > counter_limit) {
+            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: write failed %s", last_io_operation);
+        }
+        return true;
+    }
+    counter[3] = 0;
 
     return false;
 }
