@@ -118,9 +118,9 @@ bool AP_GPS_NMEA::_decode(char c)
     {
     static uint16_t byte_number = 0;
     static uint8_t computed_checksum = 0;
-    static uint16_t dropped_msgs_count[2] = {0};
-    if (_sentence_type == _GPS_SENTENCE_RAWDATA || _sentence_type == _GPS_SENTENCE_TYPE_GSOF) {
-        uint8_t ref_id = (_sentence_type == _GPS_SENTENCE_RAWDATA) ? 0 : 1;
+    static uint16_t dropped_msgs_count[3] = {0};
+    static uint8_t ref_id = 0;
+    if (_sentence_type == _GPS_SENTENCE_RAWDATA || _sentence_type == _GPS_SENTENCE_TYPE_GSOF || _sentence_type == _GPS_SENTENCE_RETOPT) {
 
         _term_offset++;
         if (_term_offset < _packet_message_length) {
@@ -612,14 +612,14 @@ bool AP_GPS_NMEA::_decode(char c)
                 uint8_t nibble_high = 0;
                 uint8_t nibble_low  = 0;
                 if (!hex_to_uint8(_term[0], nibble_high) || !hex_to_uint8(_term[1], nibble_low)) {
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "RAWDATA/GSOF process error");
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "ROG process error");
                     dropped_msgs_count[ref_id]++;
                     return false;
                 }
                 _parity = (nibble_high << 4u) | nibble_low;
                 valid_sentence = _term_complete();
             } else {
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "RAWDATA/GSOF checksum error");
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "ROG checksum error");
                 dropped_msgs_count[ref_id]++;
             }
 
@@ -631,7 +631,7 @@ bool AP_GPS_NMEA::_decode(char c)
         } else if (_term_offset > _packet_message_length+1) {
             // abort RAWDATA/GSOF processing
             // because, sentence length has gone beyond the defined length and still End of Transmission byte (0x03) is yet to be received
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "RAWDATA/GSOF length error");
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "ROG length error %u - %u %u", ref_id, _term_offset, _packet_message_length);
             dropped_msgs_count[ref_id]++;
             if (_sentence_type == _GPS_SENTENCE_RAWDATA) {
                 _rawdata_requested = false;
@@ -640,7 +640,7 @@ bool AP_GPS_NMEA::_decode(char c)
         }
 
         if (dropped_msgs_count[ref_id]%5 == 1) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%u - %u messages dropped", _sentence_type, dropped_msgs_count[ref_id]);
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%u - %u messages dropped", ref_id, dropped_msgs_count[ref_id]);
         }
         return valid_sentence;
 
@@ -696,12 +696,15 @@ bool AP_GPS_NMEA::_decode(char c)
                 _term_offset = 0;
                 _have_gps_vel = false;
                 _sentence_type = _GPS_SENTENCE_RAWDATA;
+                ref_id = 1;
             } else if (_data_looks_like_retopt && byte_number == 4) {
                 _term_offset = 0;
                 _sentence_type = _GPS_SENTENCE_RETOPT;
+                ref_id = 2;
             } else if (_data_looks_like_gsof && byte_number == 6) {
                 _term_offset = 2;
                 _sentence_type = _GPS_SENTENCE_TYPE_GSOF;
+                ref_id = 3;
             }
             byte_number++;
 
