@@ -141,9 +141,7 @@ public:
     uint8_t pos_augment_type;                                  // BD992 - RAWDATA position augmentation type
     uint8_t pos_process_type;                                  // BD992 - RAWDATA position processing type
     int8_t constellation_status[8];                            // Constellation fix status   (order: GPS, GLONASS, Galileo, BeiDou, QZSS, unassigned, unassigned, unassigned)
-    uint16_t rtx_start_date;                                   // RTX subscription start day (wrt 6 Jan 1980)
-    uint16_t rtx_expiry_date;                                  // RTX subscription end day (wrt 6 Jan 1980)
-    char rtx_type[15] = "";                                    // RTX subscription type
+    char rtx_string[60] = "";                                  // RTX subscription type and other info string
 
     // GSOF data available
     bool gsof_msg_num[300] = {false};                          // The GSOF_msg_num index get set as True when a particular GSOF message is available

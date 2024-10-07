@@ -45,7 +45,6 @@ extern const AP_HAL::HAL& hal;
 //
 #define DIGIT_TO_VAL(_x)        (_x - '0')
 #define hexdigit(x) ((x)>9?'A'+((x)-10):'0'+(x))
-#define ENABLE_PBN_MESSAGE false
 
 bool AP_GPS_NMEA::read(void)
 {
@@ -81,7 +80,7 @@ bool AP_GPS_NMEA::read(void)
     }
 
     static uint32_t last_GETOPT_request_ms = 0;
-    if (request_subscription_info && ((now - last_GETOPT_request_ms) > 10000)) {
+    if (request_subscription_info && ((now - last_GETOPT_request_ms) > 180000) && now < 900000) {
         // RETOPT request (GETOPT)
         port->write((uint8_t)0x02); // start of request
         port->write((uint8_t)0x00);
@@ -116,11 +115,22 @@ bool AP_GPS_NMEA::_decode(char c)
     // Checking for RAWDATA type 29 message
     ////////////////////////////////////////////////////////////////////////////////////////////////////
     {
+    // static uint8_t byte_number_ss = 0;
+    // static uint8_t Packet_message_bytes_ss[10];
+    // Packet_message_bytes_ss[byte_number_ss++] = c;
+    // if (byte_number_ss == 8) {
+    //     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%x %x %x %x %x %x %x %x", 
+    //                     Packet_message_bytes_ss[0], Packet_message_bytes_ss[1], Packet_message_bytes_ss[2], Packet_message_bytes_ss[3],
+    //                     Packet_message_bytes_ss[4], Packet_message_bytes_ss[5], Packet_message_bytes_ss[6], Packet_message_bytes_ss[7]);
+    //     byte_number_ss = 0;
+    // }
+
     static uint16_t byte_number = 0;
     static uint8_t computed_checksum = 0;
-    static uint16_t dropped_msgs_count[3] = {0};
+    static uint8_t dropped_msgs_count[5] = {0};
     static uint8_t ref_id = 0;
-    if (_sentence_type == _GPS_SENTENCE_RAWDATA || _sentence_type == _GPS_SENTENCE_TYPE_GSOF || _sentence_type == _GPS_SENTENCE_RETOPT) {
+    if (_sentence_type == _GPS_SENTENCE_RAWDATA || _sentence_type == _GPS_SENTENCE_TYPE_GSOF || 
+        _sentence_type == _GPS_SENTENCE_RETOPT || _sentence_type == _GPS_SENTENCE_TYPE_SKIPIT) {
 
         _term_offset++;
         if (_term_offset < _packet_message_length) {
@@ -397,13 +407,13 @@ bool AP_GPS_NMEA::_decode(char c)
                 // Byte     Item                    Type            Description                                 Msg. no. in code
                 // ------------------------------------------------------------------------------------------------------------
                 // 85-86	Extended Receiver ID	2 (short)		Receiver ID (which may exceed 255)          1
-                // 77-78	CP-RTX Start		    2 (short)		CenterPoint RTX start day                   2 - 
+                // 77-78	CP-RTX Start		    2 (short)		CenterPoint RTX start day                   2
                 // 64-65	CP-RTX Expiration	    2 (short)		CenterPoint RTX expiration day              3
-                // 87-88	FP-RTX Start		    2 (short)		FieldPoint RTX start day                    4 - 
+                // 87-88	FP-RTX Start		    2 (short)		FieldPoint RTX start day                    4
                 // 89-90	FP-RTX Expiration	    2 (short)		FieldPoint RTX expiration day               5
-                // 91-92	RP-RTX Start		    2 (short)		RangePoint RTX start day                    6 - 
+                // 91-92	RP-RTX Start		    2 (short)		RangePoint RTX start day                    6
                 // 93-94	RP-RTX Expiration	    2 (short)		RangePoint RTX expiration day               7
-                // 95-96	VP-RTX Start		    2 (short)		ViewPoint RTX start day                     8 - 
+                // 95-96	VP-RTX Start		    2 (short)		ViewPoint RTX start day                     8
                 // 97-98	VP-RTX Expiration	    2 (short)		ViewPoint RTX expiration day                9
                 //
                 // Note: Days are calculated as 'GPS days' from '6 Jan 1980'
@@ -439,19 +449,25 @@ bool AP_GPS_NMEA::_decode(char c)
                             case 8:
                             default:
                                 msg_num = 0;
-                                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "RTX Subscription info unavailable");
+                                snprintf(rtx_string, sizeof(rtx_string), "RTX Subscription info unavailable");
                                 break;
                         }
                     } else {
                         rtx_start_date = temp;
+                        rtx_expiry_date = 0;
                         msg_num += 1;
                         for (uint8_t k = 0; k < OPT_msg_byte_length[msg_num-1]; k++) {
                             rtx_expiry_date = (rtx_expiry_date << 8u) | Packet_message_bytes[OPT_msg_byte_start[msg_num-1]+k];
                         }
-                        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%s RTX  Remaining = %u days (%u)", rtx_type, rtx_expiry_date - rtx_start_date, rtx_start_date);
+                        uint8_t ref_day = 06;
+                        uint8_t ref_mon = 01;
+                        uint16_t ref_year = 1980;
+                        get_date_from(ref_day, ref_mon, ref_year, rtx_expiry_date);
+                        snprintf(rtx_string, sizeof(rtx_string), "%s RTX  expiry date = %04u/%02u/%02u", rtx_type, ref_year, ref_mon, ref_day);
                         break;
                     }
                 }
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%s", rtx_string);
 
                 // checksum matches
                 checksum_matched = true;
@@ -545,6 +561,7 @@ bool AP_GPS_NMEA::_decode(char c)
 
                         case 15: // Receiver serial number -----------------------------------------
                             {
+                            request_subscription_info = true;
                             uint8_t msg_num = 0;
                             uint64_t temp = 0;
 
@@ -600,6 +617,11 @@ bool AP_GPS_NMEA::_decode(char c)
 
                 // checksum matches
                 checksum_matched = true;
+            } else if (_sentence_type == _GPS_SENTENCE_TYPE_SKIPIT) {
+                // Not handled
+
+                // And, forcing a checksum match also
+                checksum_matched = true;
             }
 
             if (checksum_matched) {
@@ -614,10 +636,10 @@ bool AP_GPS_NMEA::_decode(char c)
                 if (!hex_to_uint8(_term[0], nibble_high) || !hex_to_uint8(_term[1], nibble_low)) {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "ROG process error");
                     dropped_msgs_count[ref_id]++;
-                    return false;
+                } else {
+                    _parity = (nibble_high << 4u) | nibble_low;
+                    valid_sentence = _term_complete();                    
                 }
-                _parity = (nibble_high << 4u) | nibble_low;
-                valid_sentence = _term_complete();
             } else {
                 GCS_SEND_TEXT(MAV_SEVERITY_INFO, "ROG checksum error");
                 dropped_msgs_count[ref_id]++;
@@ -632,6 +654,7 @@ bool AP_GPS_NMEA::_decode(char c)
             // abort RAWDATA/GSOF processing
             // because, sentence length has gone beyond the defined length and still End of Transmission byte (0x03) is yet to be received
             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "ROG length error %u - %u %u", ref_id, _term_offset, _packet_message_length);
+
             dropped_msgs_count[ref_id]++;
             if (_sentence_type == _GPS_SENTENCE_RAWDATA) {
                 _rawdata_requested = false;
@@ -639,9 +662,12 @@ bool AP_GPS_NMEA::_decode(char c)
             _sentence_type = _GPS_SENTENCE_OTHER;
         }
 
-        if (dropped_msgs_count[ref_id]%5 == 1) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%u - %u messages dropped", ref_id, dropped_msgs_count[ref_id]);
-        }
+        if (_sentence_type == _GPS_SENTENCE_OTHER) {
+            byte_number = 0;
+            if (dropped_msgs_count[ref_id]%5 == 1) {
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%u - %u messages dropped", ref_id, dropped_msgs_count[ref_id]);
+            }
+        }       
         return valid_sentence;
 
     } else {
@@ -654,10 +680,10 @@ bool AP_GPS_NMEA::_decode(char c)
                 computed_checksum = 0;
                 break;
             case 1:
-                // because sometimes GPS reply status comes as 0x28, and sometimes as 0x08; therefore, ignoring this
-                // _data_looks_like_rawdata = true;
-                // _data_looks_like_gsof = true;
-                // _data_looks_like_retopt = true;
+                // because sometimes GPS reply status comes as 0xA8, 0x28, and sometimes as 0x08; therefore, taking only the last 4 bits
+                _data_looks_like_rawdata = _data_looks_like_rawdata && (c & 0x0F) == (uint8_t)0x08;
+                _data_looks_like_gsof = _data_looks_like_rawdata;
+                _data_looks_like_retopt = _data_looks_like_rawdata;
                 break;
             case 2:
                 _data_looks_like_rawdata = _data_looks_like_rawdata && c == (uint8_t)0x57;
@@ -672,6 +698,7 @@ bool AP_GPS_NMEA::_decode(char c)
                     _gsof_transmission_num = (uint8_t)c;
                 } else {
                     _data_looks_like_rawdata = _data_looks_like_rawdata && c == (uint8_t)0x07;
+                    _data_needs_be_skipped = _data_looks_like_rawdata && c == (uint8_t)0x0c;
                     _data_looks_like_retopt = _data_looks_like_retopt && c == (uint8_t)0x5c;
                 }
                 break;
@@ -687,7 +714,7 @@ bool AP_GPS_NMEA::_decode(char c)
                 _data_looks_like_retopt = false;
                 break;
         }
-        if (_data_looks_like_rawdata || _data_looks_like_gsof || _data_looks_like_retopt) {
+        if (_data_looks_like_rawdata || _data_looks_like_gsof || _data_looks_like_retopt || _data_needs_be_skipped) {
             if (byte_number != 0) {
                 computed_checksum += (uint8_t)c;
             }
@@ -705,10 +732,15 @@ bool AP_GPS_NMEA::_decode(char c)
                 _term_offset = 2;
                 _sentence_type = _GPS_SENTENCE_TYPE_GSOF;
                 ref_id = 3;
+            } else if (_data_needs_be_skipped) {
+                _term_offset = 0;
+                _sentence_type = _GPS_SENTENCE_TYPE_SKIPIT;
+                ref_id = 0;
             }
-            byte_number++;
+            Packet_message_bytes[byte_number++] = c;
 
-            if (_sentence_type == _GPS_SENTENCE_RAWDATA || _sentence_type == _GPS_SENTENCE_TYPE_GSOF || _sentence_type == _GPS_SENTENCE_RETOPT) {
+            if (_sentence_type == _GPS_SENTENCE_RAWDATA || _sentence_type == _GPS_SENTENCE_TYPE_GSOF || 
+                _sentence_type == _GPS_SENTENCE_RETOPT || _sentence_type == _GPS_SENTENCE_TYPE_SKIPIT) {
                 _term_number = 0;
                 _parity = 0;
                 _is_checksum_term = false;
@@ -725,100 +757,6 @@ bool AP_GPS_NMEA::_decode(char c)
     }
     ////////////////////////////////////////////////////////////////////////////////////////////////////
 
-#if ENABLE_PBN_MESSAGE
-    // PBN (an NMEA-like message) processing
-    ////////////////////////////////////////////////////////////////////////////////////////////////////
-    if (c != '$' && _sentence_type == _GPS_SENTENCE_PBN) { // if not a new sentence and if it is a PBN sentence
-        const uint8_t PBN_msg_contents = 12;
-        const uint8_t PBN_msg_byte_total = 56;
-        const uint8_t PBN_msg_byte_start[PBN_msg_contents]  = {0, 4, 8, 16, 24, 32, 36, 40, 44, 48, 52, 54};  // start byte location of each message in PBN sentence
-        const uint8_t PBN_msg_byte_length[PBN_msg_contents] = {4, 4, 8,  8,  8,  4,  4,  4,  4,  4,  2,  2}; // length of each message in PBN sentence
-        static unsigned char PBN_message_bytes[60];
-
-        if ((c == '\r' || c == '\n') && _sentence_done) {
-            PBN_message_bytes[_term_offset++] = 0;
-            return false;
-        }
-
-        PBN_message_bytes[_term_offset++] = c;
-        if (_term_offset == PBN_msg_byte_total) {
-            uint8_t msg_num = 0;
-            uint16_t checksum = 0, computed_checksum = 0;
-            uint32_t gpsmsec = 0, temp = 0;
-            float navXdot = 0, navYdot = 0, navZdot = 0;
-
-            msg_num = 1; // Milliseconds of the GPS week
-            for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
-                gpsmsec = (gpsmsec << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k];
-            }
-
-            msg_num = 7; // Velocity in ECEF-X (m/s)
-            temp = 0;
-            for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k]);
-            }
-            navXdot = *((float*)&temp);
-
-            msg_num = 8; // Velocity in ECEF-Y (m/s)
-            temp = 0;
-            for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k]);
-            }
-            navYdot = *((float*)&temp);
-
-            msg_num = 9; // Velocity in ECEF-Z (m/s)
-            temp = 0;
-            for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
-                temp = ((temp << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k]);
-            }
-            navZdot = *((float*)&temp);
-
-            msg_num = 12; // The checksum term
-            for (uint8_t k = 0; k < PBN_msg_byte_length[msg_num-1]; k++) {
-                checksum = (checksum << 8u) | PBN_message_bytes[PBN_msg_byte_start[msg_num-1]+k];
-            }
-
-            for (uint8_t k = 0; k < PBN_msg_byte_total-2; k=k+2) {
-                computed_checksum = computed_checksum + (PBN_message_bytes[k] << 8u | PBN_message_bytes[k+1]);
-            }
-
-            static uint16_t dropped_pbn_msg_count = 0;
-            if (computed_checksum == checksum) {
-                // checksum matches
-                dropped_pbn_msg_count = 0;
-                _have_gps_vel = true;
-                double Latitude = state.location.lat/1e7/180*M_PI;
-                double Longitude = state.location.lng/1e7/180*M_PI;
-
-                _vel_x = navXdot*(-sinf(Latitude))*(cosf(Longitude)) + navYdot*(-sinf(Latitude))*(sinf(Longitude)) + navZdot*(cosf(Latitude));     // ECEF-XYZ to North velocity
-                _vel_y = navXdot*(-sinf(Longitude)) + navYdot*(cosf(Longitude));                                                                   // ECEF-XYZ to East velocity
-                _vel_z = -1*(navXdot*(cosf(Latitude))*(cosf(Longitude)) + navYdot*(cosf(Latitude))*(sinf(Longitude)) + navZdot*(sinf(Latitude)));  // ECEF-XYZ to Down velocity
-
-                // modifying to comply with _term_complete() function runs
-                _is_checksum_term = true;
-                _term[0] = '0'; 
-                _term[1] = '0';
-                uint8_t nibble_high = 0;
-                uint8_t nibble_low  = 0;
-                if (!hex_to_uint8(_term[0], nibble_high) || !hex_to_uint8(_term[1], nibble_low)) {
-                    return false;
-                }
-                _parity = (nibble_high << 4u) | nibble_low;
-
-                valid_sentence = _term_complete();
-            } else {
-                dropped_pbn_msg_count++;
-                if (dropped_pbn_msg_count%10 == 5) {
-                    _have_gps_vel = false;
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%i PBN messages dropped", dropped_pbn_msg_count);
-                }
-            }
-            return valid_sentence;
-        }
-        return valid_sentence; 
-    }
-    ////////////////////////////////////////////////////////////////////////////////////////////////////    
-#endif
 
     switch (c) {
     case ',': // term terminators
@@ -1248,9 +1186,7 @@ bool AP_GPS_NMEA::_term_complete()
                     // HDT sentence.
                     state.gps_yaw_configured = true;
                     break;
-#if ENABLE_PBN_MESSAGE
                 case _GPS_SENTENCE_PBN:
-#endif
                 case _GPS_SENTENCE_RAWDATA:
                 case _GPS_SENTENCE_VEL:
                 case _GPS_SENTENCE_KSXT:
@@ -1781,4 +1717,43 @@ void AP_GPS_NMEA::gsof_decode(uint8_t pos, uint8_t length, double &out)
         out = temp;
     }
     return;
+}
+
+// Function to add elapsed days to the given date
+void AP_GPS_NMEA::get_date_from(uint8_t &day, uint8_t &month, uint16_t &year, int elapsedDays) {
+    while (elapsedDays > 0) {
+        uint8_t daysInCurrentMonth = daysInMonth(month, year);
+        if (elapsedDays + day <= daysInCurrentMonth) {
+            day += elapsedDays;
+            break;
+        } else {
+            elapsedDays -= (daysInCurrentMonth - day + 1);
+            day = 1;
+            if (month == 12) {
+                month = 1;
+                year++;
+            } else {
+                month++;
+            }
+        }
+    }
+}
+
+// Function to get the number of days in a month for a given year
+uint8_t AP_GPS_NMEA::daysInMonth(uint8_t month, uint16_t year) {
+    switch(month) {
+        case 1: case 3: case 5: case 7: case 8: case 10: case 12:
+            return 31;
+        case 4: case 6: case 9: case 11:
+            return 30;
+        case 2:
+            return isLeapYear(year) ? 29 : 28;
+        default:
+            return 0;
+    }
+}
+
+// Function to check if a year is a leap year
+bool AP_GPS_NMEA::isLeapYear(int year) {
+    return (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
 }
