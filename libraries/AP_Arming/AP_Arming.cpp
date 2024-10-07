@@ -133,6 +133,13 @@ const AP_Param::GroupInfo AP_Arming::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("CHECK_RTX",        9,     AP_Arming,  checks_gps_status,       0),
 
+    // @Param: BOOT_WAIT
+    // @DisplayName: Arm Checks to wait for specified time (in seconds) since boot-up
+    // @Description: Checks the system time prior to arming motor. This arming checks verifies whether the specified amount of time is elapsed since boot-up before arming the vehicle.
+    // @Values: <=0:Disabled, >0:Enabled, Min = 0, Max = 900seconds
+    // @User: Advanced
+    AP_GROUPINFO("BOOT_WAIT",        10,     AP_Arming,  bootup_wait_time_sec,       0),
+
     AP_GROUPEND
 };
 
@@ -520,7 +527,7 @@ bool AP_Arming::gps_checks(bool report)
 
             // Minimum duration required to be in the required GNSS status
             uint32_t status_minimum_duration_req_ms = 180000; // 3 minutes
-            uint32_t rtx_minimum_boot_duration_req_ms = 480000; // 8 minutes (actually is 7.5 minutes, but added 30 sec for the GPS driver to initialise after boot-up)
+            uint32_t minimum_boot_duration_req_ms = MAX(0, MIN(bootup_wait_time_sec, 900))*1000;
             uint32_t wait_time_ms = 0;
 
             switch (checks_gps_status) {
@@ -530,11 +537,11 @@ bool AP_Arming::gps_checks(bool report)
                     break;
                 case AP_GPS::GPS_OK_FIX_3D_DGPS: // for GPS status 4
                     status_minimum_duration_req_ms = 120000; // 2 minutes
-                    wait_time_ms = MAX(0, (int32_t)(status_minimum_duration_req_ms - elapsed_time_ms));
+                    wait_time_ms = MAX(0, MAX((int32_t)(minimum_boot_duration_req_ms - now_ms), (int32_t)(status_minimum_duration_req_ms - elapsed_time_ms)));
                     break;
                 default: // for GPS status 5 and 6
                     status_minimum_duration_req_ms = 180000; // 3 minutes
-                    wait_time_ms = MAX(0, MAX((int32_t)(rtx_minimum_boot_duration_req_ms - now_ms), (int32_t)(status_minimum_duration_req_ms - elapsed_time_ms)));
+                    wait_time_ms = MAX(0, MAX((int32_t)(minimum_boot_duration_req_ms - now_ms), (int32_t)(status_minimum_duration_req_ms - elapsed_time_ms)));
                     break;
             }
 
