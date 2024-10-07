@@ -202,7 +202,8 @@ public:
         uint32_t rtk_accuracy;             ///< Current estimate of 3D baseline accuracy (receiver dependent, typical 0 to 9999)
         int32_t  rtk_iar_num_hypotheses;   ///< Current number of integer ambiguity hypotheses
 
-        char board_serial_num[60] = "";   /// GNSS Board's serial number
+        char board_serial_num[60] = "";    /// GNSS Board's serial number
+        char gnss_xinfo[60] = "";          /// GNSS subscription type and other info string
     };
 
     /// Startup initialisation.
@@ -435,6 +436,14 @@ public:
         return state[instance].board_serial_num;
     }
     
+    const char *rtx_subs() const {
+        return state[primary_instance].gnss_xinfo;
+    }
+
+    const char *rtx_subs(uint8_t instance) const {
+        return state[instance].gnss_xinfo;
+    }
+
     // the expected lag (in seconds) in the position and velocity readings from the gps
     // return true if the GPS hardware configuration is known or the lag parameter has been set manually
     bool get_lag(uint8_t instance, float &lag_sec) const;

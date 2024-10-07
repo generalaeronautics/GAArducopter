@@ -2336,17 +2336,20 @@ void AP_GPS::write_GNSS_stats(void)
                             );
                     }
                     if (drivers[i]->enable_rawinfo_logging) {
-                        AP::logger().Write( "GPX", "TimeUS, I, CLKoffset, CLKdrift, Motion, Sats, SatsInSolution", // getting this info from RAWDATA enhanced type 29
-                            "s#-----",
-                            "F------",
-                            "QBffbbb",
+                        AP::logger().Write( "GPX", "TimeUS, I, CLKoffset, CLKdrift, Motion, Sats, SatsInSolution, Lat, Lng, Alt", // getting this info from RAWDATA enhanced type 29
+                            "s#-----ddm",
+                            "F---------",
+                            "QBffbbbfff",
                             AP_HAL::micros64(),
                             i,
                             drivers[i]->clock_offset,
                             drivers[i]->clock_drift,
                             drivers[i]->motion_state,
                             drivers[i]->sats_num_tracked,
-                            drivers[i]->sats_num_used_in_solution
+                            drivers[i]->sats_num_used_in_solution,
+                            (float)drivers[i]->r_latitude,
+                            (float)drivers[i]->r_longitude,
+                            (float)drivers[i]->r_altitude
                             );
                     }
                     last_gnss_stats_check = time_ms;

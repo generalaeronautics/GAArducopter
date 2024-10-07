@@ -135,13 +135,15 @@ public:
     float std_dev_pos_error;                                   // Position error Std. Dev. value
     float clock_drift;                                         // Receiver Clock drift
     float clock_offset;                                        // Receiver Clock offset
+    double r_latitude;                                         // latitude data in RAWDATA message
+    double r_longitude;                                        // longitude data in RAWDATA message
+    double r_altitude;                                         // altitude data in RAWDATA message (meters)
     uint8_t sats_num_used_in_solution;                         // Number of satellites used in the solution
     uint8_t sats_num_tracked;                                  // Number of satellites actually tracked
     uint8_t motion_state;                                      // Receiver Motion State
     uint8_t pos_augment_type;                                  // BD992 - RAWDATA position augmentation type
     uint8_t pos_process_type;                                  // BD992 - RAWDATA position processing type
     int8_t constellation_status[8];                            // Constellation fix status   (order: GPS, GLONASS, Galileo, BeiDou, QZSS, unassigned, unassigned, unassigned)
-    char rtx_string[60] = "";                                  // RTX subscription type and other info string
 
     // GSOF data available
     bool gsof_msg_num[300] = {false};                          // The GSOF_msg_num index get set as True when a particular GSOF message is available

@@ -80,7 +80,7 @@ bool AP_GPS_NMEA::read(void)
     }
 
     static uint32_t last_GETOPT_request_ms = 0;
-    if (request_subscription_info && ((now - last_GETOPT_request_ms) > 180000) && now < 900000) {
+    if (request_subscription_info && ((now - last_GETOPT_request_ms) > 180000) && now < 540000) {
         // RETOPT request (GETOPT)
         port->write((uint8_t)0x02); // start of request
         port->write((uint8_t)0x00);
@@ -179,7 +179,7 @@ bool AP_GPS_NMEA::_decode(char c)
                 uint16_t week_num = 0;
                 uint32_t gpsmsec = 0;
                 uint64_t temp = 0;
-                double temp_val = 0.0f, latitude = 0.0f, longitude = 0.0f, altitude = 0.0f, north_vel = 0.0f, east_vel = 0.0f, up_vel = 0.0f;
+                double temp_val = 0.0f, north_vel = 0.0f, east_vel = 0.0f, up_vel = 0.0f;
 
                 msg_num = 1; // Week number
                 for (uint8_t k = 0; k < RAW_msg_byte_length[msg_num-1]; k++) {
@@ -222,7 +222,7 @@ bool AP_GPS_NMEA::_decode(char c)
                 if (temp_val > pow(2,int_bits-1)) {
                     temp_val = temp_val - pow(2,int_bits);
                 }
-                latitude = temp_val;
+                r_latitude = temp_val;
 
                 msg_num = 8; // Longitude
                 temp = 0;
@@ -235,7 +235,7 @@ bool AP_GPS_NMEA::_decode(char c)
                 if (temp_val > pow(2,int_bits-1)) {
                     temp_val = temp_val - pow(2,int_bits);
                 }
-                longitude = temp_val;
+                r_longitude = temp_val;
 
                 msg_num = 9; // Altitude
                 temp = 0;
@@ -248,7 +248,7 @@ bool AP_GPS_NMEA::_decode(char c)
                 if (temp_val > pow(2,int_bits-1)) {
                     temp_val = temp_val - pow(2,int_bits);
                 }
-                altitude = temp_val;
+                r_altitude = temp_val;
 
                 msg_num = 10; // North velocity
                 temp = 0;
@@ -393,12 +393,6 @@ bool AP_GPS_NMEA::_decode(char c)
                 _vel_x = north_vel;  // North velocity
                 _vel_y = east_vel;   // East velocity
                 _vel_z = -1*up_vel;  // Down velocity
-
-                if (false) { // this 'if' part is to avoid "variables are not used" compiler error
-                    latitude = latitude;
-                    longitude = longitude;
-                    altitude = altitude;
-                }
             } else if ((_sentence_type == _GPS_SENTENCE_RETOPT) && (computed_checksum == checksum)) {
                 //
                 // RETOPT (Report Packet 4Bh) Page 2
@@ -449,7 +443,7 @@ bool AP_GPS_NMEA::_decode(char c)
                             case 8:
                             default:
                                 msg_num = 0;
-                                snprintf(rtx_string, sizeof(rtx_string), "RTX Subscription info unavailable");
+                                snprintf(state.gnss_xinfo, sizeof(state.gnss_xinfo), "RTX Subscription info unavailable");
                                 break;
                         }
                     } else {
@@ -463,11 +457,10 @@ bool AP_GPS_NMEA::_decode(char c)
                         uint8_t ref_mon = 01;
                         uint16_t ref_year = 1980;
                         get_date_from(ref_day, ref_mon, ref_year, rtx_expiry_date);
-                        snprintf(rtx_string, sizeof(rtx_string), "%s RTX  expiry date = %04u/%02u/%02u", rtx_type, ref_year, ref_mon, ref_day);
+                        snprintf(state.gnss_xinfo, sizeof(state.gnss_xinfo), "%s RTX  expiry date = %04u/%02u/%02u", rtx_type, ref_year, ref_mon, ref_day);
                         break;
                     }
                 }
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%s", rtx_string);
 
                 // checksum matches
                 checksum_matched = true;

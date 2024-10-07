@@ -1423,6 +1423,10 @@ void AP_Logger_File::io_timer(void)
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS Sno.: Unknown");
                 }
 
+                if (strlen(AP::gps().rtx_subs(0)) != 0) { // checking only for GNSS first instance
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%s", AP::gps().rtx_subs(0));
+                }
+
                 gcs().request_cc_for((char*)"CC_VERSION");
                 hal.scheduler->delay(250);
                 gcs().request_cc_for((char*)"DRONE_ID");
