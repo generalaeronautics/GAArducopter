@@ -1381,7 +1381,7 @@ void AP_Logger_File::io_timer(void)
     //  - custom_log_name is the mission_id
     //  - request for CC_VERSION, the reply message/value will automatically be displayed
     const uint8_t  display_every_n_seconds = 10;
-    const uint8_t  display_n_times = 2;
+    const uint8_t  display_n_times = 1;
 
     // format date_time string, Date & Time of log in UTC
     char dtstring[25];
@@ -1484,6 +1484,9 @@ bool AP_Logger_File::logging_failed() const
             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS Sno.: %s", AP::gps().board_serial_num(0));
         } else {
             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS Sno.: Unknown");
+        }
+        if (strlen(AP::gps().rtx_subs(0)) != 0) { // checking only for GNSS first instance
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%s", AP::gps().rtx_subs(0));
         }
     }
 
