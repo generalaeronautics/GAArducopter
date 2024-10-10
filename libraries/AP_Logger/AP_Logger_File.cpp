@@ -1418,9 +1418,9 @@ void AP_Logger_File::io_timer(void)
                 }
 
                 if (strlen(AP::gps().board_serial_num(0)) != 0) { // checking only for GNSS first instance
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS Sno.: %s", AP::gps().board_serial_num(0));
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS: %s", AP::gps().board_serial_num(0));
                 } else {
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS Sno.: Unknown");
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS: Unknown");
                 }
 
                 if (strlen(AP::gps().rtx_subs(0)) != 0) { // checking only for GNSS first instance
@@ -1481,9 +1481,9 @@ bool AP_Logger_File::logging_failed() const
             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "SDCard status unknown");
         }
         if (strlen(AP::gps().board_serial_num(0)) != 0) { // checking only for GNSS first instance
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS Sno.: %s", AP::gps().board_serial_num(0));
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS: %s", AP::gps().board_serial_num(0));
         } else {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS Sno.: Unknown");
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS: Unknown");
         }
         if (strlen(AP::gps().rtx_subs(0)) != 0) { // checking only for GNSS first instance
             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%s", AP::gps().rtx_subs(0));
