@@ -526,21 +526,15 @@ bool AP_Arming::gps_checks(bool report)
             uint32_t elapsed_time_ms = now_ms - status_attained_time_ms;
 
             // Minimum duration required to be in the required GNSS status
-            uint32_t status_minimum_duration_req_ms = 180000; // 3 minutes
+            uint32_t status_minimum_duration_req_ms = 60000; // 1 minute
             uint32_t minimum_boot_duration_req_ms = MAX(0, MIN(bootup_wait_time_sec, 900))*1000;
             uint32_t wait_time_ms = 0;
 
             switch (checks_gps_status) {
                 case AP_GPS::GPS_OK_FIX_3D: // for GPS status 3
-                    status_minimum_duration_req_ms = 60000; // 1 minute
                     wait_time_ms = MAX(0, (int32_t)(status_minimum_duration_req_ms - elapsed_time_ms));
                     break;
-                case AP_GPS::GPS_OK_FIX_3D_DGPS: // for GPS status 4
-                    status_minimum_duration_req_ms = 120000; // 2 minutes
-                    wait_time_ms = MAX(0, MAX((int32_t)(minimum_boot_duration_req_ms - now_ms), (int32_t)(status_minimum_duration_req_ms - elapsed_time_ms)));
-                    break;
-                default: // for GPS status 5 and 6
-                    status_minimum_duration_req_ms = 180000; // 3 minutes
+                default: // for GPS status 4, 5 and 6
                     wait_time_ms = MAX(0, MAX((int32_t)(minimum_boot_duration_req_ms - now_ms), (int32_t)(status_minimum_duration_req_ms - elapsed_time_ms)));
                     break;
             }
