@@ -158,7 +158,7 @@ void Copter::read_rangefinder(void)
         } else {
             // glitch handling.  rangefinder readings more than RANGEFINDER_GLITCH_ALT_CM from the last good reading
             // are considered a glitch and glitch_count becomes non-zero
-            // glitches clear after RANGEFINDER_GLITCH_NUM_SAMPLES samples in a row.
+            // glitches clear after rangefinder_glitch_num_samples samples in a row.
             // glitch_cleared_ms is set so surface tracking (or other consumers) can trigger a target reset
             const int32_t glitch_cm = rf_state.alt_cm - rf_state.alt_cm_glitch_protected;
             if (glitch_cm >= RANGEFINDER_GLITCH_ALT_CM) {
@@ -173,7 +173,10 @@ void Copter::read_rangefinder(void)
         if (abs(rf_state.glitch_count) != 0) {
             rf_state.alt_cm_filt.reset(rf_state.alt_cm_glitch_protected);
         }
-        if (abs(rf_state.glitch_count) >= RANGEFINDER_GLITCH_NUM_SAMPLES) {
+        
+        // Since this (function) runs at 20Hz, num. of samples is computed using frequency and time
+        const uint8_t rangefinder_glitch_num_samples = ceil(copter.g2.rfnd_glitch_max_time * 20);
+        if (abs(rf_state.glitch_count) >= rangefinder_glitch_num_samples) {
             // clear glitch and record time so consumers (i.e. surface tracking) can reset their target altitudes
             rf_state.glitch_count = 0;
             rf_state.alt_cm_glitch_protected = rf_state.alt_cm;

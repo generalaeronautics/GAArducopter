@@ -1249,6 +1249,14 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     AP_GROUPINFO("MOT_MISALGN_YI", 11, ParametersG2, mot_misalign_yI, 0.06),
 
+    // @Param: RFND_GLITCH_TIME
+    // @DisplayName: The maximum duration of the glitch for the primary Terrain tracking rangefinder (in seconds)
+    // @Description: Specify the maximum duration for which the glitch will persist for in the primary Terrain tracking rangefinder (in seconds)
+    // @Range: 0 3
+    // @Increment: 0.01
+    // @User: Advanced
+    AP_GROUPINFO("RFND_GLITCH_TIME", 12, ParametersG2, rfnd_glitch_max_time, 0.15),
+
     AP_GROUPEND
 };
 
