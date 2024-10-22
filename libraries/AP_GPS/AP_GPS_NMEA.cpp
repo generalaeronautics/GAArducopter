@@ -1244,10 +1244,13 @@ bool AP_GPS_NMEA::_term_complete()
                             state.have_gps_yaw = true;
                             state.gps_yaw_configured = true;
                             _last_Heading_ms = now;
-                            _last_yaw_changed_ms = now;
                             _have_gps_yaw = false;
                         } else if (g_calculation_mode < 3) { // calcmode should require (status) persistence to validate the Heading value
                             _last_bad_yaw_calc = now;
+                        }
+                        if (!is_equal(state.gps_yaw,_last_gps_yaw)) {
+                            // heading has changed since last GSOF-27 message
+                            _last_yaw_changed_ms = now;
                         }
                     }
                     break;
