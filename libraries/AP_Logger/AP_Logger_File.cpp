@@ -147,10 +147,18 @@ void AP_Logger_File::periodic_1Hz()
         if (io_thread_warning_decimation_counter == 0 && _initialised) {
             // we don't print this error unless we did initialise. When _initialised is set to true
             // we register the IO timer callback
-            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "AP_Logger: stuck thread (%s) %0.1fs", last_io_operation, ((float)(AP_HAL::millis() - _io_timer_heartbeat))/1000.0f);
+            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: stuck thread (%s) %0.1fs", last_io_operation, ((float)(AP_HAL::millis() - _io_timer_heartbeat))/1000.0f);
         }
         if (io_thread_warning_decimation_counter++ > 30) {
             io_thread_warning_decimation_counter = 0;
+        }
+    }
+
+    if (logging_enabled() && !WritesOK() && (AP_HAL::millis() - _last_write_ms > 10000)) {
+        not_writing_warning_counter++;
+        if (not_writing_warning_counter % 15 == 0) {
+            // notify every 15 seconds, if file write did not happen for the past 10 seconds
+            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: data not getting logged");
         }
     }
 }
@@ -1154,8 +1162,8 @@ uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
     while (log_no > 0) {
         uint16_t log_num = log_no--;
 
-        // looking for the recurrency of the requested mission_id only in the last 30 files
-        if (iter_num++ > 30) {
+        // looking for the recurrency of the requested mission_id only in the last 10 files
+        if (iter_num++ > 10) {
             break; 
         }
 
@@ -1166,8 +1174,10 @@ uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
         }
 
         if (fname != nullptr) {
+            last_io_operation = "mis_id_file_exists";
             if (file_exists(fname)) {
                 EXPECT_DELAY_MS(3000);
+                last_io_operation = "mis_id_load_file";
                 FileData *fd = AP::FS().load_file(fname);
                 if (fd != nullptr) {
                     const char *contents = (const char *)fd->data;
@@ -1398,7 +1408,6 @@ void AP_Logger_File::io_timer(void)
             if (count%(display_every_n_seconds*10) == 0) {
                 if (custom_log_name != nullptr && _file_rename_status == 3) {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "MID = %s", custom_log_name);
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "MST = %s", mission_string);
                 } else {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "No MISSION_ID");
                 }
@@ -1418,9 +1427,9 @@ void AP_Logger_File::io_timer(void)
                 }
 
                 if (strlen(AP::gps().board_serial_num(0)) != 0) { // checking only for GNSS first instance
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS Sno.: %s", AP::gps().board_serial_num(0));
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS: %s", AP::gps().board_serial_num(0));
                 } else {
-                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS Sno.: Unknown");
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS: Unknown");
                 }
 
                 if (strlen(AP::gps().rtx_subs(0)) != 0) { // checking only for GNSS first instance
@@ -1481,9 +1490,9 @@ bool AP_Logger_File::logging_failed() const
             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "SDCard status unknown");
         }
         if (strlen(AP::gps().board_serial_num(0)) != 0) { // checking only for GNSS first instance
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS Sno.: %s", AP::gps().board_serial_num(0));
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS: %s", AP::gps().board_serial_num(0));
         } else {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS Sno.: Unknown");
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS: Unknown");
         }
         if (strlen(AP::gps().rtx_subs(0)) != 0) { // checking only for GNSS first instance
             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%s", AP::gps().rtx_subs(0));

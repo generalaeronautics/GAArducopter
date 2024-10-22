@@ -124,6 +124,7 @@ bool ModeGuided::do_user_takeoff_start(float takeoff_alt_cm)
 
     if (!wp_nav->set_wp_destination_loc(target_loc)) {
         // failure to set destination can only be because of missing terrain data
+        gcs().send_text(MAV_SEVERITY_WARNING,"Command failed: Missing Terrain Data");
         AP::logger().Write_Error(LogErrorSubsystem::NAVIGATION, LogErrorCode::FAILED_TO_SET_DESTINATION);
         // failure is propagated to GCS with NAK
         return false;
@@ -318,6 +319,7 @@ bool ModeGuided::set_destination(const Vector3f& destination, bool use_yaw, floa
     // reject destination if outside the fence
     const Location dest_loc(destination, terrain_alt ? Location::AltFrame::ABOVE_TERRAIN : Location::AltFrame::ABOVE_ORIGIN);
     if (!copter.fence.check_destination_within_fence(dest_loc)) {
+        gcs().send_text(MAV_SEVERITY_WARNING,"Command failed: Destination is outside Fence");
         AP::logger().Write_Error(LogErrorSubsystem::NAVIGATION, LogErrorCode::DEST_OUTSIDE_FENCE);
         // failure is propagated to GCS with NAK
         return false;
@@ -410,6 +412,7 @@ bool ModeGuided::set_destination(const Location& dest_loc, bool use_yaw, float y
     // reject destination outside the fence.
     // Note: there is a danger that a target specified as a terrain altitude might not be checked if the conversion to alt-above-home fails
     if (!copter.fence.check_destination_within_fence(dest_loc)) {
+        gcs().send_text(MAV_SEVERITY_WARNING,"Command failed: Destination is outside Fence");
         AP::logger().Write_Error(LogErrorSubsystem::NAVIGATION, LogErrorCode::DEST_OUTSIDE_FENCE);
         // failure is propagated to GCS with NAK
         return false;
@@ -424,6 +427,7 @@ bool ModeGuided::set_destination(const Location& dest_loc, bool use_yaw, float y
 
         if (!wp_nav->set_wp_destination_loc(dest_loc)) {
             // failure to set destination can only be because of missing terrain data
+            gcs().send_text(MAV_SEVERITY_WARNING,"Command failed: Missing Terrain Data");
             AP::logger().Write_Error(LogErrorSubsystem::NAVIGATION, LogErrorCode::FAILED_TO_SET_DESTINATION);
             // failure is propagated to GCS with NAK
             return false;
@@ -461,6 +465,7 @@ bool ModeGuided::set_destination(const Location& dest_loc, bool use_yaw, float y
         if (!wp_nav->get_terrain_offset(origin_terr_offset)) {
             // if we don't have terrain altitude then stop
             init(true);
+            gcs().send_text(MAV_SEVERITY_WARNING,"Failed: Missing Terrain Data");
             return false;
         }
         // convert origin to alt-above-terrain if necessary
@@ -552,6 +557,7 @@ bool ModeGuided::set_destination_posvelaccel(const Vector3f& destination, const 
     // reject destination if outside the fence
     const Location dest_loc(destination, Location::AltFrame::ABOVE_ORIGIN);
     if (!copter.fence.check_destination_within_fence(dest_loc)) {
+        gcs().send_text(MAV_SEVERITY_WARNING,"Command failed: Destination is outside Fence");
         AP::logger().Write_Error(LogErrorSubsystem::NAVIGATION, LogErrorCode::DEST_OUTSIDE_FENCE);
         // failure is propagated to GCS with NAK
         return false;

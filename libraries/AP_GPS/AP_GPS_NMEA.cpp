@@ -131,6 +131,9 @@ bool AP_GPS_NMEA::_decode(char c)
     static uint8_t ref_id = 0;
     if (_sentence_type == _GPS_SENTENCE_RAWDATA || _sentence_type == _GPS_SENTENCE_TYPE_GSOF || 
         _sentence_type == _GPS_SENTENCE_RETOPT || _sentence_type == _GPS_SENTENCE_TYPE_SKIPIT) {
+        if (!_serial_no_updated && !_model_no_updated) {
+            snprintf(state.board_serial_num, sizeof(state.board_serial_num), "BD992");
+        }
 
         _term_offset++;
         if (_term_offset < _packet_message_length) {
@@ -554,6 +557,7 @@ bool AP_GPS_NMEA::_decode(char c)
 
                         case 15: // Receiver serial number -----------------------------------------
                             {
+                            _serial_no[0] = '\0'; // emptying the char arrays
                             request_subscription_info = true;
                             uint8_t msg_num = 0;
                             uint64_t temp = 0;
@@ -564,7 +568,7 @@ bool AP_GPS_NMEA::_decode(char c)
 
                             msg_num = 1; // Serial number
                             gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], temp);
-                            hal.util->snprintf(_string_data, sizeof(_string_data), "%u", temp);
+                            hal.util->snprintf(_serial_no, sizeof(_serial_no), "%u", temp);
                             }
                             break;
 
@@ -1219,13 +1223,17 @@ bool AP_GPS_NMEA::_term_complete()
                     }    
                     break;
                 case _GPS_SENTENCE_YBM:
-                    if (strlen(_string_data) > 0) {
-                        memcpy(state.board_serial_num, _string_data, sizeof(_string_data));
-                     }
+                    if (strlen(_serial_no) > 0) {
+                        snprintf(state.board_serial_num, sizeof(state.board_serial_num), "K827-%s", _serial_no);
+                        _serial_no_updated = true;
+                        _model_no_updated = true;
+                    }
                     break;
                 case _GPS_SENTENCE_TYPE_GSOF:
-                    if (gsof_msg_num[15] && strlen(_string_data) > 0) {
-                        memcpy(state.board_serial_num, _string_data, sizeof(_string_data));
+                    if (gsof_msg_num[15] && strlen(_serial_no) > 0) {
+                        snprintf(state.board_serial_num, sizeof(state.board_serial_num), "BD992-%s", _serial_no);
+                        _serial_no_updated = true;
+                        _model_no_updated = true;
                     }
                     if (gsof_msg_num[27] && (enable_BD922_mode == 1)) {
                         if ((wrap_360((float)g_heading) >= 0) && (g_calculation_mode == 3) && (now - _last_bad_yaw_calc > 5000) && ((g_attitude_flag & 0x04) == 4)) {
@@ -1236,8 +1244,11 @@ bool AP_GPS_NMEA::_term_complete()
                             state.have_gps_yaw = true;
                             state.gps_yaw_configured = true;
                             _last_Heading_ms = now;
-                            _last_yaw_changed_ms = now;
                             _have_gps_yaw = false;
+                            if (!is_equal(state.gps_yaw,_last_gps_yaw)) {
+                                // heading has changed since last GSOF-27 message
+                                _last_yaw_changed_ms = now;
+                            }
                         } else if (g_calculation_mode < 3) { // calcmode should require (status) persistence to validate the Heading value
                             _last_bad_yaw_calc = now;
                         }
@@ -1333,9 +1344,15 @@ bool AP_GPS_NMEA::_term_complete()
             _gps_data_good = true;
             _sentence_type = _GPS_SENTENCE_KSXT;
             vel_multiplier = 1000.0f/3600.0f;   // km/h to m/s
+            if (!_serial_no_updated && !_model_no_updated) {
+                snprintf(state.board_serial_num, sizeof(state.board_serial_num), "K827");
+            }
         } else if (strcmp(term_type, "YBM") == 0) {
             _gps_data_good = true;
             _sentence_type = _GPS_SENTENCE_YBM;
+            if (!_serial_no_updated && !_model_no_updated) {
+                snprintf(state.board_serial_num, sizeof(state.board_serial_num), "K827");
+            }
         } else {
             _sentence_type = _GPS_SENTENCE_OTHER;
         }
@@ -1352,6 +1369,9 @@ bool AP_GPS_NMEA::_term_complete()
         if (strcmp(term_type, "VEL") == 0) {
             _sentence_type = _GPS_SENTENCE_VEL;
             vel_multiplier = 1.0f;              // already in m/s
+            if (!_serial_no_updated && !_model_no_updated) {
+                snprintf(state.board_serial_num, sizeof(state.board_serial_num), "MBTwo");
+            }
         } else if (strcmp(term_type, "PBN") == 0) {
             _sentence_type = _GPS_SENTENCE_PBN;
         } else {
@@ -1402,8 +1422,9 @@ bool AP_GPS_NMEA::_term_complete()
         // Board Serial no. and Antenna status
         //
         case _GPS_SENTENCE_YBM + 1: // K827 board Serial number
+            _serial_no[0] = '\0'; // emptying the char arrays
             if (strlen(_term) > 0) {
-                memcpy(_string_data, _term, sizeof(_term));
+                memcpy(_serial_no, _term, sizeof(_term));
             }
             break;
 

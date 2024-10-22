@@ -228,7 +228,9 @@ private:
     uint32_t _last_pos_changed_ms = 0;
     uint32_t _last_gps_status_as_five_ms = 0;
 
-    char _string_data[60] = "";
+    char _serial_no[52] = "";
+    bool _model_no_updated = false;
+    bool _serial_no_updated = false;
 
     /// @name	Init strings
     ///			In ::init, an attempt is made to configure the GPS

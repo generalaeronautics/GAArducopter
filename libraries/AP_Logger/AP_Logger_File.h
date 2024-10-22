@@ -99,6 +99,7 @@ private:
     uint32_t _io_timer_heartbeat;
     bool io_thread_alive() const;
     uint8_t io_thread_warning_decimation_counter;
+    uint8_t not_writing_warning_counter;
 
     // do we have a recent open error?
     bool recent_open_error(void) const;
