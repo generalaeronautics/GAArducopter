@@ -1227,8 +1227,8 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
 
     // @Param: LOG_FILES_LIM
     // @DisplayName: Whether to enable the Log Rotation code, and if enabled what is max number of logs to keep
-    // @Description: Whether to enable the Log Rotation code, and if enabled what is max number of logs to keep. (-1: Disable; Min:10; Max:90)
-    // @Range: 10 90 (-1: Disable)
+    // @Description: Whether to enable the Log Rotation code, and if enabled what is max number of logs to keep. (-1: Disable; Min:30; Max:150)
+    // @Range: 30 150 (-1: Disable)
     // @Increment: 1
     // @User: Advanced    
     AP_GROUPINFO("LOG_FILES_LIM", 9, ParametersG2, log_rotation_num, -1),
