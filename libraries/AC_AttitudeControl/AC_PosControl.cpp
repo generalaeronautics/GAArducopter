@@ -299,6 +299,14 @@ const AP_Param::GroupInfo AC_PosControl::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("_ACCEL_XY", 12, AC_PosControl, _psc_accel_max_xy_cmss, POSCONTROL_ACCEL_XY),
 
+    // @Param: _ZOFF_K
+    // @DisplayName: Terrain correction multiplier
+    // @Description: Terrain correction multiplier to improve the terrain tracking performance
+    // @Range: 1 10
+    // @Increment: 0.1
+    // @User: Advanced
+    AP_GROUPINFO("_ZOFF_K", 13, AC_PosControl, _zoff_gain, 1),
+
     AP_GROUPEND
 };
 
@@ -970,11 +978,17 @@ void AC_PosControl::update_pos_offset_z(float pos_offset_z)
     _pos_offset_z = p_offset_z;
 
     // input shape the terrain offset
+    if (_zoff_gain < 1.0f) {
+        _zoff_gain = 1.0f;
+    }
+    if (_zoff_gain > 10.0f) {
+        _zoff_gain = 10.0f;
+    }
     shape_pos_vel_accel(pos_offset_z, 0.0f, 0.0f,
         _pos_offset_z, _vel_offset_z, _accel_offset_z,
         get_max_speed_down_cms(), get_max_speed_up_cms(),
         -get_max_accel_z_cmss(), get_max_accel_z_cmss(),
-        _jerk_max_z_cmsss, _dt, false);
+        _jerk_max_z_cmsss*_zoff_gain, _dt, false);
 }
 
 // is_active_z - returns true if the z position controller has been run in the previous 5 loop times
