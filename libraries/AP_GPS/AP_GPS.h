@@ -169,6 +169,7 @@ public:
         float ground_course;                ///< ground course in degrees
         float gps_yaw;                      ///< GPS derived yaw information, if available (degrees)
         uint32_t gps_yaw_time_ms;           ///< timestamp of last GPS yaw reading
+        bool ekf_heading_initialized;       ///< EKF has initialized heading
         bool  gps_yaw_configured;           ///< GPS is configured to provide yaw
         uint16_t hdop;                      ///< horizontal dilution of precision in cm
         uint16_t vdop;                      ///< vertical dilution of precision in cm
@@ -338,6 +339,8 @@ public:
     bool gps_yaw_deg(float &yaw_deg, float &accuracy_deg, uint32_t &time_ms) const {
         return gps_yaw_deg(primary_instance, yaw_deg, accuracy_deg, time_ms);
     }
+
+    void set_ekf_init_status(uint8_t instance, bool init_status);
 
     // number of locked satellites
     uint8_t num_sats(uint8_t instance) const {

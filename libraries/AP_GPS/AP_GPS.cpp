@@ -417,8 +417,8 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
 
     // @Param: _BD992_MSG_EN
     // @DisplayName: Enable BD992 GPS type messages
-    // @Description: When set, i.e. _enable_bd992_messages > 0, allows RAWDATA request and response processing
-    // @Values: 0:Disabled, 1:Enabled
+    // @Description: When set, i.e. _enable_bd992_messages > 0, allows RAWDATA request and other BD992-specific responses processing
+    // @Values: 0:BD992 messages disabled (so uses only HDT); 1:BD992 messages enabled & only HDT is used; 2:BD992 messages enabled & GSOF-ATT until EKF initialization, after that only HDT; 3:BD992 messages enabled & only GSOF-ATT is used
     // @User: Advanced
     AP_GROUPINFO("_BD992_MSG_EN", 37, AP_GPS, _enable_bd992_messages, 0),
 
@@ -2104,6 +2104,25 @@ bool AP_GPS::gps_yaw_deg(uint8_t instance, float &yaw_deg, float &accuracy_deg, 
     return true;
 }
 
+/*
+  set that EKF is initialized with GPS based yaw
+ */
+void AP_GPS::set_ekf_init_status(uint8_t instance, bool init_status)
+{
+#if GPS_MAX_RECEIVERS > 1
+    if (instance < GPS_MAX_RECEIVERS &&
+        _type[instance] == GPS_TYPE_UBLOX_RTK_BASE &&
+        _type[instance^1] == GPS_TYPE_UBLOX_RTK_ROVER) {
+        // return the yaw from the rover
+        instance ^= 1;
+    }
+#endif
+    if (!have_gps_yaw(instance)) {
+        return;
+    }
+    state[instance].ekf_heading_initialized = init_status;
+}
+
 // is GPS heading OK/valid ?
 bool AP_GPS::is_yaw_valid(uint8_t instance) const
 {
@@ -2182,7 +2201,7 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning)
 
                     if (drivers[i]->timeout_dur_ms >= drivers[i]->fs_msg_timeout_dur_ms) {
                         drivers[i]->timeout_dur_ms = constrain_float(drivers[i]->fs_msg_timeout_dur_ms/1000-10, 0.5, 10)*1000;
-                        GCS_SEND_TEXT(MAV_SEVERITY_INFO,"param: GPS_MSG_TIMEOUT >= GPS_MSG_TMOUT_FS, constrained GPS_MSG_TIMEOUT = %ums",(uint16_t)drivers[i]->timeout_dur_ms);
+                        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "param: GPS_MSG_TIMEOUT >= GPS_MSG_TMOUT_FS, constrained GPS_MSG_TIMEOUT = %ums", (uint16_t)drivers[i]->timeout_dur_ms);
                     }
                 } else {
                     // If GPS_MSG_TMOUT_FS = 0, then disabling GPS-message-timeout failsafe
@@ -2195,12 +2214,12 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning)
 
                 if (drivers[i]->enable_timeout_checks != enable_warning) {
                     drivers[i]->enable_timeout_checks = enable_warning;
-                    drivers[i]->enable_timeout_checks ? GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Enabled status/NMEA-msg timeout checks",i+1) : GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Disabled status/NMEA-msg timeout checks",i+1);
+                    drivers[i]->enable_timeout_checks ? GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Enabled status/NMEA-msg timeout checks", i+1) : GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Disabled status/NMEA-msg timeout checks", i+1);
                 }
 
                 if (drivers[i]->enable_timeout_failsafe != enable_failsafe) {
                     drivers[i]->enable_timeout_failsafe = enable_failsafe;
-                    drivers[i]->enable_timeout_failsafe ? GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Enabled status/NMEA-msg timeout failsafes",i+1) : GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GPS %i: Disabled status/NMEA-msg timeout failsafes",i+1);
+                    drivers[i]->enable_timeout_failsafe ? GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Enabled status/NMEA-msg timeout failsafes", i+1) : GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Disabled status/NMEA-msg timeout failsafes", i+1);
                 }
                 
                 if (drivers[i]->enable_BD922_mode != _enable_bd992_messages) {
@@ -2336,10 +2355,10 @@ void AP_GPS::write_GNSS_stats(void)
                             );
                     }
                     if (drivers[i]->enable_rawinfo_logging) {
-                        AP::logger().Write( "GPX", "TimeUS, I, CLKoffset, CLKdrift, Motion, Sats, SatsInSolution, Lat, Lng, Alt", // getting this info from RAWDATA enhanced type 29
-                            "s#-----ddm",
-                            "F---------",
-                            "QBffbbbfff",
+                        AP::logger().Write( "GPX", "TimeUS, I, CLKoffset, CLKdrift, Motion, Sats, SatsInSolution, Lat, Lng, Alt, HDT", // getting this info from RAWDATA enhanced type 29 & other messages
+                            "s#-----ddmd",
+                            "F----------",
+                            "QBffbbbffff",
                             AP_HAL::micros64(),
                             i,
                             drivers[i]->clock_offset,
@@ -2349,7 +2368,8 @@ void AP_GPS::write_GNSS_stats(void)
                             drivers[i]->sats_num_used_in_solution,
                             (float)drivers[i]->r_latitude,
                             (float)drivers[i]->r_longitude,
-                            (float)drivers[i]->r_altitude
+                            (float)drivers[i]->r_altitude,
+                            drivers[i]->hdt_heading
                             );
                     }
                     last_gnss_stats_check = time_ms;
