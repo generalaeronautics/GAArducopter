@@ -568,7 +568,7 @@ public:
     bool gps_data_status(uint8_t instance, size_t buflen, char * buffer) const;
 
     // Query GNSS satellites and accuracy status
-    void write_GNSS_stats(void);
+    void write_GNSS_stats(uint8_t instance);
 
     uint32_t gps_raw_lognum[GPS_MAX_RECEIVERS];
 
@@ -657,7 +657,7 @@ private:
     // which ports are locked
     uint8_t locked_ports;
 
-    uint32_t last_gnss_stats_check;
+    uint32_t last_gnss_stats_check[GPS_MAX_RECEIVERS];
 
     // state of auto-detection process, per instance
     struct detect_state {

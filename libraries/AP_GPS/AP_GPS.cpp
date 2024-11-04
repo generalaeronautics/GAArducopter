@@ -2040,10 +2040,10 @@ void AP_GPS::Write_GPS(uint8_t i)
     };
     AP::logger().WriteBlock(&pkt2, sizeof(pkt2));
 
-    AP::logger().Write( "GPD", "TimeUS, I, OrigLat, OrigLng, OrigAlt, delLat, delLng, delAlt",
-                        "s#DUmDUm",
-                        "F-GGBGGB",
-                        "QBLLeLLe",
+    AP::logger().Write( "GPD", "TimeUS, I, OrigLat, OrigLng, OrigAlt, delLat, delLng, delAlt, HDT",
+                        "s#DUmDUmd",
+                        "F-GGBGGB-",
+                        "QBLLeLLef",
                         time_us,
                         i,
                         (int32_t)loc.orig_lat,
@@ -2051,7 +2051,8 @@ void AP_GPS::Write_GPS(uint8_t i)
                         (int32_t)loc.orig_alt,
                         (int32_t)loc.delta_lat,
                         (int32_t)loc.delta_lng,
-                        (int32_t)loc.delta_alt
+                        (int32_t)loc.delta_alt,
+                        drivers[i]->hdt_heading
                         );
 
     AP::logger().Write( "GPV", "TimeUS, I, VelNE, VelN, VelE, VelD",
@@ -2066,7 +2067,7 @@ void AP_GPS::Write_GPS(uint8_t i)
                         vel.z
                         );
 
-    write_GNSS_stats();
+    write_GNSS_stats(i);
 }
 
 /*
@@ -2277,104 +2278,102 @@ uint8_t AP_GPS::gps_failsafe_status(void) const
 }
 
 // check GNSS satellites and accuracy status
-void AP_GPS::write_GNSS_stats(void)
+void AP_GPS::write_GNSS_stats(uint8_t instance)
 {
     uint64_t time_ms = AP_HAL::millis();
+    if (drivers[instance] == nullptr) {
+        return;
+    }
 
-    for (uint8_t i=0; i<num_instances; i++) {
-        if (drivers[i] != nullptr) {
-            bool logging_required = drivers[i]->enable_rawinfo_logging  || drivers[i]->enable_posstatus_logging || 
-                                    drivers[i]->gsof_msg_num[8] || drivers[i]->gsof_msg_num[27];
+    uint8_t i = instance;
+    bool logging_required = drivers[i]->enable_rawinfo_logging  || drivers[i]->enable_posstatus_logging || 
+                            drivers[i]->gsof_msg_num[8] || drivers[i]->gsof_msg_num[27];
 
-            if (logging_required) {
-                if (drivers[i]->gsof_msg_num[8]) {
-                    AP::logger().Write( "GSVE", "TimeUS, I, VelFlag, VelNE, COG, VelD", // getting this info from GSOF message number 08
-                        "s#-ndn",
-                        "F-----",
-                        "QBBfff",
-                        AP_HAL::micros64(),
-                        i,
-                        drivers[i]->g_velocity_flag,
-                        drivers[i]->g_horizontal_vel,
-                        drivers[i]->g_ground_course,
-                        drivers[i]->g_vertical_vel
-                        );
-                }
-                if (drivers[i]->gsof_msg_num[27]) {
-                    AP::logger().Write( "GSAT", "TimeUS, I, Flag, SatsUse, CalcMode, Yaw, AntRng, YawVar, AntVar", // getting this info from GSOF message number 27
-                        "s#---dmdm",
-                        "F--------",
-                        "QBBBBffff",
-                        AP_HAL::micros64(),
-                        i,
-                        drivers[i]->g_attitude_flag,
-                        drivers[i]->g_attitude_num_of_sats_used,
-                        drivers[i]->g_calculation_mode,
-                        (float)drivers[i]->g_heading,
-                        (float)drivers[i]->g_antennae_range,
-                        drivers[i]->g_yaw_variance,
-                        drivers[i]->g_antennae_range_variance
-                        );
-                }
-                
-                if (time_ms - last_gnss_stats_check >= 2000) {
-                    if (drivers[i]->enable_posstatus_logging) {
-                        AP::logger().Write( "GPI", "TimeUS, I, LatE, LngE, AltE, YawE, GP, GL, GA, BE, QZ, U1, U2", // getting this info from NMEA GNS & GST messages
-                            "s#mmmd-------",
-                            "F------------",
-                            "QBffffbbbbbbb",
-                            AP_HAL::micros64(),
-                            i,
-                            drivers[i]->latitude_error,
-                            drivers[i]->longitude_error,
-                            drivers[i]->altitude_error,
-                            drivers[i]->heading_error,
-                            drivers[i]->constellation_status[0],
-                            drivers[i]->constellation_status[1],
-                            drivers[i]->constellation_status[2],
-                            drivers[i]->constellation_status[3],
-                            drivers[i]->constellation_status[4],
-                            drivers[i]->constellation_status[5],
-                            drivers[i]->constellation_status[6]
-                            );
-                    }
-                    if (drivers[i]->enable_rawinfo_logging) {
-                        AP::logger().Write( "GPE", "TimeUS, I, NE, EE, UE, RMSE, StdDevE, PAT, PPT", // getting this info from RAWDATA enhanced type 29
-                            "s#mmmmmmm",
-                            "F--------",
-                            "QBfffffbb",
-                            AP_HAL::micros64(),
-                            i,
-                            drivers[i]->north_pos_error,
-                            drivers[i]->east_pos_error,
-                            drivers[i]->up_pos_error,
-                            drivers[i]->rms_pos_error,
-                            drivers[i]->std_dev_pos_error,
-                            drivers[i]->pos_augment_type,
-                            drivers[i]->pos_process_type
-                            );
-                    }
-                    if (drivers[i]->enable_rawinfo_logging) {
-                        AP::logger().Write( "GPX", "TimeUS, I, CLKoffset, CLKdrift, Motion, Sats, SatsInSolution, Lat, Lng, Alt, HDT", // getting this info from RAWDATA enhanced type 29 & other messages
-                            "s#-----ddmd",
-                            "F----------",
-                            "QBffbbbffff",
-                            AP_HAL::micros64(),
-                            i,
-                            drivers[i]->clock_offset,
-                            drivers[i]->clock_drift,
-                            drivers[i]->motion_state,
-                            drivers[i]->sats_num_tracked,
-                            drivers[i]->sats_num_used_in_solution,
-                            (float)drivers[i]->r_latitude,
-                            (float)drivers[i]->r_longitude,
-                            (float)drivers[i]->r_altitude,
-                            drivers[i]->hdt_heading
-                            );
-                    }
-                    last_gnss_stats_check = time_ms;
-                }
+    if (logging_required) {
+        if (drivers[i]->gsof_msg_num[8]) {
+            AP::logger().Write( "GSVE", "TimeUS, I, VelFlag, VelNE, COG, VelD", // getting this info from GSOF message number 08
+                "s#-ndn",
+                "F-----",
+                "QBBfff",
+                AP_HAL::micros64(),
+                i,
+                drivers[i]->g_velocity_flag,
+                drivers[i]->g_horizontal_vel,
+                drivers[i]->g_ground_course,
+                drivers[i]->g_vertical_vel
+                );
+        }
+        if (drivers[i]->gsof_msg_num[27]) {
+            AP::logger().Write( "GSAT", "TimeUS, I, Flag, SatsUse, CalcMode, Yaw, AntRng, YawVar, AntVar", // getting this info from GSOF message number 27
+                "s#---dmdm",
+                "F--------",
+                "QBBBBffff",
+                AP_HAL::micros64(),
+                i,
+                drivers[i]->g_attitude_flag,
+                drivers[i]->g_attitude_num_of_sats_used,
+                drivers[i]->g_calculation_mode,
+                (float)drivers[i]->g_heading,
+                (float)drivers[i]->g_antennae_range,
+                drivers[i]->g_yaw_variance,
+                drivers[i]->g_antennae_range_variance
+                );
+        }
+        
+        if (time_ms - last_gnss_stats_check[i] >= 2000) {
+            if (drivers[i]->enable_posstatus_logging) {
+                AP::logger().Write( "GPI", "TimeUS, I, LatE, LngE, AltE, YawE, GP, GL, GA, BE, QZ, U1, U2", // getting this info from NMEA GNS & GST messages
+                    "s#mmmd-------",
+                    "F------------",
+                    "QBffffbbbbbbb",
+                    AP_HAL::micros64(),
+                    i,
+                    drivers[i]->latitude_error,
+                    drivers[i]->longitude_error,
+                    drivers[i]->altitude_error,
+                    drivers[i]->heading_error,
+                    drivers[i]->constellation_status[0],
+                    drivers[i]->constellation_status[1],
+                    drivers[i]->constellation_status[2],
+                    drivers[i]->constellation_status[3],
+                    drivers[i]->constellation_status[4],
+                    drivers[i]->constellation_status[5],
+                    drivers[i]->constellation_status[6]
+                    );
             }
+            if (drivers[i]->enable_rawinfo_logging) {
+                AP::logger().Write( "GPE", "TimeUS, I, NE, EE, UE, RMSE, StdDevE, PAT, PPT", // getting this info from RAWDATA enhanced type 29
+                    "s#mmmmmmm",
+                    "F--------",
+                    "QBfffffbb",
+                    AP_HAL::micros64(),
+                    i,
+                    drivers[i]->north_pos_error,
+                    drivers[i]->east_pos_error,
+                    drivers[i]->up_pos_error,
+                    drivers[i]->rms_pos_error,
+                    drivers[i]->std_dev_pos_error,
+                    drivers[i]->pos_augment_type,
+                    drivers[i]->pos_process_type
+                    );
+
+                AP::logger().Write( "GPX", "TimeUS, I, CLKoffset, CLKdrift, Motion, Sats, SatsInSolution, Lat, Lng, Alt", // getting this info from RAWDATA enhanced type 29 & other messages
+                    "s#-----ddm",
+                    "F---------",
+                    "QBffbbbfff",
+                    AP_HAL::micros64(),
+                    i,
+                    drivers[i]->clock_offset,
+                    drivers[i]->clock_drift,
+                    drivers[i]->motion_state,
+                    drivers[i]->sats_num_tracked,
+                    drivers[i]->sats_num_used_in_solution,
+                    (float)drivers[i]->r_latitude,
+                    (float)drivers[i]->r_longitude,
+                    (float)drivers[i]->r_altitude
+                    );
+            }
+            last_gnss_stats_check[i] = time_ms;
         }
     }
 }
