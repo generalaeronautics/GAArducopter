@@ -1146,14 +1146,15 @@ void AP_Logger_File::write_mission_id_info_to_file(void)
 */
 uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
 {
+    // as of now, stopping the function here (to prevent time/execution overheads due to I/O process)
+    return 1;
+
     if (mission_id == nullptr) {
         return 0;
     }
     if (mission_id_index > 0) {
         return mission_id_index;
     }
-    // as of now, stopping the function here (to prevent time/execution overheads due to I/O process)
-    return 1;
 
     uint16_t index_no = 0;
     last_io_operation = "14 get_last_log";
