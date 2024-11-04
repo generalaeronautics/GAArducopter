@@ -1162,26 +1162,29 @@ bool AP_GPS_NMEA::_term_complete()
                     break;
                 case _GPS_SENTENCE_HDT:
                 case _GPS_SENTENCE_THS:
-                    if(_have_gps_yaw){
-                        if (wrap_360(_new_gps_yaw*0.01f) >= 0) {
-                            _last_gps_yaw = state.gps_yaw;
-                            // updating
-                            state.gps_yaw = wrap_360((_new_gps_yaw*0.01f) - (float)heading_offset);
-                            state.have_gps_yaw = true;
-                            state.gps_yaw_time_ms = now;
-                            _last_Heading_ms = now;
+                    hdt_heading = _new_gps_yaw*0.01f;
+                    if (enable_BD922_mode <= 1 || (enable_BD922_mode == 2 && state.ekf_heading_initialized)) {
+                        if(_have_gps_yaw){
+                            if (wrap_360(_new_gps_yaw*0.01f) >= 0) {
+                                _last_gps_yaw = state.gps_yaw;
+                                // updating
+                                state.gps_yaw = wrap_360(hdt_heading - (float)heading_offset);
+                                state.have_gps_yaw = true;
+                                state.gps_yaw_time_ms = now;
+                                _last_Heading_ms = now;
+                            }
+                            if (!is_equal(state.gps_yaw,_last_gps_yaw)) {
+                                // heading has changed since last HDT/THS message
+                                _last_yaw_changed_ms = now;
+                            }
                         }
-                        if (!is_equal(state.gps_yaw,_last_gps_yaw)) {
-                            // heading has changed since last HDT/THS message
-                            _last_yaw_changed_ms = now;
-                        }
+                        // remember that we are setup to provide yaw. With
+                        // a NMEA GPS we can only tell if the GPS is
+                        // configured to provide yaw when it first sends a
+                        // HDT sentence.
+                        state.gps_yaw_configured = true;
                     }
                     _have_gps_yaw = false;
-                    // remember that we are setup to provide yaw. With
-                    // a NMEA GPS we can only tell if the GPS is
-                    // configured to provide yaw when it first sends a
-                    // HDT sentence.
-                    state.gps_yaw_configured = true;
                     break;
                 case _GPS_SENTENCE_PBN:
                 case _GPS_SENTENCE_RAWDATA:
@@ -1235,7 +1238,7 @@ bool AP_GPS_NMEA::_term_complete()
                         _serial_no_updated = true;
                         _model_no_updated = true;
                     }
-                    if (gsof_msg_num[27] && (enable_BD922_mode == 1)) {
+                    if (gsof_msg_num[27] && ((enable_BD922_mode == 3) || (enable_BD922_mode == 2 && !state.ekf_heading_initialized))) {
                         if ((wrap_360((float)g_heading) >= 0) && (g_calculation_mode == 3) && (now - _last_bad_yaw_calc > 5000) && ((g_attitude_flag & 0x04) == 4)) {
                             _last_gps_yaw = state.gps_yaw;
                             // updating
@@ -1317,12 +1320,8 @@ bool AP_GPS_NMEA::_term_complete()
         } else if (strcmp(term_type, "GGA") == 0) {
             _sentence_type = _GPS_SENTENCE_GGA;
         } else if (strcmp(term_type, "HDT") == 0) {
-            if (enable_BD922_mode != 1) {
-                // GSOF heading has priority, but if GSOF heading is disabled in BD992 then
-                // we are allowing it to use HDT
-                _sentence_type = _GPS_SENTENCE_HDT;
-                _gps_data_good = true;
-            }
+            _sentence_type = _GPS_SENTENCE_HDT;
+            _gps_data_good = true;
         } else if (strcmp(term_type, "THS") == 0) {
             _sentence_type = _GPS_SENTENCE_THS;
         } else if (strcmp(term_type, "VTG") == 0) {
@@ -1342,6 +1341,7 @@ bool AP_GPS_NMEA::_term_complete()
             _sentence_type = _GPS_SENTENCE_TYPE_SHR;
         } else if (strcmp(term_type, "XT") == 0) {
             _gps_data_good = true;
+            have_k827_stations_info = true;
             _sentence_type = _GPS_SENTENCE_KSXT;
             vel_multiplier = 1000.0f/3600.0f;   // km/h to m/s
             if (!_serial_no_updated && !_model_no_updated) {
@@ -1350,6 +1350,13 @@ bool AP_GPS_NMEA::_term_complete()
         } else if (strcmp(term_type, "YBM") == 0) {
             _gps_data_good = true;
             _sentence_type = _GPS_SENTENCE_YBM;
+            if (!_serial_no_updated && !_model_no_updated) {
+                snprintf(state.board_serial_num, sizeof(state.board_serial_num), "K827");
+            }
+        } else if (strcmp(term_type, "SRTS") == 0) {
+            _gps_data_good = true;
+            have_k827_stations_info = true;
+            _sentence_type = _GPS_SENTENCE_SYSRTS;
             if (!_serial_no_updated && !_model_no_updated) {
                 snprintf(state.board_serial_num, sizeof(state.board_serial_num), "K827");
             }
@@ -1390,6 +1397,7 @@ bool AP_GPS_NMEA::_term_complete()
             break;
         case _GPS_SENTENCE_GGA + 6: // Fix data (GGA)
             // _gps_data_good = _term[0] > '0';
+            // modified for handling multiple digits (earlier, it could process only 1 digit)
             _new_quality_indicator = 0;
             for (uint8_t i = 0; i < _term_offset; i++) {
                 _new_quality_indicator += ((_term[i] - '0') * pow(10, _term_offset-1 - i));
@@ -1478,6 +1486,59 @@ bool AP_GPS_NMEA::_term_complete()
         case _GPS_SENTENCE_RMC + 8: // Course (GPRMC)
         case _GPS_SENTENCE_VTG + 1: // Course (VTG)
             _new_course = _parse_decimal_100(_term);
+            break;
+
+        // Antenna and other statuses from K827 GNSS
+        //
+        case _GPS_SENTENCE_KSXT + 10:   // Position quality
+            position_quality = atol(_term);
+            break;
+        case _GPS_SENTENCE_KSXT + 11:   // Heading quality
+            heading_quality = atol(_term);
+            break;
+        case _GPS_SENTENCE_KSXT + 12:   // Rover station solution satellites
+            rover_solution_sats = atol(_term);
+            break;
+        case _GPS_SENTENCE_KSXT + 13:   // Base station solution satellites
+            base_solution_sats = atol(_term);
+            break;
+        case _GPS_SENTENCE_SYSRTS + 8:  // Base SNR quality (>80 is good)
+        case _GPS_SENTENCE_KSXT + 20:
+            base_snr_quality = atol(_term);
+            break;
+        case _GPS_SENTENCE_SYSRTS + 13: // Rover SNR quality (>80 is good)
+        case _GPS_SENTENCE_KSXT + 21:
+            rover_snr_quality = atol(_term);
+            break;
+        case _GPS_SENTENCE_SYSRTS + 7:  // Base SNR value (in dB)
+            base_snr_value = atol(_term);
+            break;
+        case _GPS_SENTENCE_SYSRTS + 9:  // Base Antenna status
+            base_antenna_status = atol(_term);
+            break;
+        case _GPS_SENTENCE_SYSRTS + 11: // Base station tracked satellites
+            base_tracked_sats = atol(_term);
+            break;
+        case _GPS_SENTENCE_SYSRTS + 12: // Rover SNR value (in dB)
+            rover_snr_value = atol(_term);
+            break;
+        case _GPS_SENTENCE_SYSRTS + 14: // Rover Antenna status
+            rover_antenna_status = atol(_term);
+            break;
+        case _GPS_SENTENCE_SYSRTS + 16: // Rover station tracked satellites
+            rover_tracked_sats = atol(_term);
+            break;
+        case _GPS_SENTENCE_SYSRTS + 26: // System time available
+            sys_time_available = atol(_term);
+            break;
+        case _GPS_SENTENCE_SYSRTS + 27: // VCXO crystal oscillator value
+            vcxo_oscillator_value = atol(_term);
+            break;
+        case _GPS_SENTENCE_SYSRTS + 28: // Rover obstruction rate
+            rover_obstruction_percentage = atol(_term);
+            break;
+        case _GPS_SENTENCE_SYSRTS + 29: // Base obstruction rate
+            base_obstruction_percentage = atol(_term);
             break;
 
         // Speed NED components

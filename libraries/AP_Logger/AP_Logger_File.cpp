@@ -893,7 +893,7 @@ void AP_Logger_File::start_new_log(void)
 
         static uint8_t sortienum;
         if (sortienum == 0) {
-            for (sortienum=1; sortienum<100; sortienum++) {
+            for (sortienum = 1; sortienum < 100; sortienum++) {
                 struct stat st;
                 if (asprintf(&logname, "%s_S%02u", custom_log_name, sortienum) == -1) {
                     return;
@@ -901,7 +901,7 @@ void AP_Logger_File::start_new_log(void)
                 if (asprintf(&logname_fullpath, "%s/%s.BIN", _log_directory, logname) == -1) {
                     return;
                 }
-                last_io_operation = "check_same_fname";
+                last_io_operation = "01 check_same_fname";
                 if (AP::FS().stat(logname_fullpath, &st) != 0) {
                     break;
                 }
@@ -912,19 +912,19 @@ void AP_Logger_File::start_new_log(void)
         _old_filename = _write_filename;
         _write_filename = logname_fullpath;
 
-        last_io_operation = "log_rename";
+        last_io_operation = "02 log_rename";
         if (AP::FS().rename(_old_filename, _write_filename) == -1) {
             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "log rename errored");
             return;
         } else {
-            last_io_operation = "open_renamed_log";
+            last_io_operation = "03 open_renamed_log";
             _write_fd = AP::FS().open(_write_filename, O_WRONLY|O_APPEND);
             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "log renamed: %u -> %s", _latest_log_num, logname);
         }
         last_io_operation = "";
 
     } else { // Creating a new log file
-        last_io_operation = "find_last_log";
+        last_io_operation = "04 find_last_log";
         log_num = find_last_log();
         last_io_operation = "";
 
@@ -958,7 +958,7 @@ void AP_Logger_File::start_new_log(void)
             _read_fd = -1;
         }
 
-        last_io_operation = "space_check";
+        last_io_operation = "05 space_check";
         if (disk_space_avail() < _free_space_min_avail && disk_space() > 0) {
             hal.console->printf("Out of space for logging\n");
             return;
@@ -966,7 +966,7 @@ void AP_Logger_File::start_new_log(void)
         last_io_operation = "";
      
         // re-use empty logs if possible
-        last_io_operation = "reuse_logs";
+        last_io_operation = "06 reuse_logs";
         if (_get_log_size(log_num) > 0 || log_num == 0) {
             log_num++;
         }
@@ -980,7 +980,7 @@ void AP_Logger_File::start_new_log(void)
             free(_write_filename);
             _write_filename = nullptr;        
         }
-        last_io_operation = "log_file_name";
+        last_io_operation = "07 log_file_name";
         _write_filename = _log_file_name(log_num);
         last_io_operation = "";
 
@@ -996,15 +996,15 @@ void AP_Logger_File::start_new_log(void)
 #endif
 
         // create the log directory if need be
-        last_io_operation = "dir_check";
+        last_io_operation = "08 dir_check";
         ensure_log_directory_exists();
 
-        last_io_operation = "open_file";
+        last_io_operation = "09 open_file";
         EXPECT_DELAY_MS(3000);
         _write_fd = AP::FS().open(_write_filename, O_WRONLY|O_CREAT|O_TRUNC);
 
-        // delete the TXT file once the BIN file is created
-        last_io_operation = "unlink_txt_file";
+        // delete the existing TXT file (if available) once the BIN file is created
+        last_io_operation = "10 unlink_txt_file";
         char* _txtfilename = _write_filename;
         _txtfilename[strlen(_txtfilename)-3] = 'T';
         _txtfilename[strlen(_txtfilename)-2] = 'X';
@@ -1044,7 +1044,7 @@ void AP_Logger_File::start_new_log(void)
     char *fname = _lastlog_file_name();
 
     EXPECT_DELAY_MS(3000);
-    last_io_operation = "open_lastlog_txt";
+    last_io_operation = "11 open_lastlog_txt";
     int fd = AP::FS().open(fname, O_WRONLY|O_CREAT);
     free(fname);
     if (fd == -1) {
@@ -1056,7 +1056,7 @@ void AP_Logger_File::start_new_log(void)
     char buf[30];
     _file_rename_status == 2 ? snprintf(buf, sizeof(buf), "%u\r\n%s <- %u\r\n", (unsigned)_latest_log_num-1, (char*)logname, (unsigned)_latest_log_num) : snprintf(buf, sizeof(buf), "%u\r\n", (unsigned)log_num);
     const ssize_t to_write = strlen(buf);
-    last_io_operation = "lastlog_txt_write";
+    last_io_operation = "12 lastlog_txt_write";
     const ssize_t written = AP::FS().write(fd, buf, to_write);
     AP::FS().close(fd);
     last_io_operation = "";
@@ -1087,7 +1087,7 @@ void AP_Logger_File::write_mission_id_info_to_file(void)
     }
 
     EXPECT_DELAY_MS(1000);
-    last_io_operation = "open_mis_id_file";
+    last_io_operation = "13 open_mis_id_file";
     int fd = AP::FS().open(loginfo_file_fullpath, O_WRONLY|O_CREAT);
     last_io_operation = "";
     free(loginfo_file_fullpath);
@@ -1146,6 +1146,9 @@ void AP_Logger_File::write_mission_id_info_to_file(void)
 */
 uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
 {
+    // as of now, stopping the function here (to prevent time/execution overheads due to I/O process)
+    return 1;
+
     if (mission_id == nullptr) {
         return 0;
     }
@@ -1154,16 +1157,16 @@ uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
     }
 
     uint16_t index_no = 0;
-    last_io_operation = "get_last_log";
+    last_io_operation = "14 get_last_log";
     uint16_t log_no = MAX(0, (_write_fd == -1) ? find_last_log() : _latest_log_num-1);
 
-    last_io_operation = "get_rep_mis_id";
+    last_io_operation = "15 get_rep_mis_id";
     uint16_t iter_num = 0;
     while (log_no > 0) {
         uint16_t log_num = log_no--;
 
-        // looking for the recurrency of the requested mission_id only in the last 10 files
-        if (iter_num++ > 10) {
+        // looking for the recurrency of the requested mission_id only in the last 5 files
+        if (iter_num++ > 5) {
             break; 
         }
 
@@ -1174,10 +1177,10 @@ uint16_t AP_Logger_File::set_recurrent_mission_id_index(char *mission_id)
         }
 
         if (fname != nullptr) {
-            last_io_operation = "mis_id_file_exists";
+            last_io_operation = "16 mis_id_file_exists";
             if (file_exists(fname)) {
                 EXPECT_DELAY_MS(3000);
-                last_io_operation = "mis_id_load_file";
+                last_io_operation = "17 mis_id_load_file";
                 FileData *fd = AP::FS().load_file(fname);
                 if (fd != nullptr) {
                     const char *contents = (const char *)fd->data;
@@ -1271,7 +1274,7 @@ void AP_Logger_File::io_timer(void)
 
     if (erase.log_num != 0) {
         // continue erase
-        last_io_operation = "erasing_files";
+        last_io_operation = "18 erasing_files";
         erase_next();
         last_io_operation = "";
         return;
@@ -1293,7 +1296,7 @@ void AP_Logger_File::io_timer(void)
     }
     if (tnow - _free_space_last_check_time > _free_space_check_interval) {
         _free_space_last_check_time = tnow;
-        last_io_operation = "disk_space_avail";
+        last_io_operation = "19 disk_space_avail";
         if (disk_space_avail() < _free_space_min_avail && disk_space() > 0) {
             hal.console->printf("Out of space for logging\n");
             stop_logging();
@@ -1322,7 +1325,7 @@ void AP_Logger_File::io_timer(void)
         }
     }
 
-    last_io_operation = "write";
+    last_io_operation = "20 write";
     if (!write_fd_semaphore.take(1)) {
         return;
     }
@@ -1337,7 +1340,7 @@ void AP_Logger_File::io_timer(void)
             // if we can't write for LOG_FILE_TIMEOUT seconds we give up and close
             // the file. This allows us to cope with temporary write
             // failures caused by directory listing
-            last_io_operation = "close";
+            last_io_operation = "21 close";
             AP::FS().close(_write_fd);
             last_io_operation = "";
             _write_fd = -1;
@@ -1356,7 +1359,7 @@ void AP_Logger_File::io_timer(void)
           write.
          */
 #if CONFIG_HAL_BOARD != HAL_BOARD_SITL && CONFIG_HAL_BOARD_SUBTYPE != HAL_BOARD_SUBTYPE_LINUX_NONE
-        last_io_operation = "fsync";
+        last_io_operation = "22 fsync";
         AP::FS().fsync(_write_fd);
         last_io_operation = "";
 #endif
@@ -1367,7 +1370,7 @@ void AP_Logger_File::io_timer(void)
         if (_need_rtc_update) {
             uint64_t utc_usec;
             if (AP::rtc().get_utc_usec(utc_usec)) {
-                last_io_operation = "set_file_mtime";
+                last_io_operation = "23 set_file_mtime";
                 AP::FS().set_mtime(_write_filename, utc_usec/(1000U*1000U));
                 _need_rtc_update = false;
                 last_io_operation = "";
@@ -1417,7 +1420,7 @@ void AP_Logger_File::io_timer(void)
                 } else {
                     AP::rtc().allow_utc_usec_from_MAV = true;
                     gcs().request_cc_for((char*)"CC_UTC");
-                    hal.scheduler->delay(250);
+                    hal.scheduler->delay(200);
                 }
 
                 if (_initialised && sdstring_updated) {
@@ -1437,17 +1440,17 @@ void AP_Logger_File::io_timer(void)
                 }
 
                 gcs().request_cc_for((char*)"CC_VERSION");
-                hal.scheduler->delay(250);
+                hal.scheduler->delay(200);
                 gcs().request_cc_for((char*)"DRONE_ID");
-                hal.scheduler->delay(250);
+                hal.scheduler->delay(200);
                 gcs().request_cc_for((char*)"UUID");
-                hal.scheduler->delay(250);
+                hal.scheduler->delay(200);
                 gcs().request_cc_for((char*)"BATT_NAME");
-                hal.scheduler->delay(250);
+                hal.scheduler->delay(200);
                 gcs().request_cc_for((char*)"BATT_ID");
-                hal.scheduler->delay(250);
+                hal.scheduler->delay(200);
                 gcs().request_cc_for((char*)"AVB_ID");
-                hal.scheduler->delay(250);
+                hal.scheduler->delay(200);
             }
             count++;
         }

@@ -99,6 +99,10 @@ public:
         return _RGPI[instance].gps_yaw_deg_returncode;
     }
 
+    void set_initialised_with_gps_yaw(uint8_t instance, bool value) {
+        _RGPJ[instance].ekf_yaw_initialized = value;
+    }
+
     uint8_t num_sensors(void) const {
         return _RGPH.num_sensors;
     }

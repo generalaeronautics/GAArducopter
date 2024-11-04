@@ -217,6 +217,7 @@ struct log_RGPJ {
     uint16_t hdop;
     uint8_t instance;
     uint8_t _end;
+    bool ekf_yaw_initialized;
 };
 
 // Replay Data Structure - Airspeed Sensor header
