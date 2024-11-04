@@ -2040,10 +2040,10 @@ void AP_GPS::Write_GPS(uint8_t i)
     };
     AP::logger().WriteBlock(&pkt2, sizeof(pkt2));
 
-    AP::logger().Write( "GPD", "TimeUS, I, OrigLat, OrigLng, OrigAlt, delLat, delLng, delAlt, HDT",
-                        "s#DUmDUmd",
-                        "F-GGBGGB-",
-                        "QBLLeLLef",
+    AP::logger().Write( "GPD", "TimeUS, I, OrigLat, OrigLng, OrigAlt, delLat, delLng, delAlt",
+                        "s#DUmDUm",
+                        "F-GGBGGB",
+                        "QBLLeLLe",
                         time_us,
                         i,
                         (int32_t)loc.orig_lat,
@@ -2051,8 +2051,7 @@ void AP_GPS::Write_GPS(uint8_t i)
                         (int32_t)loc.orig_alt,
                         (int32_t)loc.delta_lat,
                         (int32_t)loc.delta_lng,
-                        (int32_t)loc.delta_alt,
-                        drivers[i]->hdt_heading
+                        (int32_t)loc.delta_alt
                         );
 
     AP::logger().Write( "GPV", "TimeUS, I, VelNE, VelN, VelE, VelD",
@@ -2281,15 +2280,16 @@ uint8_t AP_GPS::gps_failsafe_status(void) const
 void AP_GPS::write_GNSS_stats(uint8_t instance)
 {
     uint64_t time_ms = AP_HAL::millis();
-    if (drivers[instance] == nullptr) {
+    if (instance >= num_instances || drivers[instance] == nullptr) {
         return;
     }
 
     uint8_t i = instance;
-    bool logging_required = drivers[i]->enable_rawinfo_logging  || drivers[i]->enable_posstatus_logging || 
-                            drivers[i]->gsof_msg_num[8] || drivers[i]->gsof_msg_num[27];
+    bool other_logging_required = drivers[i]->enable_rawinfo_logging  || drivers[i]->enable_posstatus_logging || 
+                                  drivers[i]->gsof_msg_num[8]         || drivers[i]->gsof_msg_num[27]         ||
+                                  drivers[i]->have_k827_stations_info;
 
-    if (logging_required) {
+    if (other_logging_required) {
         if (drivers[i]->gsof_msg_num[8]) {
             AP::logger().Write( "GSVE", "TimeUS, I, VelFlag, VelNE, COG, VelD", // getting this info from GSOF message number 08
                 "s#-ndn",
@@ -2304,10 +2304,10 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
                 );
         }
         if (drivers[i]->gsof_msg_num[27]) {
-            AP::logger().Write( "GSAT", "TimeUS, I, Flag, SatsUse, CalcMode, Yaw, AntRng, YawVar, AntVar", // getting this info from GSOF message number 27
-                "s#---dmdm",
-                "F--------",
-                "QBBBBffff",
+            AP::logger().Write( "GSAT", "TimeUS, I, Flag, SVsol, CalcMode, Yaw, AntRng, YawVar, AntVar, HDT", // getting this info from GSOF message number 27
+                "s#---dmdmd",
+                "F---------",
+                "QBBBBfffff",
                 AP_HAL::micros64(),
                 i,
                 drivers[i]->g_attitude_flag,
@@ -2316,11 +2316,44 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
                 (float)drivers[i]->g_heading,
                 (float)drivers[i]->g_antennae_range,
                 drivers[i]->g_yaw_variance,
-                drivers[i]->g_antennae_range_variance
+                drivers[i]->g_antennae_range_variance,
+                drivers[i]->hdt_heading
                 );
         }
         
-        if (time_ms - last_gnss_stats_check[i] >= 2000) {
+        if (time_ms - last_gnss_stats_check[i] >= 1000) {
+            if (drivers[i]->have_k827_stations_info) {
+                AP::logger().Write( "GPK1", "TimeUS, I, PosQ, AntStat, SVtrk, SVsol, SNR, SNRQ, Obs, HaveTime, OscVal", // getting this info from KSXT & SYSRTS messages
+                    "s#---------",
+                    "F----------",
+                    "QBBBBBBBBBB",
+                    AP_HAL::micros64(),
+                    i,
+                    drivers[i]->position_quality,
+                    drivers[i]->base_antenna_status,
+                    drivers[i]->base_tracked_sats,
+                    drivers[i]->base_solution_sats,
+                    drivers[i]->base_snr_value,
+                    drivers[i]->base_snr_quality,
+                    drivers[i]->base_obstruction_percentage,
+                    drivers[i]->sys_time_available,
+                    drivers[i]->vcxo_oscillator_value
+                    );
+                AP::logger().Write( "GPK2", "TimeUS, I, HdgQ, AntStat, SVtrk, SVsol, SNR, SNRQ, Obs", // getting this info from KSXT & SYSRTS messages
+                    "s#-------",
+                    "F--------",
+                    "QBBBBBBBB",
+                    AP_HAL::micros64(),
+                    i,
+                    drivers[i]->heading_quality,
+                    drivers[i]->rover_antenna_status,
+                    drivers[i]->rover_tracked_sats,
+                    drivers[i]->rover_solution_sats,
+                    drivers[i]->rover_snr_value,
+                    drivers[i]->rover_snr_quality,
+                    drivers[i]->rover_obstruction_percentage
+                    );
+            }
             if (drivers[i]->enable_posstatus_logging) {
                 AP::logger().Write( "GPI", "TimeUS, I, LatE, LngE, AltE, YawE, GP, GL, GA, BE, QZ, U1, U2", // getting this info from NMEA GNS & GST messages
                     "s#mmmd-------",
@@ -2356,8 +2389,7 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
                     drivers[i]->pos_augment_type,
                     drivers[i]->pos_process_type
                     );
-
-                AP::logger().Write( "GPX", "TimeUS, I, CLKoffset, CLKdrift, Motion, Sats, SatsInSolution, Lat, Lng, Alt", // getting this info from RAWDATA enhanced type 29 & other messages
+                AP::logger().Write( "GPX", "TimeUS, I, CLKoffset, CLKdrift, Motion, SVtrk, SVsol, Lat, Lng, Alt", // getting this info from RAWDATA enhanced type 29 & other messages
                     "s#-----ddm",
                     "F---------",
                     "QBffbbbfff",

@@ -120,6 +120,27 @@ public:
     // Is raw GPS stream data logging enabled
     bool raw_logging_enabled = false;
 
+
+    // Obtained from K827
+    bool have_k827_stations_info = false;
+    uint8_t position_quality;                       // Position quality
+    uint8_t heading_quality;                        // Heading quality
+    uint8_t sys_time_available;                     // System time available
+    uint16_t vcxo_oscillator_value;                 // VCXO crystal oscillator value
+    uint8_t base_tracked_sats;                      // Base station tracked satellites
+    uint8_t base_solution_sats;                     // Base station solution satellites
+    uint8_t base_snr_quality;                       // Base SNR quality
+    uint8_t base_snr_value;                         // Base SNR value
+    uint8_t base_antenna_status;                    // Base Antenna status
+    uint8_t base_obstruction_percentage;            // Base obstruction rate
+    uint8_t rover_tracked_sats;                     // Rover station tracked satellites
+    uint8_t rover_solution_sats;                    // Rover station solution satellites
+    uint8_t rover_snr_quality;                      // Rover SNR quality
+    uint8_t rover_snr_value;                        // Rover SNR value
+    uint8_t rover_antenna_status;                   // Rover Antenna status
+    uint8_t rover_obstruction_percentage;           // Rover obstruction rate
+
+
     // Obtained from BD992
     bool have_error_info = false;
     bool have_constellation_status = false;
