@@ -3591,9 +3591,17 @@ void GCS_MAVLINK::handle_common_message(const mavlink_message_t &msg)
     	handle_ga_param(msg);
     	break;
 
+#ifdef MAVLINK_MSG_ID_GA3A_PAYLOAD_STATUS
     case MAVLINK_MSG_ID_GA3A_PAYLOAD_STATUS: // GA payload status
     	handle_ga_payload_info(msg);
     	break;
+#else
+#ifdef MAVLINK_MSG_ID_GA3A_PAYLOAD_STATUS_NEW
+    case MAVLINK_MSG_ID_GA3A_PAYLOAD_STATUS_NEW: // GA payload status
+    	handle_ga_payload_info(msg);
+    	break;
+#endif
+#endif
     }
 }
 
@@ -3729,8 +3737,15 @@ void GCS_MAVLINK::handle_ga_mavlink_battery_status_message(const mavlink_message
 // GA3A Payload Status
 void GCS_MAVLINK::handle_ga_payload_info(const mavlink_message_t &msg)
 {
+#ifdef MAVLINK_MSG_ID_GA3A_PAYLOAD_STATUS
     mavlink_ga3a_payload_status_t packet;
     mavlink_msg_ga3a_payload_status_decode(&msg, &packet);
+#else
+#ifdef MAVLINK_MSG_ID_GA3A_PAYLOAD_STATUS_NEW
+    mavlink_ga3a_payload_status_new_t packet;
+    mavlink_msg_ga3a_payload_status_new_decode(&msg, &packet);
+#endif
+#endif
 
     gcs()._payload_info.payload_remaining = packet.remain_payload;
     gcs()._payload_info.last_updated_ms = AP_HAL::millis();
