@@ -105,7 +105,7 @@ void Copter::SurfaceTracking::log_surface_tracking()
     // log surface tracking related info
     if (copter.rangefinder_state.enabled && copter.rangefinder.has_orientation(ROTATION_PITCH_270)) {
             RangeFinderState &rf_state = copter.rangefinder_state;
-            AP::logger().Write( "SURF", "TimeUS, Type, Hlt, Glt, AltFilt, ETerr, valT, Pzo, Vzo, Azo",
+            AP::logger().Write( "SURF", "TimeUS, Type, Hlt, Gli, SAltFilt, ETerr, valT, Pzo, Vzo, Azo",
                 "s---mmsmno",
                 "F-----C---",
                 "QBBbffIfff",
