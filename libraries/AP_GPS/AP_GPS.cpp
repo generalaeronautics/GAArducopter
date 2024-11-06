@@ -2323,7 +2323,7 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
         
         if (time_ms - last_gnss_stats_check[i] >= 1000) {
             if (drivers[i]->have_k827_stations_info) {
-                AP::logger().Write( "GPK1", "TimeUS, I, PosQ, AntStat, SVtrk, SVsol, SNR, SNRQ, Obs, HaveTime, OscVal", // getting this info from KSXT & SYSRTS messages
+                AP::logger().Write( "GPK1", "TimeUS, I, PosQ, AntSt, SVtrk, SVsol, SNR, SNRQ, Obs, HavT, Osc", // getting this info from KSXT & SYSRTS messages
                     "s#---------",
                     "F----------",
                     "QBBBBBBBBBB",
@@ -2339,7 +2339,7 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
                     drivers[i]->sys_time_available,
                     drivers[i]->vcxo_oscillator_value
                     );
-                AP::logger().Write( "GPK2", "TimeUS, I, HdgQ, AntStat, SVtrk, SVsol, SNR, SNRQ, Obs", // getting this info from KSXT & SYSRTS messages
+                AP::logger().Write( "GPK2", "TimeUS, I, HdgQ, AntSt, SVtrk, SVsol, SNR, SNRQ, Obs", // getting this info from KSXT & SYSRTS messages
                     "s#-------",
                     "F--------",
                     "QBBBBBBBB",
