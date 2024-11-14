@@ -2,6 +2,7 @@
 
 #include <AP_AHRS/AP_AHRS.h>
 #include <GCS_MAVLink/GCS.h>
+#include <AP_Logger/AP_Logger.h>
 
 #include <stdio.h>
 
@@ -215,10 +216,13 @@ bool AC_PolyFence_loader::breached(const Location& loc) const
     pos.x = loc.lat;
     pos.y = loc.lng;
 
+    static uint8_t breach_type = 0;
     // check we are inside each inclusion zone:
     for (uint8_t i=0; i<_num_loaded_inclusion_boundaries; i++) {
         const InclusionBoundary &boundary = _loaded_inclusion_boundary[i];
         if (Polygon_outside(pos, boundary.points_lla, boundary.count)) {
+            breach_type = 1;
+            Log_poly_breach(loc, breach_type);
             return true;
         }
     }
@@ -227,6 +231,8 @@ bool AC_PolyFence_loader::breached(const Location& loc) const
     for (uint8_t i=0; i<_num_loaded_exclusion_boundaries; i++) {
         const ExclusionBoundary &boundary = _loaded_exclusion_boundary[i];
         if (!Polygon_outside(pos, boundary.points_lla, boundary.count)) {
+            breach_type = 2;
+            Log_poly_breach(loc, breach_type);
             return true;
         }
     }
@@ -238,6 +244,8 @@ bool AC_PolyFence_loader::breached(const Location& loc) const
         circle_center.lng = circle.point.y;
         const float diff_cm = loc.get_distance(circle_center)*100.0f;
         if (diff_cm < circle.radius * 100.0f) {
+            breach_type = 3;
+            Log_poly_breach(loc, breach_type);
             return true;
         }
     }
@@ -249,12 +257,31 @@ bool AC_PolyFence_loader::breached(const Location& loc) const
         circle_center.lng = circle.point.y;
         const float diff_cm = loc.get_distance(circle_center)*100.0f;
         if (diff_cm > circle.radius * 100.0f) {
+            breach_type = 4;
+            Log_poly_breach(loc, breach_type);
             return true;
         }
     }
 
     // no fence breached
+    if (breach_type != 0) {
+        breach_type = 0;
+        Log_poly_breach(loc, breach_type);
+    }
     return false;
+}
+
+void AC_PolyFence_loader::Log_poly_breach(const Location& loc, const uint8_t breach_type) const
+{
+    AP::logger().Write( "FPBR", "TimeUS, Type, Lat, Lng",
+                        "s-DU",
+                        "F-GG",
+                        "QBLL",
+                        AP_HAL::micros64(),
+                        breach_type,
+                        (int32_t)loc.lat,
+                        (int32_t)loc.lng
+                        );
 }
 
 bool AC_PolyFence_loader::formatted() const
