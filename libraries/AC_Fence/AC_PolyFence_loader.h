@@ -131,6 +131,8 @@ public:
     bool breached() const WARN_IF_UNUSED;
     //  breached(Location&) - returns true if location is outside the boundary
     bool breached(const Location& loc) const WARN_IF_UNUSED;
+    // log the breached (inside/outside info)
+    void Log_poly_breach(const Location& loc, const uint8_t breach_type) const;
 
     // returns true if a polygonal include fence could be returned
     bool inclusion_boundary_available() const WARN_IF_UNUSED {

@@ -72,10 +72,6 @@
 
 extern const AP_HAL::HAL& hal;
 
-// NPNT
-bool AP_Arming::npnt_allowed = false;
-char AP_Arming::npnt_reason[40]{};
-
 const AP_Param::GroupInfo AP_Arming::var_info[] = {
 
     // @Param{Plane, Rover}: REQUIRE
@@ -139,6 +135,15 @@ const AP_Param::GroupInfo AP_Arming::var_info[] = {
     // @Values: <=0:Disabled, >0:Enabled, Min = 0, Max = 900seconds
     // @User: Advanced
     AP_GROUPINFO("BOOT_WAIT",        10,     AP_Arming,  bootup_wait_time_sec,       0),
+
+#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
+    // @Param: NPNT_SIM
+    // @DisplayName: Enable or Disable NPNT checks for SITL
+    // @Description: Enable or Disable NPNT checks for SITL
+    // @Values: 0:Disabled, 1:Enabled
+    // @User: Advanced
+    AP_GROUPINFO("NPNT_SIM",        11,     AP_Arming,  enable_sim_npnt,       0),
+#endif
 
     AP_GROUPEND
 };
@@ -884,17 +889,19 @@ bool AP_Arming::board_voltage_checks(bool report)
 // NPNT check
 bool AP_Arming::npnt_checks(bool report){
 
-    //Disabled NPNT failsafe check for SITL -> Earlier used to give warnings for SITL where there is no switch
-    #if CONFIG_HAL_BOARD == HAL_BOARD_SITL
-        return true;
-    #endif
+//Disabled NPNT failsafe check for SITL -> Earlier used to give warnings for SITL where there is no switch
+#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
+        if (!enable_sim_npnt) {
+            return true;
+        }
+#endif
 
 	if ((checks_to_perform & ARMING_CHECK_ALL) || (checks_to_perform & ARMING_CHECK_NPNT)) {
 		if(!npnt_allowed) {
 			if(npnt_reason[0]==0) {
 				check_failed(ARMING_CHECK_NPNT, report, "Awaiting Payload system clearance");
 			} else {
-                check_failed(ARMING_CHECK_NPNT, report, "PS: %s",(const char*)&npnt_reason);
+                check_failed(ARMING_CHECK_NPNT, report, "%s: %s", (const char*)&npnt_source, (const char*)&npnt_reason);
             }
 			return false;
 		}

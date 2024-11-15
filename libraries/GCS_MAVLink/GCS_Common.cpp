@@ -3720,8 +3720,17 @@ void GCS_MAVLINK::handle_npnt_status_message(const mavlink_message_t &msg)
     mavlink_npnt_status_t packet;
     mavlink_msg_npnt_status_decode(&msg, &packet);
 
-    AP_Arming::npnt_allowed = bool(packet.arming_allowed);
-    memcpy(&AP_Arming::npnt_reason, packet.reason, MAVLINK_MSG_NPNT_STATUS_FIELD_REASON_LEN);
+    AP_Arming *arming = AP_Arming::get_singleton();
+    arming->npnt_allowed = bool(packet.arming_allowed);
+    memcpy(&arming->npnt_reason, packet.reason, MAVLINK_MSG_NPNT_STATUS_FIELD_REASON_LEN);
+
+    if ((msg.sysid == sysid_my_gcs()) && (msg.compid == 1)) {
+        snprintf(arming->npnt_source, sizeof(arming->npnt_source), "PA"); // from Pilot App
+    } else if ((msg.sysid == CC_SYS_ID) && (msg.compid == CC_COMP_ID)) {
+        snprintf(arming->npnt_source, sizeof(arming->npnt_source), "PS"); // from Payload System (i.e. CC)
+    } else {
+        snprintf(arming->npnt_source, sizeof(arming->npnt_source), "%u,%u", msg.sysid, msg.compid); // Unknown source
+    }
 }
 
 // GA Battery Status

@@ -523,6 +523,9 @@ uint8_t AC_Fence::check()
     if (_manual_recovery_start_ms != 0) {
         // we ignore any fence breaches during the manual recovery period which is about 10 seconds
         if ((AP_HAL::millis() - _manual_recovery_start_ms) < AC_FENCE_MANUAL_RECOVERY_TIME_MIN) {
+            if ((_enabled_fences & AC_FENCE_TYPE_POLYGON) && _poly_loader.breached()) {
+                // just to log polygon breach: _poly_loader.breached()
+            }
             return 0;
         }
         // recovery period has passed so reset manual recovery time
