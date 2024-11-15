@@ -124,9 +124,10 @@ public:
     static const struct AP_Param::GroupInfo        var_info[];
 
     // NPNT
-	static bool npnt_allowed;
-	static char npnt_reason[40];
 	bool npnt_checks(bool report);
+	bool npnt_allowed = false;
+	char npnt_reason[40]{};
+    char npnt_source[10]{};
 
     // Vital checks
     bool vital_checks(void) const;
@@ -145,6 +146,7 @@ protected:
     AP_Int32                _required_mission_items;
     AP_Int8                 checks_gps_status;
     AP_Int16                bootup_wait_time_sec;
+    AP_Int8                 enable_sim_npnt;
 
     // internal members
     bool                    armed;
