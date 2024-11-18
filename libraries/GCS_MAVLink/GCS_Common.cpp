@@ -3778,6 +3778,9 @@ void GCS_MAVLINK::handle_ga_param(const mavlink_message_t &msg)
         } else if(strcmp(packet.param_id,"BATT_ID")==0) {
             GCS_SEND_TEXT(MAV_SEVERITY_INFO,"BATT_ID = %s",set_value);
             return;
+        } else if(strcmp(packet.param_id,"APP_VERSION")==0) {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"APP_VERSION = %s",set_value);
+            return;
         }
     }
 }
