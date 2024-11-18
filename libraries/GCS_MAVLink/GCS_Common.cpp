@@ -1664,15 +1664,14 @@ void GCS_MAVLINK::request_cc_for(const char* request_id)
 {
     char padded_id[MAVLINK_MSG_GA_GET_PARAM_FIELD_PARAM_ID_LEN] = {0};    // Zero-initialize the array
 
-    strncpy(padded_id, request_id, MIN(sizeof(request_id), sizeof(padded_id) - 1));  // Copy up to MAVLINK_MSG_GA_GET_PARAM_FIELD_PARAM_ID_LEN-1 characters, leave last byte as '\0'
+    strncpy(padded_id, request_id, MIN(strlen(request_id), sizeof(padded_id) - 1));  // Copy up to MAVLINK_MSG_GA_GET_PARAM_FIELD_PARAM_ID_LEN-1 characters, leave last byte as '\0'
     mavlink_msg_ga_get_param_send(chan, CC_SYS_ID, CC_COMP_ID, padded_id);
 }
 
 void GCS_MAVLINK::request_app_for(const char* request_id)
 {
     char padded_id[MAVLINK_MSG_GA_GET_PARAM_FIELD_PARAM_ID_LEN] = {0};    // Zero-initialize the array
-
-    strncpy(padded_id, request_id, MIN(sizeof(request_id), sizeof(padded_id) - 1));  // Copy up to MAVLINK_MSG_GA_GET_PARAM_FIELD_PARAM_ID_LEN-1 characters, leave last byte as '\0'
+    strncpy(padded_id, request_id, MIN(strlen(request_id), sizeof(padded_id) - 1));  // Copy up to MAVLINK_MSG_GA_GET_PARAM_FIELD_PARAM_ID_LEN-1 characters, leave last byte as '\0'
     mavlink_msg_ga_get_param_send(chan, APP_SYS_ID, APP_COMP_ID, padded_id);
 }
 
@@ -1680,7 +1679,7 @@ void GCS_MAVLINK::request_for(const char* request_id)
 {
     char padded_id[MAVLINK_MSG_GA_GET_PARAM_FIELD_PARAM_ID_LEN] = {0};    // Zero-initialize the array
 
-    strncpy(padded_id, request_id, MIN(sizeof(request_id), sizeof(padded_id) - 1));  // Copy up to MAVLINK_MSG_GA_GET_PARAM_FIELD_PARAM_ID_LEN-1 characters, leave last byte as '\0'
+    strncpy(padded_id, request_id, MIN(strlen(request_id), sizeof(padded_id) - 1));  // Copy up to MAVLINK_MSG_GA_GET_PARAM_FIELD_PARAM_ID_LEN-1 characters, leave last byte as '\0'
     mavlink_msg_ga_get_param_send(chan, BROADCAST_SYS_ID, BROADCAST_COMP_ID, padded_id);
 }
 
@@ -1689,8 +1688,8 @@ void GCS_MAVLINK::instruct_cc_that(const char* instruct_id, const char* instruct
     char padded_id[MAVLINK_MSG_GA_SET_PARAM_FIELD_PARAM_ID_LEN] = {0};    // Zero-initialize the array
     char padded_val[MAVLINK_MSG_GA_SET_PARAM_FIELD_PARAM_VAL_LEN] = {0};   // Zero-initialize the array
 
-    strncpy(padded_id, instruct_id, MIN(sizeof(instruct_id), sizeof(padded_id) - 1));  // Copy up to MAVLINK_MSG_GA_SET_PARAM_FIELD_PARAM_ID_LEN-1 characters, leave last byte as '\0'
-    strncpy(padded_val, instruct_val, MIN(sizeof(instruct_val), sizeof(padded_val) - 1)); // Copy up to MAVLINK_MSG_GA_SET_PARAM_FIELD_PARAM_VAL_LEN-1 characters, leave last byte as '\0'
+    strncpy(padded_id, instruct_id, MIN(strlen(instruct_id), sizeof(padded_id) - 1));  // Copy up to MAVLINK_MSG_GA_SET_PARAM_FIELD_PARAM_ID_LEN-1 characters, leave last byte as '\0'
+    strncpy(padded_val, instruct_val, MIN(strlen(instruct_val), sizeof(padded_val) - 1)); // Copy up to MAVLINK_MSG_GA_SET_PARAM_FIELD_PARAM_VAL_LEN-1 characters, leave last byte as '\0'
     mavlink_msg_ga_set_param_send(chan, CC_SYS_ID, CC_COMP_ID, padded_id, instruct_val);
 }
 
@@ -1699,8 +1698,8 @@ void GCS_MAVLINK::instruct_app_that(const char* instruct_id, const char* instruc
     char padded_id[MAVLINK_MSG_GA_SET_PARAM_FIELD_PARAM_ID_LEN] = {0};    // Zero-initialize the array
     char padded_val[MAVLINK_MSG_GA_SET_PARAM_FIELD_PARAM_VAL_LEN] = {0};   // Zero-initialize the array
 
-    strncpy(padded_id, instruct_id, MIN(sizeof(instruct_id), sizeof(padded_id) - 1));  // Copy up to MAVLINK_MSG_GA_SET_PARAM_FIELD_PARAM_ID_LEN-1 characters, leave last byte as '\0'
-    strncpy(padded_val, instruct_val, MIN(sizeof(instruct_val), sizeof(padded_val) - 1)); // Copy up to MAVLINK_MSG_GA_SET_PARAM_FIELD_PARAM_VAL_LEN-1 characters, leave last byte as '\0'
+    strncpy(padded_id, instruct_id, MIN(strlen(instruct_id), sizeof(padded_id) - 1));  // Copy up to MAVLINK_MSG_GA_SET_PARAM_FIELD_PARAM_ID_LEN-1 characters, leave last byte as '\0'
+    strncpy(padded_val, instruct_val, MIN(strlen(instruct_val), sizeof(padded_val) - 1)); // Copy up to MAVLINK_MSG_GA_SET_PARAM_FIELD_PARAM_VAL_LEN-1 characters, leave last byte as '\0'
     mavlink_msg_ga_set_param_send(chan, APP_SYS_ID, APP_COMP_ID, padded_id, instruct_val);
 }
 
@@ -1709,8 +1708,8 @@ void GCS_MAVLINK::instruct_that(const char* instruct_id, const char* instruct_va
     char padded_id[MAVLINK_MSG_GA_SET_PARAM_FIELD_PARAM_ID_LEN] = {0};    // Zero-initialize the array
     char padded_val[MAVLINK_MSG_GA_SET_PARAM_FIELD_PARAM_VAL_LEN] = {0};   // Zero-initialize the array
 
-    strncpy(padded_id, instruct_id, MIN(sizeof(instruct_id), sizeof(padded_id) - 1));  // Copy up to MAVLINK_MSG_GA_SET_PARAM_FIELD_PARAM_ID_LEN-1 characters, leave last byte as '\0'
-    strncpy(padded_val, instruct_val, MIN(sizeof(instruct_val), sizeof(padded_val) - 1)); // Copy up to MAVLINK_MSG_GA_SET_PARAM_FIELD_PARAM_VAL_LEN-1 characters, leave last byte as '\0'
+    strncpy(padded_id, instruct_id, MIN(strlen(instruct_id), sizeof(padded_id) - 1));  // Copy up to MAVLINK_MSG_GA_SET_PARAM_FIELD_PARAM_ID_LEN-1 characters, leave last byte as '\0'
+    strncpy(padded_val, instruct_val, MIN(strlen(instruct_val), sizeof(padded_val) - 1)); // Copy up to MAVLINK_MSG_GA_SET_PARAM_FIELD_PARAM_VAL_LEN-1 characters, leave last byte as '\0'
     mavlink_msg_ga_set_param_send(chan, BROADCAST_SYS_ID, BROADCAST_COMP_ID, padded_id, instruct_val);
 }
 
@@ -1719,8 +1718,8 @@ void GCS_MAVLINK::notify_cc_that(const char* instruct_id, const char* instruct_v
     char padded_id[MAVLINK_MSG_GA_PARAM_FIELD_PARAM_ID_LEN] = {0};    // Zero-initialize the array
     char padded_val[MAVLINK_MSG_GA_PARAM_FIELD_PARAM_VAL_LEN] = {0};   // Zero-initialize the array
 
-    strncpy(padded_id, instruct_id, MIN(sizeof(instruct_id), sizeof(padded_id) - 1));  // Copy up to MAVLINK_MSG_GA_PARAM_FIELD_PARAM_ID_LEN-1 characters, leave last byte as '\0'
-    strncpy(padded_val, instruct_val, MIN(sizeof(instruct_val), sizeof(padded_val) - 1)); // Copy up to MAVLINK_MSG_GA_PARAM_FIELD_PARAM_VAL_LEN-1 characters, leave last byte as '\0'
+    strncpy(padded_id, instruct_id, MIN(strlen(instruct_id), sizeof(padded_id) - 1));  // Copy up to MAVLINK_MSG_GA_PARAM_FIELD_PARAM_ID_LEN-1 characters, leave last byte as '\0'
+    strncpy(padded_val, instruct_val, MIN(strlen(instruct_val), sizeof(padded_val) - 1)); // Copy up to MAVLINK_MSG_GA_PARAM_FIELD_PARAM_VAL_LEN-1 characters, leave last byte as '\0'
     mavlink_msg_ga_param_send(chan, CC_SYS_ID, CC_COMP_ID, padded_id, padded_val);
 }
 
@@ -1729,8 +1728,8 @@ void GCS_MAVLINK::notify_app_that(const char* instruct_id, const char* instruct_
     char padded_id[MAVLINK_MSG_GA_PARAM_FIELD_PARAM_ID_LEN] = {0};    // Zero-initialize the array
     char padded_val[MAVLINK_MSG_GA_PARAM_FIELD_PARAM_VAL_LEN] = {0};   // Zero-initialize the array
 
-    strncpy(padded_id, instruct_id, MIN(sizeof(instruct_id), sizeof(padded_id) - 1));  // Copy up to MAVLINK_MSG_GA_PARAM_FIELD_PARAM_ID_LEN-1 characters, leave last byte as '\0'
-    strncpy(padded_val, instruct_val, MIN(sizeof(instruct_val), sizeof(padded_val) - 1)); // Copy up to MAVLINK_MSG_GA_PARAM_FIELD_PARAM_VAL_LEN-1 characters, leave last byte as '\0'
+    strncpy(padded_id, instruct_id, MIN(strlen(instruct_id), sizeof(padded_id) - 1));  // Copy up to MAVLINK_MSG_GA_PARAM_FIELD_PARAM_ID_LEN-1 characters, leave last byte as '\0'
+    strncpy(padded_val, instruct_val, MIN(strlen(instruct_val), sizeof(padded_val) - 1)); // Copy up to MAVLINK_MSG_GA_PARAM_FIELD_PARAM_VAL_LEN-1 characters, leave last byte as '\0'
     mavlink_msg_ga_param_send(chan, APP_SYS_ID, APP_COMP_ID, padded_id, padded_val);
 }
 
@@ -1739,8 +1738,8 @@ void GCS_MAVLINK::notify_that(const char* instruct_id, const char* instruct_val)
     char padded_id[MAVLINK_MSG_GA_PARAM_FIELD_PARAM_ID_LEN] = {0};    // Zero-initialize the array
     char padded_val[MAVLINK_MSG_GA_PARAM_FIELD_PARAM_VAL_LEN] = {0};   // Zero-initialize the array
 
-    strncpy(padded_id, instruct_id, MIN(sizeof(instruct_id), sizeof(padded_id) - 1));  // Copy up to MAVLINK_MSG_GA_PARAM_FIELD_PARAM_ID_LEN-1 characters, leave last byte as '\0'
-    strncpy(padded_val, instruct_val, MIN(sizeof(instruct_val), sizeof(padded_val) - 1)); // Copy up to MAVLINK_MSG_GA_PARAM_FIELD_PARAM_VAL_LEN-1 characters, leave last byte as '\0'
+    strncpy(padded_id, instruct_id, MIN(strlen(instruct_id), sizeof(padded_id) - 1));  // Copy up to MAVLINK_MSG_GA_PARAM_FIELD_PARAM_ID_LEN-1 characters, leave last byte as '\0'
+    strncpy(padded_val, instruct_val, MIN(strlen(instruct_val), sizeof(padded_val) - 1)); // Copy up to MAVLINK_MSG_GA_PARAM_FIELD_PARAM_VAL_LEN-1 characters, leave last byte as '\0'
     mavlink_msg_ga_param_send(chan, BROADCAST_SYS_ID, BROADCAST_COMP_ID, padded_id, padded_val);
 }
 
