@@ -1439,17 +1439,19 @@ void AP_Logger_File::io_timer(void)
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%s", AP::gps().rtx_subs(0));
                 }
 
-                gcs().request_cc_for((char*)"CC_VERSION");
+                gcs().request_cc_for("CC_VERSION");
                 hal.scheduler->delay(200);
-                gcs().request_cc_for((char*)"DRONE_ID");
+                gcs().request_app_for("APP_VERSION");
                 hal.scheduler->delay(200);
-                gcs().request_cc_for((char*)"UUID");
+                gcs().request_cc_for("DRONE_ID");
                 hal.scheduler->delay(200);
-                gcs().request_cc_for((char*)"BATT_NAME");
+                gcs().request_cc_for("UUID");
                 hal.scheduler->delay(200);
-                gcs().request_cc_for((char*)"BATT_ID");
+                gcs().request_cc_for("BATT_NAME");
                 hal.scheduler->delay(200);
-                gcs().request_cc_for((char*)"AVB_ID");
+                gcs().request_cc_for("BATT_ID");
+                hal.scheduler->delay(200);
+                gcs().request_cc_for("AVB_ID");
                 hal.scheduler->delay(200);
             }
             count++;
