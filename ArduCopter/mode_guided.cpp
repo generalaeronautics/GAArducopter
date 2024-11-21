@@ -144,12 +144,9 @@ bool ModeGuided::do_user_takeoff_start(float takeoff_alt_cm)
     // record takeoff has not completed
     takeoff_complete = false;
 
-    Vector3f zero_vector, loc_vector;
-    zero_vector.zero();
-    loc_vector.zero();
-    loc_vector.z = takeoff_alt_cm;
-    copter.Log_Write_GuidedTarget(guided_mode, loc_vector.tofloat(), frame == Location::AltFrame::ABOVE_TERRAIN, zero_vector, zero_vector);
-
+    Location loc_vector;
+    wp_nav->get_oa_wp_destination(loc_vector);
+    copter.Log_Write_GuidedTarget(guided_mode, Vector3d(loc_vector.lat, loc_vector.lng, loc_vector.alt), frame == Location::AltFrame::ABOVE_TERRAIN, Vector3f(), Vector3f());
     return true;
 }
 
@@ -340,7 +337,7 @@ bool ModeGuided::set_destination(const Vector3f& destination, bool use_yaw, floa
         wp_nav->set_wp_destination(destination, terrain_alt);
 
         // log target
-        copter.Log_Write_GuidedTarget(guided_mode, destination, terrain_alt, Vector3f(), Vector3f());
+        copter.Log_Write_GuidedTarget(guided_mode, Vector3d(destination.x, destination.y, destination.z), terrain_alt, Vector3f(), Vector3f());
         send_notification = true;
         return true;
     }
@@ -380,7 +377,7 @@ bool ModeGuided::set_destination(const Vector3f& destination, bool use_yaw, floa
     update_time_ms = millis();
 
     // log target
-    copter.Log_Write_GuidedTarget(guided_mode, guided_pos_target_cm.tofloat(), guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
+    copter.Log_Write_GuidedTarget(guided_mode, guided_pos_target_cm, guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
 
     send_notification = true;
 
@@ -437,7 +434,7 @@ bool ModeGuided::set_destination(const Location& dest_loc, bool use_yaw, float y
         set_yaw_state(use_yaw, yaw_cd, use_yaw_rate, yaw_rate_cds, relative_yaw);
 
         // log target
-        copter.Log_Write_GuidedTarget(guided_mode, Vector3f(dest_loc.lat, dest_loc.lng, dest_loc.alt), (dest_loc.get_alt_frame() == Location::AltFrame::ABOVE_TERRAIN), Vector3f(), Vector3f());
+        copter.Log_Write_GuidedTarget(guided_mode, Vector3d(dest_loc.lat, dest_loc.lng, dest_loc.alt), (dest_loc.get_alt_frame() == Location::AltFrame::ABOVE_TERRAIN), Vector3f(), Vector3f());
         send_notification = true;
         return true;
     }
@@ -483,7 +480,7 @@ bool ModeGuided::set_destination(const Location& dest_loc, bool use_yaw, float y
     guided_accel_target_cmss.zero();
 
     // log target
-    copter.Log_Write_GuidedTarget(guided_mode, Vector3f(dest_loc.lat, dest_loc.lng, dest_loc.alt), guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
+    copter.Log_Write_GuidedTarget(guided_mode, Vector3d(dest_loc.lat, dest_loc.lng, dest_loc.alt), guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
 
     send_notification = true;
 
@@ -510,7 +507,7 @@ void ModeGuided::set_accel(const Vector3f& acceleration, bool use_yaw, float yaw
 
     // log target
     if (log_request) {
-        copter.Log_Write_GuidedTarget(guided_mode, guided_pos_target_cm.tofloat(), guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
+        copter.Log_Write_GuidedTarget(guided_mode, guided_pos_target_cm, guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
     }
 }
 
@@ -540,7 +537,7 @@ void ModeGuided::set_velaccel(const Vector3f& velocity, const Vector3f& accelera
 
     // log target
     if (log_request) {
-        copter.Log_Write_GuidedTarget(guided_mode, guided_pos_target_cm.tofloat(), guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
+        copter.Log_Write_GuidedTarget(guided_mode, guided_pos_target_cm, guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
     }
 }
 
@@ -579,7 +576,7 @@ bool ModeGuided::set_destination_posvelaccel(const Vector3f& destination, const 
     guided_accel_target_cmss = acceleration;
 
     // log target
-    copter.Log_Write_GuidedTarget(guided_mode, guided_pos_target_cm.tofloat(), guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
+    copter.Log_Write_GuidedTarget(guided_mode, guided_pos_target_cm, guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
     return true;
 }
 
@@ -636,7 +633,7 @@ void ModeGuided::set_angle(const Quaternion &q, float climb_rate_cms_or_thrust, 
 
     // log target
     copter.Log_Write_GuidedTarget(guided_mode,
-                           Vector3f(guided_angle_state.roll_cd, guided_angle_state.pitch_cd, guided_angle_state.yaw_cd),
+                           Vector3d(guided_angle_state.roll_cd, guided_angle_state.pitch_cd, guided_angle_state.yaw_cd),
                            false,
                            Vector3f(0.0f, 0.0f, climb_rate_cms_or_thrust), Vector3f());
 }
