@@ -900,6 +900,8 @@ public:
         VelAccel,
         Accel,
         Angle,
+        Rejected = 10,
+        Failed = 11,
     };
 
     SubMode submode() const { return guided_mode; }
