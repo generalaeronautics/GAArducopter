@@ -562,6 +562,7 @@ bool ModeGuided::set_destination_posvelaccel(const Vector3f& destination, const 
     if (!copter.fence.check_destination_within_fence(dest_loc)) {
         gcs().send_text(MAV_SEVERITY_WARNING,"Command failed: Destination is outside Fence");
         AP::logger().Write_Error(LogErrorSubsystem::NAVIGATION, LogErrorCode::DEST_OUTSIDE_FENCE);
+        copter.Log_Write_GuidedTarget(SubMode::Rejected, dest_loc, (dest_loc.get_alt_frame() == Location::AltFrame::ABOVE_TERRAIN), Vector3f(), Vector3f());
         // failure is propagated to GCS with NAK
         return false;
     }
