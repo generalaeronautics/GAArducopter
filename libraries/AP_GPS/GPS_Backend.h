@@ -109,18 +109,42 @@ public:
     bool enable_timeout_failsafe = false;
 
     // GPS NMEA parameters (only used in NMEA based GPS)
-    bool enable_RAWDATA_request = false;            // enable requesting for RAWDATA info from Trimble BD992 module
+    uint8_t enable_BD922_mode = 0;                  // enable requesting for RAWDATA & using GSOF messages from Trimble BD992 module
+    bool request_subscription_info = false;         // If enabled, asks BD992 for subscription related info
     bool enable_status_shift_decay = false;         // false => because, disabling the functionality
     int16_t heading_offset = 0;                     // Heading offset subtracted from the Heading computed by the GNSS module
+    float hdt_heading = 0;                          // HDT heading for logging purpose
 
     // GPS data check status
     bool gps_data_is_good = true;
     // Is raw GPS stream data logging enabled
     bool raw_logging_enabled = false;
 
+
+    // Obtained from K827
+    bool have_k827_stations_info = false;
+    uint8_t position_quality;                       // Position quality
+    uint8_t heading_quality;                        // Heading quality
+    uint8_t sys_time_available;                     // System time available
+    uint16_t vcxo_oscillator_value;                 // VCXO crystal oscillator value
+    uint8_t base_tracked_sats;                      // Base station tracked satellites
+    uint8_t base_solution_sats;                     // Base station solution satellites
+    uint8_t base_snr_quality;                       // Base SNR quality
+    uint8_t base_snr_value;                         // Base SNR value
+    uint8_t base_antenna_status;                    // Base Antenna status
+    uint8_t base_obstruction_percentage;            // Base obstruction rate
+    uint8_t rover_tracked_sats;                     // Rover station tracked satellites
+    uint8_t rover_solution_sats;                    // Rover station solution satellites
+    uint8_t rover_snr_quality;                      // Rover SNR quality
+    uint8_t rover_snr_value;                        // Rover SNR value
+    uint8_t rover_antenna_status;                   // Rover Antenna status
+    uint8_t rover_obstruction_percentage;           // Rover obstruction rate
+
+
+    // Obtained from BD992
     bool have_error_info = false;
     bool have_constellation_status = false;
-    bool enable_poserror_logging = false;
+    bool enable_rawinfo_logging = false;
     bool enable_posstatus_logging = false;
     float heading_error;                                       // error in heading (deg.) w.r.t True North
     float latitude_error;                                      // (1-sigma) error in latitude (meters)
@@ -131,9 +155,33 @@ public:
     float up_pos_error;                                        // (1-sigma) error in up (meters)
     float rms_pos_error;                                       // Position error RMS value
     float std_dev_pos_error;                                   // Position error Std. Dev. value
+    float clock_drift;                                         // Receiver Clock drift
+    float clock_offset;                                        // Receiver Clock offset
+    double r_latitude;                                         // latitude data in RAWDATA message
+    double r_longitude;                                        // longitude data in RAWDATA message
+    double r_altitude;                                         // altitude data in RAWDATA message (meters)
+    uint8_t sats_num_used_in_solution;                         // Number of satellites used in the solution
+    uint8_t sats_num_tracked;                                  // Number of satellites actually tracked
+    uint8_t motion_state;                                      // Receiver Motion State
     uint8_t pos_augment_type;                                  // BD992 - RAWDATA position augmentation type
     uint8_t pos_process_type;                                  // BD992 - RAWDATA position processing type
     int8_t constellation_status[8];                            // Constellation fix status   (order: GPS, GLONASS, Galileo, BeiDou, QZSS, unassigned, unassigned, unassigned)
+
+    // GSOF data available
+    bool gsof_msg_num[300] = {false};                          // The GSOF_msg_num index get set as True when a particular GSOF message is available
+
+    // GSOF data
+    uint8_t g_velocity_flag;
+    uint8_t g_attitude_flag;
+    uint8_t g_attitude_num_of_sats_used;
+    uint8_t g_calculation_mode;
+    float g_horizontal_vel;
+    float g_vertical_vel;
+    float g_ground_course;
+    float g_yaw_variance;
+    float g_antennae_range_variance;
+    double g_heading;
+    double g_antennae_range;
 
 protected:
     AP_HAL::UARTDriver *port;           ///< UART we are attached to
@@ -203,7 +251,7 @@ private:
     // support raw GPS logging
     static struct loginfo {
         int fd = -1;
-        ByteBuffer buf{16000};
+        ByteBuffer buf{20000};
         uint32_t last_written_time_ms;
         // convert to buffer write format
         uint32_t buf_convert(uint32_t data) {

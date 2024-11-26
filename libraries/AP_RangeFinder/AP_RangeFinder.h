@@ -108,11 +108,12 @@ public:
 
     // The RangeFinder_State structure is filled in by the backend driver
     struct RangeFinder_State {
-        uint16_t distance_cm;           // distance: in cm
-        uint16_t voltage_mv;            // voltage in millivolts, if applicable, otherwise 0
-        enum RangeFinder::Status status; // sensor status
-        uint8_t  range_valid_count;     // number of consecutive valid readings (maxes out at 10)
-        uint32_t last_reading_ms;       // system time of last successful update from sensor
+        uint16_t distance_cm;               // distance: in cm
+        uint16_t distance_glitch_prot_cm;   // gitch protected distance: in cm
+        uint16_t voltage_mv;                // voltage in millivolts, if applicable, otherwise 0
+        enum RangeFinder::Status status;    // sensor status
+        uint8_t  range_valid_count;         // number of consecutive valid readings (maxes out at 10)
+        uint32_t last_reading_ms;           // system time of last successful update from sensor
 
         const struct AP_Param::GroupInfo *var_info;
     };
@@ -172,6 +173,7 @@ public:
     // methods to return a distance on a particular orientation from
     // any sensor which can current supply it
     uint16_t distance_cm_orient(enum Rotation orientation) const;
+    void set_distance_glitch_prot_cm_orient(enum Rotation orientation, uint16_t dist_cm);
     int16_t max_distance_cm_orient(enum Rotation orientation) const;
     int16_t min_distance_cm_orient(enum Rotation orientation) const;
     int16_t ground_clearance_cm_orient(enum Rotation orientation) const;

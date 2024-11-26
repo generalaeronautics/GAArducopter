@@ -72,10 +72,6 @@
 
 extern const AP_HAL::HAL& hal;
 
-// NPNT
-bool AP_Arming::npnt_allowed = false;
-char AP_Arming::npnt_reason[40]{};
-
 const AP_Param::GroupInfo AP_Arming::var_info[] = {
 
     // @Param{Plane, Rover}: REQUIRE
@@ -132,6 +128,22 @@ const AP_Param::GroupInfo AP_Arming::var_info[] = {
     // @Values: 0:Disabled, 4:Waits for 3D-DGPS, 5:Waits for RTK float, 6:Waits for RTK fix
     // @User: Advanced
     AP_GROUPINFO("CHECK_RTX",        9,     AP_Arming,  checks_gps_status,       0),
+
+    // @Param: BOOT_WAIT
+    // @DisplayName: Arm Checks to wait for specified time (in seconds) since boot-up
+    // @Description: Checks the system time prior to arming motor. This arming checks verifies whether the specified amount of time is elapsed since boot-up before arming the vehicle.
+    // @Values: <=0:Disabled, >0:Enabled, Min = 0, Max = 900seconds
+    // @User: Advanced
+    AP_GROUPINFO("BOOT_WAIT",        10,     AP_Arming,  bootup_wait_time_sec,       0),
+
+#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
+    // @Param: NPNT_SIM
+    // @DisplayName: Enable or Disable NPNT checks for SITL
+    // @Description: Enable or Disable NPNT checks for SITL
+    // @Values: 0:Disabled, 1:Enabled
+    // @User: Advanced
+    AP_GROUPINFO("NPNT_SIM",        11,     AP_Arming,  enable_sim_npnt,       0),
+#endif
 
     AP_GROUPEND
 };
@@ -512,23 +524,28 @@ bool AP_Arming::gps_checks(bool report)
         // GNSS-Convergence Arming check (as of now, its time-based)
         if (checks_gps_status >= 3) {
             // Updating the time at when the required GNSS status was achieved (if code is at this section, then the status requirement must have been met)
+            uint32_t now_ms = AP_HAL::millis();
             if (status_attained_time_ms == 0) {
-                    status_attained_time_ms = AP_HAL::millis();
+                status_attained_time_ms = now_ms;
             }
-            uint32_t elapsed_time_ms = AP_HAL::millis() - status_attained_time_ms;
+            uint32_t elapsed_time_ms = now_ms - status_attained_time_ms;
 
             // Minimum duration required to be in the required GNSS status
-            uint32_t status_minimum_duration_req_ms = 120000;
+            uint32_t status_minimum_duration_req_ms = 60000; // 1 minute
+            uint32_t minimum_boot_duration_req_ms = MAX(0, MIN(bootup_wait_time_sec, 900))*1000;
+            uint32_t wait_time_ms = 0;
+
             switch (checks_gps_status) {
                 case AP_GPS::GPS_OK_FIX_3D: // for GPS status 3
-                    status_minimum_duration_req_ms = 60000;
+                    wait_time_ms = MAX(0, (int32_t)(status_minimum_duration_req_ms - elapsed_time_ms));
                     break;
-                default: // for GPS status 4, 5 and 6 
+                default: // for GPS status 4, 5 and 6
+                    wait_time_ms = MAX(0, MAX((int32_t)(minimum_boot_duration_req_ms - now_ms), (int32_t)(status_minimum_duration_req_ms - elapsed_time_ms)));
                     break;
             }
 
-            if ((status_attained_time_ms == 0) || (elapsed_time_ms < status_minimum_duration_req_ms)) {
-                check_failed(ARMING_CHECK_GPS, report, "Waiting for GNSS convergence (ETA %u sec)", (uint16_t)((status_minimum_duration_req_ms - elapsed_time_ms)/1e3));
+            if ((status_attained_time_ms == 0) || (wait_time_ms > 0)) {
+                check_failed(ARMING_CHECK_GPS, report, "Waiting for GNSS convergence (ETA %u sec)", (uint16_t)(wait_time_ms/1e3));
                 return false;
             }
         }
@@ -582,12 +599,16 @@ bool AP_Arming::gps_checks(bool report)
 
 bool AP_Arming::gps_yaw_check(bool report)
 {
-    const AP_GPS &gps = AP::gps();
-    
-    //GPS heading compared with ATT heading
-    if (!gps.is_yaw_valid()) {
-        check_failed(ARMING_CHECK_GPS, report, "Waiting for EKF Yaw convergence!");
-        return false;
+    if (AP::ahrs_navekf().EKF3.healthy()) {
+        AP_NavEKF_Source::SourceYaw yaw_src = AP::ahrs_navekf().EKF3.get_yaw_source();
+        if ((yaw_src == AP_NavEKF_Source::SourceYaw::GPS) || (yaw_src == AP_NavEKF_Source::SourceYaw::GPS_COMPASS_FALLBACK)) {
+            //GNSS heading compared with ATT heading
+            const AP_GPS &gps = AP::gps();   
+            if (!gps.is_yaw_valid()) {
+                check_failed(ARMING_CHECK_GPS, report, "Waiting for Heading convergence!");
+                return false;
+            }
+        }
     }
 
     return true;
@@ -868,18 +889,19 @@ bool AP_Arming::board_voltage_checks(bool report)
 // NPNT check
 bool AP_Arming::npnt_checks(bool report){
 
-    //Disabled NPNT failsafe check for SITL -> Earlier used to give warnings for SITL where there is no switch
-    #if CONFIG_HAL_BOARD == HAL_BOARD_SITL
-        return true;
-    #endif
+//Disabled NPNT failsafe check for SITL -> Earlier used to give warnings for SITL where there is no switch
+#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
+        if (!enable_sim_npnt) {
+            return true;
+        }
+#endif
 
 	if ((checks_to_perform & ARMING_CHECK_ALL) || (checks_to_perform & ARMING_CHECK_NPNT)) {
 		if(!npnt_allowed) {
 			if(npnt_reason[0]==0) {
 				check_failed(ARMING_CHECK_NPNT, report, "Awaiting Payload system clearance");
-			}
-            else {
-                check_failed(ARMING_CHECK_NPNT, report, "PS: %s",(const char*)&npnt_reason);
+			} else {
+                check_failed(ARMING_CHECK_NPNT, report, "%s: %s", (const char*)&npnt_source, (const char*)&npnt_reason);
             }
 			return false;
 		}

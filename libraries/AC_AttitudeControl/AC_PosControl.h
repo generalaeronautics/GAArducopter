@@ -438,12 +438,13 @@ protected:
     AP_Float        _lean_angle_max;    // Maximum autopilot commanded angle (in degrees). Set to zero for Angle Max
     AP_Float        _shaping_jerk_xy;   // Jerk limit of the xy kinematic path generation in m/s^3 used to determine how quickly the aircraft varies the acceleration target
     AP_Float        _shaping_jerk_z;    // Jerk limit of the z kinematic path generation in m/s^3 used to determine how quickly the aircraft varies the acceleration target
+    AP_Float        _zoff_gain;         // Z-offset (terrain) correction multiplier to the Jerk limit of the z kinematic path generation
     AC_P_2D         _p_pos_xy;          // XY axis position controller to convert distance error to desired velocity
     AC_P_1D         _p_pos_z;           // Z axis position controller to convert altitude error to desired climb rate
     AC_PID_2D       _pid_vel_xy;        // XY axis velocity controller to convert velocity error to desired acceleration
     AC_PID_Basic    _pid_vel_z;         // Z axis velocity controller to convert climb rate error to desired acceleration
     AC_PID          _pid_accel_z;       // Z axis acceleration controller to convert desired acceleration to throttle output
-AP_Float       _psc_accel_max_xy_cmss;  //max acceleration values from position controller parameters
+    AP_Float        _psc_accel_max_xy_cmss;  //max acceleration values from position controller parameters
 
     // internal variables
     float       _dt;                    // time difference (in seconds) between calls from the main program

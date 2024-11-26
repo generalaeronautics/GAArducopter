@@ -530,14 +530,14 @@ bool AP_Arming_Copter::mandatory_gps_checks(bool display_failure)
     if (mode_requires_gps) {
         if (!copter.position_ok()) {
             // vehicle level position estimate checks
-            check_failed(display_failure, "Need Position Estimate");
+            check_failed(display_failure, "GNSS Initializing");
             return false;
         }
     } else {
         if (fence_requires_gps) {
             if (!copter.position_ok()) {
                 // clarify to user why they need GPS in non-GPS flight mode
-                check_failed(display_failure, "Fence enabled, need position estimate");
+                check_failed(display_failure, "Fence Initializing");
                 return false;
             }
         } else {

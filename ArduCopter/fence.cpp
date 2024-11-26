@@ -22,9 +22,24 @@ void Copter::fence_check()
 
     // if there is a new breach take action
     if (new_breaches) {
+        char breach_info[40] = "";
+        if (new_breaches & AC_FENCE_TYPE_ALT_MAX) {
+            snprintf(breach_info + strlen(breach_info), sizeof(breach_info) - strlen(breach_info), " -ALTMAX"); // appending to existing breach_info string
+        }
+        if (new_breaches & AC_FENCE_TYPE_ALT_MIN) {
+            snprintf(breach_info + strlen(breach_info), sizeof(breach_info) - strlen(breach_info), " -ALTMIN"); // appending to existing breach_info string
+        }
+        if (new_breaches & AC_FENCE_TYPE_CIRCLE) {
+            snprintf(breach_info + strlen(breach_info), sizeof(breach_info) - strlen(breach_info), " -RADIUS"); // appending to existing breach_info string
+        }
+        if (new_breaches & AC_FENCE_TYPE_POLYGON) {
+            snprintf(breach_info + strlen(breach_info), sizeof(breach_info) - strlen(breach_info), " -POLYGON"); // appending to existing breach_info string
+        }
 
         if (!copter.ap.land_complete) {
-            GCS_SEND_TEXT(MAV_SEVERITY_NOTICE, "Fence Breached");
+            GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "Fence Breached%s", breach_info);
+        } else {
+            GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "Out of Fence%s", breach_info);
         }
 
         // if the user wants some kind of response and motors are armed

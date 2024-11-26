@@ -67,22 +67,25 @@ public:
 
 private:
     /// Coding for the GPS sentences that the parser handles
-    enum _sentence_types : uint16_t {      //there are some more than 10 fields in some sentences , thus we have to increase these value.
+    enum _sentence_types : uint16_t {       //there are some more than 10 fields in some sentences , thus we have to increase these value.
         _GPS_SENTENCE_RMC = 32,
         _GPS_SENTENCE_GGA = 64,
         _GPS_SENTENCE_VTG = 96,
         _GPS_SENTENCE_HDT = 128,
-        _GPS_SENTENCE_PHD = 138, // extension for AllyStar GPS modules
-        _GPS_SENTENCE_THS = 160, // True heading with quality indicator, available on Trimble MB-Two
-        _GPS_SENTENCE_VEL = 200, // VEL Message from Trimble MB Two
-        _GPS_SENTENCE_PBN = 230, // PBN Message from Trimble
+        _GPS_SENTENCE_PHD = 138,            // extension for AllyStar GPS modules
+        _GPS_SENTENCE_THS = 160,            // True heading with quality indicator, available on Trimble MB-Two
+        _GPS_SENTENCE_VEL = 200,            // VEL Message from Trimble MB Two
+        _GPS_SENTENCE_PBN = 230,            // PBN Message from Trimble
         _GPS_SENTENCE_GST = 260,
-        _GPS_SENTENCE_RAWDATA = 300,
+        _GPS_SENTENCE_RAWDATA = 300,        // RAWDATA 57h from Trimble
         _GPS_SENTENCE_GNS = 340,
-        _GPS_SENTENCE_KSXT = 370,   // Velocity data from SinoGNSS K827 module
-        _GPS_SENTENCE_SYSRTS = 400, // Antenna status data from SinoGNSS K827 module
-        _GPS_SENTENCE_YBM = 440,    // Serial No. status data from SinoGNSS K827 module
-        _GPS_SENTENCE_TYPE_SHR = 10000, // SHR Message from Trimble
+        _GPS_SENTENCE_KSXT = 370,           // Velocity data from SinoGNSS K827 module
+        _GPS_SENTENCE_SYSRTS = 400,         // Antenna status data from SinoGNSS K827 module
+        _GPS_SENTENCE_YBM = 440,            // Serial No. status data from SinoGNSS K827 module
+        _GPS_SENTENCE_RETOPT = 480,         // RETOPT 4Bh from Trimble
+        _GPS_SENTENCE_TYPE_SHR = 2000,      // SHR Message from Trimble
+        _GPS_SENTENCE_TYPE_GSOF = 3000,     // GSOF data from Trimble
+        _GPS_SENTENCE_TYPE_SKIPIT = 3001,   // Data from Trimble that needs to be skipped
         _GPS_SENTENCE_OTHER = 0
     };
 
@@ -125,10 +128,10 @@ private:
     /// return true if we have a new set of NMEA messages
     bool _have_new_message(void);
 
-    uint8_t _parity;                                                    ///< NMEA message checksum accumulator
+    uint8_t _parity;                                            ///< NMEA message checksum accumulator
     bool _is_checksum_term;                                     ///< current term is the checksum
-    char _term[15];                                                     ///< buffer for the current term within the current sentence
-    uint16_t _sentence_type;                                     ///< the sentence type currently being processed
+    char _term[15];                                             ///< buffer for the current term within the current sentence
+    uint16_t _sentence_type;                                    ///< the sentence type currently being processed
     uint8_t _term_number;                                       ///< term index within the current sentence
     uint8_t _term_offset;                                       ///< character offset with the term being received
     uint16_t _sentence_length;
@@ -139,8 +142,33 @@ private:
     bool _have_gps_yaw = false;
 
     bool _rawdata_requested = false;                            // requested RAWDATA info
-    bool _data_looks_like_rawdata = false;                      // verifying whether response is RAWDATA type 29
-    uint8_t _rawdata_message_length = 0;
+    bool _data_looks_like_rawdata = false;                      // verifying whether response is (Trimble) RAWDATA type 29
+    bool _data_looks_like_gsof = false;                         // verifying whether data is (Trimble) GSOF
+    bool _data_looks_like_retopt = false;                       // verifying whether data is (Trimble) RETOPT
+    bool _data_needs_be_skipped = false;                        // data thant needs to skipped in Trimble
+    uint8_t _packet_message_length = 0;
+    uint8_t _gsof_page_index = 0;
+    uint8_t _gsof_max_page_index = 0;
+    uint16_t _gsof_transmission_num = 0;
+    uint16_t _gsof_msg_type = 0;                                // Trimble GSOF message type
+    uint16_t _gsof_msg_length = 0;                              // Trimble GSOF message length
+
+    unsigned char Packet_message_bytes[300];                        // data from 40h Report packet (GSOF) & 57h Report packet (RAWDATA) are stored here
+    void gsof_decode(uint8_t pos, uint8_t length, uint64_t &out);   // decode function for GSOF for 64-bit unsigned integer data
+    void gsof_decode(uint8_t pos, uint8_t length, uint8_t &out);    // decode function for GSOF for 8-bit unsigned integer data
+    void gsof_decode(uint8_t pos, uint8_t length, uint16_t &out);   // decode function for GSOF for 16-bit unsigned integer data
+    void gsof_decode(uint8_t pos, uint8_t length, int8_t &out);     // decode function for GSOF for 8-bit signed integer data
+    void gsof_decode(uint8_t pos, uint8_t length, int16_t &out);    // decode function for GSOF for 16-bit signed integer data
+    void gsof_decode(uint8_t pos, uint8_t length, float &out);      // decode function for GSOF for float data
+    void gsof_decode(uint8_t pos, uint8_t length, double &out);     // decode function for GSOF for double data
+
+    uint16_t rtx_start_date;                                   // RTX subscription start day (wrt 6 Jan 1980)
+    uint16_t rtx_expiry_date;                                  // RTX subscription end day (wrt 6 Jan 1980)
+    char rtx_type[15] = "";                                    // RTX subscription type
+
+    void get_date_from(uint8_t &day, uint8_t &month, uint16_t &year, int elapsedDays);
+    uint8_t daysInMonth(uint8_t month, uint16_t year);
+    bool isLeapYear(int year);
 
     // The result of parsing terms within a message is stored temporarily until
     // the message is completely processed and the checksum validated.
@@ -177,7 +205,7 @@ private:
     uint32_t _last_RMC_ms;
     uint32_t _last_GGA_ms;
     uint32_t _last_VTG_ms;
-    uint32_t _last_HDT_THS_ms;
+    uint32_t _last_Heading_ms;
     uint32_t _last_PHD_12_ms;
     uint32_t _last_PHD_26_ms;
     uint32_t _last_fix_ms;
@@ -195,11 +223,14 @@ private:
     bool _add_pos_delta = false;
 
     uint32_t _last_yaw_changed_ms = 0;
+    uint32_t _last_bad_yaw_calc = 0;
     uint32_t _last_vel_changed_ms = 0;
     uint32_t _last_pos_changed_ms = 0;
     uint32_t _last_gps_status_as_five_ms = 0;
 
-    char _string_data[100] = "";
+    char _serial_no[52] = "";
+    bool _model_no_updated = false;
+    bool _serial_no_updated = false;
 
     /// @name	Init strings
     ///			In ::init, an attempt is made to configure the GPS

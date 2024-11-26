@@ -286,7 +286,7 @@ void gcs_out_of_space_to_send_count(mavlink_channel_t chan)
 }
 
 // send GA_GET message to CC
-void GCS::request_cc_for(char* request_id)
+void GCS::request_cc_for(const char* request_id)
 {
     for (uint8_t i=0; i<num_gcs(); i++) {
         GCS_MAVLINK &c = *chan(i);
@@ -300,8 +300,38 @@ void GCS::request_cc_for(char* request_id)
     }
 }
 
+// send GA_GET message to App(GCS)
+void GCS::request_app_for(const char* request_id)
+{
+    for (uint8_t i=0; i<num_gcs(); i++) {
+        GCS_MAVLINK &c = *chan(i);
+        if (c.is_private()) {
+            continue;
+        }
+        if (!c.is_active()) {
+            continue;
+        }
+        c.request_app_for(request_id);
+    }
+}
+
+// send GA_GET message to CC/GCS and others
+void GCS::request_for(const char* request_id)
+{
+    for (uint8_t i=0; i<num_gcs(); i++) {
+        GCS_MAVLINK &c = *chan(i);
+        if (c.is_private()) {
+            continue;
+        }
+        if (!c.is_active()) {
+            continue;
+        }
+        c.request_for(request_id);
+    }
+}
+
 // send GA_SET message to CC
-void GCS::instruct_cc_that(char* instruct_id, char* instruct_val)
+void GCS::instruct_cc_that(const char* instruct_id, const char* instruct_val)
 {
     for (uint8_t i=0; i<num_gcs(); i++) {
         GCS_MAVLINK &c = *chan(i);
@@ -315,8 +345,38 @@ void GCS::instruct_cc_that(char* instruct_id, char* instruct_val)
     }
 }
 
+// send GA_SET message to App(GCS)
+void GCS::instruct_app_that(const char* instruct_id, const char* instruct_val)
+{
+    for (uint8_t i=0; i<num_gcs(); i++) {
+        GCS_MAVLINK &c = *chan(i);
+        if (c.is_private()) {
+            continue;
+        }
+        if (!c.is_active()) {
+            continue;
+        }
+        c.instruct_app_that(instruct_id, instruct_val);
+    }
+}
+
+// send GA_SET message to CC/GCS and others
+void GCS::instruct_that(const char* instruct_id, const char* instruct_val)
+{
+    for (uint8_t i=0; i<num_gcs(); i++) {
+        GCS_MAVLINK &c = *chan(i);
+        if (c.is_private()) {
+            continue;
+        }
+        if (!c.is_active()) {
+            continue;
+        }
+        c.instruct_that(instruct_id, instruct_val);
+    }
+}
+
 // send GA_PARAM message to CC
-void GCS::notify_cc_that(char* instruct_id, char* instruct_val)
+void GCS::notify_cc_that(const char* instruct_id, const char* instruct_val)
 {
     for (uint8_t i=0; i<num_gcs(); i++) {
         GCS_MAVLINK &c = *chan(i);
@@ -330,8 +390,23 @@ void GCS::notify_cc_that(char* instruct_id, char* instruct_val)
     }
 }
 
+// send GA_PARAM message to App(GCS)
+void GCS::notify_app_that(const char* instruct_id, const char* instruct_val)
+{
+    for (uint8_t i=0; i<num_gcs(); i++) {
+        GCS_MAVLINK &c = *chan(i);
+        if (c.is_private()) {
+            continue;
+        }
+        if (!c.is_active()) {
+            continue;
+        }
+        c.notify_app_that(instruct_id, instruct_val);
+    }
+}
+
 // broadcast GA_PARAM message to CC/GCS and others
-void GCS::notify_that(char* instruct_id, char* instruct_val)
+void GCS::notify_that(const char* instruct_id, const char* instruct_val)
 {
     for (uint8_t i=0; i<num_gcs(); i++) {
         GCS_MAVLINK &c = *chan(i);

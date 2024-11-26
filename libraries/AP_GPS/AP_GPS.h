@@ -169,6 +169,7 @@ public:
         float ground_course;                ///< ground course in degrees
         float gps_yaw;                      ///< GPS derived yaw information, if available (degrees)
         uint32_t gps_yaw_time_ms;           ///< timestamp of last GPS yaw reading
+        bool ekf_heading_initialized;       ///< EKF has initialized heading
         bool  gps_yaw_configured;           ///< GPS is configured to provide yaw
         uint16_t hdop;                      ///< horizontal dilution of precision in cm
         uint16_t vdop;                      ///< vertical dilution of precision in cm
@@ -202,7 +203,8 @@ public:
         uint32_t rtk_accuracy;             ///< Current estimate of 3D baseline accuracy (receiver dependent, typical 0 to 9999)
         int32_t  rtk_iar_num_hypotheses;   ///< Current number of integer ambiguity hypotheses
 
-        char board_serial_num[100];        /// GNSS Board's serial number
+        char board_serial_num[60] = "";    /// GNSS Board's serial number
+        char gnss_xinfo[60] = "";          /// GNSS subscription type and other info string
     };
 
     /// Startup initialisation.
@@ -338,6 +340,8 @@ public:
         return gps_yaw_deg(primary_instance, yaw_deg, accuracy_deg, time_ms);
     }
 
+    void set_ekf_init_status(uint8_t instance, bool init_status);
+
     // number of locked satellites
     uint8_t num_sats(uint8_t instance) const {
         return state[instance].num_sats;
@@ -435,6 +439,14 @@ public:
         return state[instance].board_serial_num;
     }
     
+    const char *rtx_subs() const {
+        return state[primary_instance].gnss_xinfo;
+    }
+
+    const char *rtx_subs(uint8_t instance) const {
+        return state[instance].gnss_xinfo;
+    }
+
     // the expected lag (in seconds) in the position and velocity readings from the gps
     // return true if the GPS hardware configuration is known or the lag parameter has been set manually
     bool get_lag(uint8_t instance, float &lag_sec) const;
@@ -556,7 +568,7 @@ public:
     bool gps_data_status(uint8_t instance, size_t buflen, char * buffer) const;
 
     // Query GNSS satellites and accuracy status
-    void write_GNSS_stats(void);
+    void write_GNSS_stats(uint8_t instance);
 
     uint32_t gps_raw_lognum[GPS_MAX_RECEIVERS];
 
@@ -589,8 +601,9 @@ protected:
     AP_Float _fs_gps_status_timeout_sec;     // GPS status (<5) timeout duration to trigger failsafe
     
     AP_Int8 _log_raw_gps_msg;                // Log the raw GPS stream onto a file
-    AP_Int8 _prearm_yaw_error;               // Allowed yaw error between ATT & GPS heading values (+/- 15)
-    AP_Int8 _enable_rawdata_messages;        // enable_bd992_messages
+    AP_Int8 _prearm_yaw_error;               // Allowed yaw error between ATT & GNSS heading values (+/- 15)
+    AP_Int8 _prearm_comp_yaw_error;          // Allowed yaw error between Compass & GNSS heading values (+/- 35)
+    AP_Int8 _enable_bd992_messages;          // enable_bd992_messages
     AP_Int16 _gnss_heading_offset;           // GNSS Heading/Yaw offset with respect to system/flight forward
 
 #if GPS_MAX_RECEIVERS > 1 && HAL_ENABLE_LIBUAVCAN_DRIVERS
@@ -644,7 +657,7 @@ private:
     // which ports are locked
     uint8_t locked_ports;
 
-    uint32_t last_gnss_stats_check;
+    uint32_t last_gnss_stats_check[GPS_MAX_RECEIVERS];
 
     // state of auto-detection process, per instance
     struct detect_state {

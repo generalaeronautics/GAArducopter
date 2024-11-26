@@ -965,6 +965,7 @@ void AP_Logger::WriteV(const char *name, const char *labels, const char *units, 
         // unable to map name to a messagetype; could be out of
         // msgtypes, could be out of slots, ...
 #if !APM_BUILD_TYPE(APM_BUILD_Replay)
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "logger_mapfailure: %s %u", name, (uint8_t)is_critical);
         INTERNAL_ERROR(AP_InternalError::error_t::logger_mapfailure);
 #endif
         return;

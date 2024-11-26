@@ -1227,8 +1227,8 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
 
     // @Param: LOG_FILES_LIM
     // @DisplayName: Whether to enable the Log Rotation code, and if enabled what is max number of logs to keep
-    // @Description: Whether to enable the Log Rotation code, and if enabled what is max number of logs to keep. (-1: Disable; Min:10; Max:90)
-    // @Range: 10 90 (-1: Disable)
+    // @Description: Whether to enable the Log Rotation code, and if enabled what is max number of logs to keep. (-1: Disable; Min:30; Max:150)
+    // @Range: 30 150 (-1: Disable)
     // @Increment: 1
     // @User: Advanced    
     AP_GROUPINFO("LOG_FILES_LIM", 9, ParametersG2, log_rotation_num, -1),
@@ -1248,6 +1248,14 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @Increment: 0.01
     // @User: Advanced
     AP_GROUPINFO("MOT_MISALGN_YI", 11, ParametersG2, mot_misalign_yI, 0.06),
+
+    // @Param: RFND_GLITCH_TIME
+    // @DisplayName: The maximum duration of the glitch for the primary Terrain tracking rangefinder (in seconds)
+    // @Description: Specify the maximum duration for which the glitch will persist for in the primary Terrain tracking rangefinder (in seconds)
+    // @Range: 0 3
+    // @Increment: 0.01
+    // @User: Advanced
+    AP_GROUPINFO("RFND_GLITCH_TIME", 12, ParametersG2, rfnd_glitch_max_time, 0.15),
 
     AP_GROUPEND
 };
