@@ -89,6 +89,10 @@ void ModeGuided::run()
     case SubMode::Angle:
         angle_control_run();
         break;
+
+    case SubMode::Rejected:
+    case SubMode::Failed:
+        break;
     }
  }
 
@@ -126,6 +130,7 @@ bool ModeGuided::do_user_takeoff_start(float takeoff_alt_cm)
         // failure to set destination can only be because of missing terrain data
         gcs().send_text(MAV_SEVERITY_WARNING,"Command failed: Missing Terrain Data");
         AP::logger().Write_Error(LogErrorSubsystem::NAVIGATION, LogErrorCode::FAILED_TO_SET_DESTINATION);
+        copter.Log_Write_GuidedTarget(SubMode::Failed, target_loc, frame == Location::AltFrame::ABOVE_TERRAIN, Vector3f(), Vector3f());
         // failure is propagated to GCS with NAK
         return false;
     }
@@ -144,9 +149,7 @@ bool ModeGuided::do_user_takeoff_start(float takeoff_alt_cm)
     // record takeoff has not completed
     takeoff_complete = false;
 
-    Location loc_vector;
-    wp_nav->get_oa_wp_destination(loc_vector);
-    copter.Log_Write_GuidedTarget(guided_mode, Vector3d(loc_vector.lat, loc_vector.lng, loc_vector.alt), frame == Location::AltFrame::ABOVE_TERRAIN, Vector3f(), Vector3f());
+    copter.Log_Write_GuidedTarget(guided_mode, target_loc, frame == Location::AltFrame::ABOVE_TERRAIN, Vector3f(), Vector3f());
     return true;
 }
 
@@ -318,6 +321,7 @@ bool ModeGuided::set_destination(const Vector3f& destination, bool use_yaw, floa
     if (!copter.fence.check_destination_within_fence(dest_loc)) {
         gcs().send_text(MAV_SEVERITY_WARNING,"Command failed: Destination is outside Fence");
         AP::logger().Write_Error(LogErrorSubsystem::NAVIGATION, LogErrorCode::DEST_OUTSIDE_FENCE);
+        copter.Log_Write_GuidedTarget(SubMode::Rejected, dest_loc, terrain_alt, Vector3f(), Vector3f());
         // failure is propagated to GCS with NAK
         return false;
     }
@@ -337,8 +341,8 @@ bool ModeGuided::set_destination(const Vector3f& destination, bool use_yaw, floa
         wp_nav->set_wp_destination(destination, terrain_alt);
 
         // log target
-        copter.Log_Write_GuidedTarget(guided_mode, Vector3d(destination.x, destination.y, destination.z), terrain_alt, Vector3f(), Vector3f());
         send_notification = true;
+        copter.Log_Write_GuidedTarget(guided_mode, dest_loc, terrain_alt, Vector3f(), Vector3f());
         return true;
     }
 
@@ -355,6 +359,7 @@ bool ModeGuided::set_destination(const Vector3f& destination, bool use_yaw, floa
         if (!wp_nav->get_terrain_offset(origin_terr_offset)) {
             // if we don't have terrain altitude then stop
             init(true);
+            copter.Log_Write_GuidedTarget(SubMode::Failed, dest_loc, terrain_alt, Vector3f(), Vector3f());
             return false;
         }
         // convert origin to alt-above-terrain if necessary
@@ -377,10 +382,8 @@ bool ModeGuided::set_destination(const Vector3f& destination, bool use_yaw, floa
     update_time_ms = millis();
 
     // log target
-    copter.Log_Write_GuidedTarget(guided_mode, guided_pos_target_cm, guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
-
     send_notification = true;
-
+    copter.Log_Write_GuidedTarget(guided_mode, dest_loc, guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
     return true;
 }
 
@@ -411,6 +414,7 @@ bool ModeGuided::set_destination(const Location& dest_loc, bool use_yaw, float y
     if (!copter.fence.check_destination_within_fence(dest_loc)) {
         gcs().send_text(MAV_SEVERITY_WARNING,"Command failed: Destination is outside Fence");
         AP::logger().Write_Error(LogErrorSubsystem::NAVIGATION, LogErrorCode::DEST_OUTSIDE_FENCE);
+        copter.Log_Write_GuidedTarget(SubMode::Rejected, dest_loc, (dest_loc.get_alt_frame() == Location::AltFrame::ABOVE_TERRAIN), Vector3f(), Vector3f());
         // failure is propagated to GCS with NAK
         return false;
     }
@@ -426,6 +430,7 @@ bool ModeGuided::set_destination(const Location& dest_loc, bool use_yaw, float y
             // failure to set destination can only be because of missing terrain data
             gcs().send_text(MAV_SEVERITY_WARNING,"Command failed: Missing Terrain Data");
             AP::logger().Write_Error(LogErrorSubsystem::NAVIGATION, LogErrorCode::FAILED_TO_SET_DESTINATION);
+            copter.Log_Write_GuidedTarget(SubMode::Rejected, dest_loc, (dest_loc.get_alt_frame() == Location::AltFrame::ABOVE_TERRAIN), Vector3f(), Vector3f());
             // failure is propagated to GCS with NAK
             return false;
         }
@@ -434,8 +439,8 @@ bool ModeGuided::set_destination(const Location& dest_loc, bool use_yaw, float y
         set_yaw_state(use_yaw, yaw_cd, use_yaw_rate, yaw_rate_cds, relative_yaw);
 
         // log target
-        copter.Log_Write_GuidedTarget(guided_mode, Vector3d(dest_loc.lat, dest_loc.lng, dest_loc.alt), (dest_loc.get_alt_frame() == Location::AltFrame::ABOVE_TERRAIN), Vector3f(), Vector3f());
         send_notification = true;
+        copter.Log_Write_GuidedTarget(guided_mode, dest_loc, (dest_loc.get_alt_frame() == Location::AltFrame::ABOVE_TERRAIN), Vector3f(), Vector3f());
         return true;
     }
 
@@ -452,6 +457,8 @@ bool ModeGuided::set_destination(const Location& dest_loc, bool use_yaw, float y
     Vector3f pos_target_f;
     bool terrain_alt;
     if (!wp_nav->get_vector_NEU(dest_loc, pos_target_f, terrain_alt)) {
+        gcs().send_text(MAV_SEVERITY_WARNING,"Failed: NEU conversion");
+        copter.Log_Write_GuidedTarget(SubMode::Failed, dest_loc, (dest_loc.get_alt_frame() == Location::AltFrame::ABOVE_TERRAIN), Vector3f(), Vector3f());
         return false;
     }
 
@@ -463,6 +470,7 @@ bool ModeGuided::set_destination(const Location& dest_loc, bool use_yaw, float y
             // if we don't have terrain altitude then stop
             init(true);
             gcs().send_text(MAV_SEVERITY_WARNING,"Failed: Missing Terrain Data");
+            copter.Log_Write_GuidedTarget(SubMode::Failed, dest_loc, (dest_loc.get_alt_frame() == Location::AltFrame::ABOVE_TERRAIN), Vector3f(), Vector3f());
             return false;
         }
         // convert origin to alt-above-terrain if necessary
@@ -480,10 +488,8 @@ bool ModeGuided::set_destination(const Location& dest_loc, bool use_yaw, float y
     guided_accel_target_cmss.zero();
 
     // log target
-    copter.Log_Write_GuidedTarget(guided_mode, Vector3d(dest_loc.lat, dest_loc.lng, dest_loc.alt), guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
-
     send_notification = true;
-
+    copter.Log_Write_GuidedTarget(guided_mode, dest_loc, guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
     return true;
 }
 
@@ -507,7 +513,7 @@ void ModeGuided::set_accel(const Vector3f& acceleration, bool use_yaw, float yaw
 
     // log target
     if (log_request) {
-        copter.Log_Write_GuidedTarget(guided_mode, guided_pos_target_cm, guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
+        copter.Log_Write_GuidedTarget(guided_mode, Location(), guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
     }
 }
 
@@ -537,7 +543,7 @@ void ModeGuided::set_velaccel(const Vector3f& velocity, const Vector3f& accelera
 
     // log target
     if (log_request) {
-        copter.Log_Write_GuidedTarget(guided_mode, guided_pos_target_cm, guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
+        copter.Log_Write_GuidedTarget(guided_mode, Location(), guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
     }
 }
 
@@ -576,7 +582,7 @@ bool ModeGuided::set_destination_posvelaccel(const Vector3f& destination, const 
     guided_accel_target_cmss = acceleration;
 
     // log target
-    copter.Log_Write_GuidedTarget(guided_mode, guided_pos_target_cm, guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
+    copter.Log_Write_GuidedTarget(guided_mode, dest_loc, guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
     return true;
 }
 
@@ -632,10 +638,10 @@ void ModeGuided::set_angle(const Quaternion &q, float climb_rate_cms_or_thrust, 
     guided_angle_state.update_time_ms = millis();
 
     // log target
-    copter.Log_Write_GuidedTarget(guided_mode,
-                           Vector3d(guided_angle_state.roll_cd, guided_angle_state.pitch_cd, guided_angle_state.yaw_cd),
-                           false,
-                           Vector3f(0.0f, 0.0f, climb_rate_cms_or_thrust), Vector3f());
+    copter.Log_Write_GuidedTarget(  guided_mode,
+                                    Location(int32_t(guided_angle_state.roll_cd*1e5), int32_t(guided_angle_state.pitch_cd*1e5), int32_t(guided_angle_state.yaw_cd), Location::AltFrame::ABOVE_HOME),
+                                    false,
+                                    Vector3f(0.0f, 0.0f, climb_rate_cms_or_thrust), Vector3f());
 }
 
 // takeoff_run - takeoff in guided mode
@@ -1148,6 +1154,8 @@ int32_t ModeGuided::wp_bearing() const
     case SubMode::Accel:
     case SubMode::VelAccel:
     case SubMode::Angle:
+    case SubMode::Rejected:
+    case SubMode::Failed:
         // these do not have bearings
         return 0;
     }
@@ -1167,6 +1175,8 @@ float ModeGuided::crosstrack_error() const
     case SubMode::PosVelAccel:
         return pos_control->crosstrack_error();
     case SubMode::Angle:
+    case SubMode::Rejected:
+    case SubMode::Failed:
         // no track to have a crosstrack to
         return 0;
     }
