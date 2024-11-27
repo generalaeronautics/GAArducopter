@@ -19,7 +19,7 @@ AP_HAL::UARTDriver *ptr;
 const char *lastLog = "/APM/LOGS/LASTLOG.TXT";
 static THD_WORKING_AREA(sdCardReaderThread, 1024);
 static void cardReaderThread(void *arg);
-static int8_t nFileMax = -1;
+static int16_t nFileMax = -1;
 
 extern "C" {
 void can_printf(const char *fmt, ...);

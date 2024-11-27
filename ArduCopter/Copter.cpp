@@ -977,9 +977,9 @@ void Copter::one_hz_check()
         g2.land_consider_local_Terr_und.set_and_save(check_val);
     }
 
-    check_val = constrain_int16(g2.log_rotation_num.get(), -1, 150); // maximum number of logs to keep, after which the logs will be rotated
+    check_val = constrain_int16(g2.log_rotation_num.get(), -1, 180); // maximum number of logs to keep, after which the logs will be rotated
     if (check_val >= 0) {
-        check_val = constrain_int16(check_val, 30, 150); // minimum number of logs to keep cannot be less than 30
+        check_val = constrain_int16(check_val, 30, 180); // minimum number of logs to keep cannot be less than 30
     }
     if (check_val != (int16_t)g2.log_rotation_num.get()) {
         // setting the parameter back within contraints if greater than the range defined
