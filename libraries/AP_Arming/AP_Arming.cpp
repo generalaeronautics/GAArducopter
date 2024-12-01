@@ -899,7 +899,7 @@ bool AP_Arming::npnt_checks(bool report){
 	if ((checks_to_perform & ARMING_CHECK_ALL) || (checks_to_perform & ARMING_CHECK_NPNT)) {
 		if(!npnt_allowed) {
 			if(npnt_reason[0]==0) {
-				check_failed(ARMING_CHECK_NPNT, report, "Awaiting Payload system clearance");
+				check_failed(ARMING_CHECK_NPNT, report, "Awaiting sub-systems Initialization");
 			} else {
                 check_failed(ARMING_CHECK_NPNT, report, "%s: %s", (const char*)&npnt_source, (const char*)&npnt_reason);
             }
