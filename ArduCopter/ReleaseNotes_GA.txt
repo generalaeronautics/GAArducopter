@@ -9,6 +9,141 @@ This document includes highlights of custom changes done over and above 4.1.1 fo
 ============================================================================================================
 
 
+GA Copter 4.1.1 v16
+------------------------------------------------------------------------------------------------------------
+Functionality:
+1. Increased the max. file limit of the Log-limiting functionality to 180 logs. That is,
+	"LOG_FILES_LIM" : =-1 disables the functionality; >=0 enables the functionality
+						 Range is [10, 180]number of (latest) files.
+2. Decoding and logging BD992 GSOF Attitude, Velocity & some more RAWDATA messages under,
+	a. GPX: Clock info & Clock offset
+	b. GSVE: Velocity and velocity flags
+	c. GSAT: Heading and attitude flags
+3. Improved driver support for K827 GNSS module, along with antenna status logging under
+	a. GPK1: Main Antenna status & SNR value
+	b. GPK2: Secondary Antenna status & SNR value
+4. Modified (duration-based) GNSS convergence arming check, i.e. this pre-arm check now allows arming only 
+	after elapsing 1minute since the required GNSS status is achived. The required GNSS status is mentioned 
+	in the "ARMING_CHECK_RTX" parameter.
+		Note: The 1minute timer resets whenever the GNSS status is less than the "ARMING_CHECK_RTX" value.
+		GNSS convergence arming check will be ignored only if "ARMING_CHECK_RTX" < 3.
+5. Added a new "ARMING_BOOT_WAIT" parameter towards the (duration-based) GNSS convergence arming check.
+	This parameter allows arming the system only after the defined time in "ARMING_BOOT_WAIT" parameter
+	is elapsed since Power-ON/Boot-up.
+	"ARMING_BOOT_WAIT" : =0 disables this Functionality
+						 Range is [0, 900]seconds
+6. Added an arming check to compare EKF Heading with respect to Internal compass's Heading. Sytem will be 
+	allowed to arm only If the error between them lies within the value mentioned in "GPS_YAWE_CMP_ARM" 
+	parameter.
+	"GPS_YAWE_CMP_ARM" : =-1 disables the pre-arm check
+						 Range is [0, 35]deg.
+		Note: 
+		a. Also renamed "GPS_YAW_ERR_ARM" as "GPS_YAWE_EKF_ARM" for conformity.
+		b. As of now, this check is disabled.
+7. Improved GUID logging, since most of the future functionalities are dependent on Guided mode.
+8. Added Fence Polygon breach (position) info logging under FPBR.
+9. Improved tracking of speed-change MAVLink command during Auto mission, which is logged under WCS.
+10. Decoding BD992 RETOPT message that contains RTX subscription info. This info is also logged under MSG.
+11. Added logging of models or serial numbers or both for systems with BD992, K827 and MB-Two GNSS modules.
+	a. BD992: Model "BD992" and the board's Serial number are logged
+	b. K827: Model "K827" and the board's Serial number are logged
+	c. MB-Two: Only Model "MB-Two" is logged
+		Note: If not any one of the above models, then GNSS is logged as 'Unknown'.
+12. Added mentioning which sub-system is denying arming during NPNT checks. Identification is done using System 
+	& Component IDs of the NPNT MAVLink message source.
+	a. If CC is denying, then the warning message contains 'PS: '
+	b. If Pilot App is denying, then the warning message contains 'PA: '
+13. Added requesting for and logging of the Pilot App version using the GA_GET_PARAM MAVLink message. Similarly, 
+	now AP handles "AP_VERSION" requests if CC/App requests for the same using GA_GET_PARAM message.
+14. Modified the 'distance' data in RANGEFINDER (ID=173) MAVLink message sent from AP. Originally AP sends the
+	raw-rangefinder value in 'distance' data, but now it is replaced with the glitch-protected-rangefinder value.
+15. Following MAVLink messages are removed/added/modified (in the MAVLink submodule linked to GA’s MAVLink repo):
+	The messages IDs 5997 to 5999 are added to remove the previous clashes with the Fence Inclusion/Exclusion 
+	MAVLink IDs i.e. 5000 to 5002.
+	a. Removed:  Message ID = 5000; Name = GA3A_PAYLOAD_STATUS
+	b. Removed:  Message ID = 5001; Name = GA3A_MISSION_CMD
+	c. Removed:  Message ID = 5002; Name = GA3A_RESUME_CMD
+	d. Added:    Message ID = 5997; Name = GA3A_PAYLOAD_STATUS_NEW
+	e. Added:    Message ID = 5998; Name = GA3A_MISSION_CMD_NEW
+	f. Added:    Message ID = 5999; Name = GA3A_RESUME_CMD_NEW
+	g. Modified: Message ID = 8800; Name = FCS_LOG_DATA_FORMAT
+	h. Modified: Message ID = 8801; Name = FCS_LOG_DATA_FLOAT
+	i. Modified: Message ID = 8802; Name = FCS_LOG_DATA_INT
+	j. Modified: Message ID = 8803; Name = FCS_LOG_DATA_FLAGS
+	k. Modified: Message ID = 8804; Name = FCS_LOG_DATA_SYNC
+16. Decreased the stack size of GNSS raw logger thread "gps_log" from 2.5MB to 1.86MB.
+
+Controls:
+1. When BD992 is set as the Yaw source, EKF initializes with the Heading data in the GSOF Attitude message. 
+	For initializing, the Heading validity and the RTK status between the Antennae are checked. After 
+	initializing, as usual Heading data from the NMEA-HDT message is used. 
+		Note: This implementation requires the latest BD992 config with GSOF messages enabled.
+	This initialization behaviour can be changed using the existing "GPS_BD992_MSG_EN" parameter.
+	"GPS_BD992_MSG_EN" : =0 disables BD992 messages and functionalities (so uses only HDT message)
+						 =1 BD992 messages enabled & Heading is based on HDT message
+						 =2 BD992 messages enabled & Heading is based on 
+						 		GSOF Attitude until EKF initialization, after that uses only HDT message
+						 =3 BD992 messages enabled & Heading is based on GSOF Attitude message only
+						 Range is [0, 3]
+		Note: In the mode where "GPS_BD992_MSG_EN" =3, since during flight GSOF Attitude message is used, 
+		there can be situations where RTK status between the Antennae is lost. In such scenarios, after 
+		elapsing "GPS_MSG_TMOUT_FS" specified amount of time, GPS Yaw timeout Failsafe will be triggered. 
+2. The rangefinder glitch duration value (a constant value in the FCS code) was increased for NRA24, because
+	its data was really glitchy. But this change was also impacting the performance for systems with Ainstein.
+	Therefore, this constant (in the FCS code) is now converted into "RFND_GLITCH_TIME" parameter.
+	"RFND_GLITCH_TIME" : =0 disabled
+						 Range is [0, 3]seconds
+3. Added a Terrain tracking gain value to the JERK parameter. This gain gets multiplied to the "PSC_JERK_Z" 
+	value of the terrain tracking controller/function. Thus the terrain tracking performance can be
+	improved without changing the "PSC_JERK_Z"parameter, which affects both the terrain tracking and the 
+	z-controller. The gain parameter is "PSC_ZOFF_K" parameter.
+	"PSC_ZOFF_K" : =1  NIL effect
+				   Range is [1, 10]
+
+Parameters:
+1. Added:
+	 Common: GPS_YAWE_CMP_ARM -> -1
+			 PSC_ZOFF_K -> 1
+ V1, V2, 2i: GPS_YAWE_EKF_ARM -> 3
+ V2, 1i, 2i: RFND_GLITCH_TIME -> 1.25
+ 	 V1, 1i: ARMING_BOOT_WAIT -> 0
+ 	 V2, 2i: ARMING_BOOT_WAIT -> 600
+		 V1: RFND_GLITCH_TIME -> 0.15
+		 1i: GPS_YAWE_EKF_ARM -> -1
+2. Modified: 
+	 Common: LOG_FILES_LIM -> 140
+	 		 SRTL_POINTS -> 0
+			 AVOID_BACKUP_SPD -> 0		(already included in v15b params for 1i & 2i)
+			 FENCE_ACTION -> 4
+			 FENCE_TYPE -> 0
+			 FENCE_ENABLE -> 0
+			 LAND_SPEED_HIGH -> 70		(already included in v15b params for 1i & 2i)
+	 		 SYS_PARM_FWVER -> 16
+ V1, V2, 2i: GPS_RAW_LOGS_EN -> 0
+	 V1, V2: FENCE_ALT_MAX -> 30
+	 		 FENCE_RADIUS -> 500
+	 V2, 2i: GPS_BD992_MSG_EN -> 2
+	 1i, 2i: FENCE_ALT_MAX -> 40
+	 		 PSC_JERK_Z -> 6
+		 2i: ATC_RAT_YAW_P -> 0.8		(already included in v15b params for 1i & 2i)
+		 	 BATT_CRT_VOLT -> 37.8		(already included in v15b params for 1i & 2i)
+			 BATT_LOW_VOLT -> 39.3		(already included in v15b params for 1i & 2i)
+			 GPS_HDOP_GOOD -> 90		(already included in v15b params for 1i & 2i)
+			 GPS_POS1_X -> 0.0607		(already included in v15b params for 1i & 2i)
+			 GPS_POS1_Y -> 0.183		(already included in v15b params for 1i & 2i)
+			 GPS_POS1_Z -> -0.0402		(already included in v15b params for 1i & 2i)
+			 PSC_ACCZ_I -> 0.9			(already included in v15b params for 1i & 2i)
+			 PSC_ACCZ_P -> 0.6			(already included in v15b params for 1i & 2i)
+			 PSC_VELXY_D -> 1.3			(already included in v15b params for 1i & 2i)
+			 PSC_VELXY_I -> 0.17		(already included in v15b params for 1i & 2i)
+			 PSC_VELXY_P -> 1.95		(already included in v15b params for 1i & 2i)
+		 1i: COMPASS_AUTO_ROT -> 2		(already included in v15b params for 1i & 2i)
+			 BATT_CRT_VOLT -> 37.8
+			 BATT_LOW_VOLT -> 40
+3. Removed:
+	 Common: GPS_YAW_ERR_ARM
+
+
 GA Copter 4.1.1 v15
 ------------------------------------------------------------------------------------------------------------
 Functionality:
