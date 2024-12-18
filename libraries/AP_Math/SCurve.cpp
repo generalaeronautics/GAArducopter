@@ -157,6 +157,7 @@ void SCurve::set_speed_max(float speed_xy, float speed_up, float speed_down)
         return;
     }
 
+    spd_change_req.status = 2;
     if ((time >= segment[SEG_ACCEL_END].end_time) && (time <= segment[SEG_SPEED_CHANGE_END].end_time)) {
         // in the speed change phase
         // move speed change phase to acceleration phase to provide room for further speed adjustments
@@ -183,6 +184,7 @@ void SCurve::set_speed_max(float speed_xy, float speed_up, float speed_down)
             segment[i].end_vel = segment[SEG_ACCEL_END].end_vel;
             segment[i].end_pos = segment[SEG_ACCEL_END].end_pos;
         }
+        spd_change_req.status += 1;
 
     } else if ((time > segment[SEG_SPEED_CHANGE_END].end_time) && (time <= segment[SEG_CONST].end_time)) {
         // in the constant speed phase
@@ -207,6 +209,7 @@ void SCurve::set_speed_max(float speed_xy, float speed_up, float speed_down)
             segment[i].end_vel = Vt_out;
             segment[i].end_pos = Pt_out;
         }
+        spd_change_req.status += 2;
     }
 
     // adjust the INIT and ACCEL segments for new speed
@@ -258,6 +261,7 @@ void SCurve::set_speed_max(float speed_xy, float speed_up, float speed_down)
             segment[i].end_time += t15;
             segment[i].end_pos += dP;
         }
+        spd_change_req.status += 4;
     }
 
     // adjust the speed change segments (8 to 14) for new speed
@@ -298,6 +302,7 @@ void SCurve::set_speed_max(float speed_xy, float speed_up, float speed_down)
             // remove numerical errors
             segment[SEG_SPEED_CHANGE_END].end_accel = 0.0f;
         }
+        spd_change_req.status += 8;
     }
 
     // add deceleration segments
@@ -311,6 +316,8 @@ void SCurve::set_speed_max(float speed_xy, float speed_up, float speed_down)
         add_segments_jerk(seg, jerk_time, -Jm, t6);
         add_segment_const_jerk(seg, t4, 0.0f);
         add_segments_jerk(seg, jerk_time, Jm, t2);
+        spd_change_req.status += 16;
+
     } else {
         // No deceleration is required
         for (uint8_t i = SEG_CONST+1; i <= SEG_DECEL_END; i++) {
@@ -321,6 +328,7 @@ void SCurve::set_speed_max(float speed_xy, float speed_up, float speed_down)
             segment[i].end_vel = segment[SEG_CONST].end_vel;
             segment[i].end_pos = segment[SEG_CONST].end_pos;
         }
+        spd_change_req.status += 32;
     }
 
     // remove numerical errors
@@ -334,7 +342,6 @@ void SCurve::set_speed_max(float speed_xy, float speed_up, float speed_down)
         segment[i].end_time += t15;
         segment[i].end_pos += dP;
     }
-    spd_change_req.status = 2;
 
     // catch calculation errors
     if (!valid()) {
