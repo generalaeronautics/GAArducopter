@@ -482,6 +482,7 @@ bool AP_GPS_NMEA::_decode(char c)
                     //
                     // GSOF Messages: Overview
                     // link: https://receiverhelp.trimble.com/alloy-gnss/en-us/GSOFmessages_Overview.html
+                    // link: https://receiverhelp.trimble.com/alloy-gnss/en-us/gsof-messages-overview.html
                     //
                     // Message                              Msg. #          Function
                     // ------------------------------------------------------------------------------------------------------------
@@ -605,6 +606,108 @@ bool AP_GPS_NMEA::_decode(char c)
                             }
                             break;
 
+                        case 10: // Clock information ---------------------------------------------------
+                            {
+                            uint8_t msg_num = 0;
+                            
+                            uint8_t len = 3;
+                            uint8_t field_pos[len] =   {2, 3, 11}; // byte position wrt start of GSOF message
+                            uint8_t data_length[len] = {1, 8, 8};  // byte length
+
+                            msg_num = 1; // Clock flag information related to the clock fix process
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_clock_flag);
+
+                            msg_num = 2; // Current clock offset in milliseconds
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_clock_offset);
+
+                            msg_num = 3; // Frequency offset of the local oscillator from the nominal GPS L1 frequency in parts per million
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_frequency_offset);
+                            }
+                            break;
+
+                        case 38: // Position Type ---------------------------------------------------
+                            {
+                            uint8_t msg_num = 0;
+                            
+                            uint8_t len = 7;
+                            uint8_t field_pos[len] =   {6, 7, 8, 12, 13, 17, 27}; // byte position wrt start of GSOF message
+                            uint8_t data_length[len] = {1, 1, 4, 1,  1,  1,  1};  // byte length
+
+                            msg_num = 1; // Solution Flags
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_solution_flag);
+
+                            msg_num = 2; // RTK Condition
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_rtk_condition);
+
+                            msg_num = 3; // Correction Age (in seconds)
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_correction_age);
+
+                            msg_num = 4; // Network Flags
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_network_flag);
+
+                            msg_num = 5; // Network Flags2
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_network_flag2);
+
+                            msg_num = 6; // Tectonic Plate
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_tectonic_plate);
+
+                            msg_num = 7; // Position Type
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_position_type);
+                            }
+                            break;
+
+                        case 40: // L-Band status information ---------------------------------------------------
+                            {
+                            uint8_t msg_num = 0;
+                            
+                            uint8_t len = 13;
+                            uint8_t field_pos[len] =   {2, 7, 13, 17, 18, 19, 20, 21, 22, 26, 31, 63, 64}; // byte position wrt start of GSOF message
+                            uint8_t data_length[len] = {5, 4, 4,  1,  1,  1,  1,  1,  4,  4,  4,  1,  8};  // byte length
+
+                            msg_num = 1; // Name of the L-band satellite the receiver is trying to track
+                            g_lband_sat_name[5] = '\0'; // adding end-of-string NULL char
+                            g_lband_sat_name[0] = '\0'; // emptying the char arrays
+                            memcpy(g_lband_sat_name, &Packet_message_bytes[process_byte+field_pos[msg_num-1]], data_length[msg_num-1]);
+
+                            msg_num = 2; // Frequency of the tracked satellite, in MHz
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_lband_sat_mhz);
+
+                            msg_num = 3; // SNR (C/No dB-Hz) value of the tracked satellite
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_lband_sat_snr);
+
+                            msg_num = 4; // Subscribed HP/XP engine
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_hpxp_engine);
+
+                            msg_num = 5; // HP/XP library mode
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_hpxp_mode);
+
+                            msg_num = 6; // VBS library mode
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_vbs_mode);
+
+                            msg_num = 7; // L-band beam mode
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_lband_beam_mode);
+
+                            msg_num = 8; // OmniSTAR motion
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_omnistar_motion);
+
+                            msg_num = 9; // Configured 3-sigma horizontal precision threshold
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_3sigma_horz); 
+
+                            msg_num = 10; // Configured 3-sigma vertical precision threshold
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_3sigma_vert);
+
+                            msg_num = 11; // I/Q ratio - Mean power in I and mean power in Q
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_iq_ratio);
+
+                            msg_num = 12; // Measured satellite frequency valid flag
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_meas_freq_valid);
+
+                            msg_num = 13; // Measured satellite frequency in Hz
+                            gsof_decode(process_byte+field_pos[msg_num-1], data_length[msg_num-1], g_meas_freq_hz);
+                            }
+                            break;
+
+                        case 12: // Position Sigma ---------------------------------------------------
                         default:
                             break;
                     }
@@ -977,7 +1080,7 @@ bool AP_GPS_NMEA::_have_new_message()
                 GCS_SEND_TEXT(MAV_SEVERITY_WARNING,"Switch to AltHold: GPSyaw timeout");
                 msg_printed_time = now;
             }
-                      
+
             if (enable_timeout_failsafe && (fs_msg_timeout_dur_ms > 0) && (now - _last_yaw_changed_ms > fs_msg_timeout_dur_ms)) {
                 yaw_fs_trigger = true; // trigger RTL
             }
@@ -1165,7 +1268,7 @@ bool AP_GPS_NMEA::_term_complete()
                     hdt_heading = _new_gps_yaw*0.01f;
                     if (enable_BD922_mode <= 1 || (enable_BD922_mode == 2 && state.ekf_heading_initialized)) {
                         if(_have_gps_yaw){
-                            if (wrap_360(_new_gps_yaw*0.01f) >= 0) {
+                            if (wrap_360(hdt_heading) >= 0) {
                                 _last_gps_yaw = state.gps_yaw;
                                 // updating
                                 state.gps_yaw = wrap_360(hdt_heading - (float)heading_offset);
@@ -1472,11 +1575,6 @@ bool AP_GPS_NMEA::_term_complete()
             _new_speed = (_parse_decimal_100(_term) * 514) / 1000;       // knots-> m/sec, approximiates * 0.514
             break;
         case _GPS_SENTENCE_HDT + 1: // Course (HDT)
-            _have_gps_yaw = sizeof(_term) > 0 ? true : false;
-            if(_have_gps_yaw){
-                _new_gps_yaw = _parse_decimal_100(_term);
-            }
-            break;
         case _GPS_SENTENCE_THS + 1: // Course (THS)
             _have_gps_yaw = sizeof(_term) > 0 ? true : false;
             if(_have_gps_yaw){

@@ -2287,7 +2287,8 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
     uint8_t i = instance;
     bool other_logging_required = drivers[i]->enable_rawinfo_logging  || drivers[i]->enable_posstatus_logging || 
                                   drivers[i]->gsof_msg_num[8]         || drivers[i]->gsof_msg_num[27]         ||
-                                  drivers[i]->have_k827_stations_info;
+                                  drivers[i]->gsof_msg_num[10]        || drivers[i]->gsof_msg_num[38]         ||
+                                  drivers[i]->gsof_msg_num[40]        || drivers[i]->have_k827_stations_info;
 
     if (other_logging_required) {
         if (drivers[i]->gsof_msg_num[8]) {
@@ -2320,7 +2321,53 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
                 drivers[i]->hdt_heading
                 );
         }
-        
+        if (drivers[i]->gsof_msg_num[10] || drivers[i]->gsof_msg_num[38]) {
+            AP::logger().Write( "GSCP", "TimeUS, I, CF, COff, FOff, SF, RTK, Age, NF1, NF2, Tect, PTyp", // getting this info from GSOF message number 10 & 38
+                "s#----------",
+                "F-----------",
+                "QBBffBBfBBBB",
+                AP_HAL::micros64(),
+                i,
+                drivers[i]->g_clock_flag,
+                (float)drivers[i]->g_clock_offset,
+                (float)drivers[i]->g_frequency_offset,
+                drivers[i]->g_solution_flag,
+                drivers[i]->g_rtk_condition,
+                (float)drivers[i]->g_correction_age,
+                drivers[i]->g_network_flag,
+                drivers[i]->g_network_flag2,
+                drivers[i]->g_tectonic_plate,
+                drivers[i]->g_position_type
+                );
+        }
+        if (drivers[i]->gsof_msg_num[40]) {
+            AP::logger().Write( "GSLB", "TimeUS, I, MHz, SNR, XE, XM, VM, BM, M, HS, VS, IQ, FVal, MsHz", // getting this info from GSOF message number 40
+                "s#------------",
+                "F-------------",
+                "QBffBBBBBfffBf",
+                AP_HAL::micros64(),
+                i,
+                (float)drivers[i]->g_lband_sat_mhz,
+                (float)drivers[i]->g_lband_sat_snr,
+                drivers[i]->g_hpxp_engine,
+                drivers[i]->g_hpxp_mode,
+                drivers[i]->g_vbs_mode,
+                drivers[i]->g_lband_beam_mode,
+                drivers[i]->g_omnistar_motion,
+                (float)drivers[i]->g_3sigma_horz,
+                (float)drivers[i]->g_3sigma_vert,
+                (float)drivers[i]->g_iq_ratio,
+                drivers[i]->g_meas_freq_valid,
+                (float)drivers[i]->g_meas_freq_hz
+                );
+
+            static char g_lband_sat_name_prev[6] = "";
+            if ((strcmp(drivers[i]->g_lband_sat_name, g_lband_sat_name_prev) != 0) && AP::logger().vehicle_is_armed()) {
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "L-Band Sat = %s", drivers[i]->g_lband_sat_name);
+                memcpy(g_lband_sat_name_prev, drivers[i]->g_lband_sat_name, sizeof(drivers[i]->g_lband_sat_name));
+            }
+        }
+
         if (time_ms - last_gnss_stats_check[i] >= 1000) {
             if (drivers[i]->have_k827_stations_info) {
                 AP::logger().Write( "GPK1", "TimeUS, I, PosQ, AntSt, SVtrk, SVsol, SNR, SNRQ, Obs, HavT, Osc", // getting this info from KSXT & SYSRTS messages
