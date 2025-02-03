@@ -1502,6 +1502,19 @@ bool AP_Logger_File::logging_failed() const
         if (strlen(AP::gps().rtx_subs(0)) != 0) { // checking only for GNSS first instance
             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "%s", AP::gps().rtx_subs(0));
         }
+        if (custom_log_name != nullptr) {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "MID = %s", custom_log_name);
+        } else {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "No MISSION_ID");
+        }
+        gcs().request_cc_for("CC_VERSION");
+        hal.scheduler->delay(50);
+        gcs().request_app_for("APP_VERSION");
+        hal.scheduler->delay(50);
+        gcs().request_cc_for("DRONE_ID");
+        hal.scheduler->delay(50);
+        gcs().request_cc_for("UUID");
+        hal.scheduler->delay(50);
     }
 
     static uint8_t counter[4];
