@@ -1334,6 +1334,12 @@ bool AP_GPS_NMEA::_term_complete()
                         _serial_no_updated = true;
                         _model_no_updated = true;
                     }
+                    ybm_vel_n = _vel_x;
+                    ybm_vel_e = _vel_y;
+                    ybm_vel_d = _vel_z;
+                    ybm_heading = wrap_360((_new_gps_yaw*0.01f) - (float)heading_offset);
+                    _have_gps_yaw = false;
+                    _have_gps_vel = false;
                     break;
                 case _GPS_SENTENCE_TYPE_GSOF:
                     if (gsof_msg_num[15] && strlen(_serial_no) > 0) {
@@ -1451,6 +1457,7 @@ bool AP_GPS_NMEA::_term_complete()
                 snprintf(state.board_serial_num, sizeof(state.board_serial_num), "K827");
             }
         } else if (strcmp(term_type, "YBM") == 0) {
+            ybm_enabled = true;
             _gps_data_good = true;
             _sentence_type = _GPS_SENTENCE_YBM;
             if (!_serial_no_updated && !_model_no_updated) {
@@ -1570,12 +1577,16 @@ bool AP_GPS_NMEA::_term_complete()
 
         // course and speed
         //
-        case _GPS_SENTENCE_RMC + 7: // Speed (GPRMC)
-        case _GPS_SENTENCE_VTG + 5: // Speed (VTG)
+        case _GPS_SENTENCE_RMC + 7: // Ground-Speed (GPRMC)
+        case _GPS_SENTENCE_VTG + 5: // Ground-Speed (VTG)
             _new_speed = (_parse_decimal_100(_term) * 514) / 1000;       // knots-> m/sec, approximiates * 0.514
+            break;
+        case _GPS_SENTENCE_YBM + 11: // Ground-Speed (YBM)
+            ybm_vel_ground = atof(_term);
             break;
         case _GPS_SENTENCE_HDT + 1: // Course (HDT)
         case _GPS_SENTENCE_THS + 1: // Course (THS)
+        case _GPS_SENTENCE_YBM + 6: // Heading (YBM)
             _have_gps_yaw = sizeof(_term) > 0 ? true : false;
             if(_have_gps_yaw){
                 _new_gps_yaw = _parse_decimal_100(_term);
@@ -1638,11 +1649,21 @@ bool AP_GPS_NMEA::_term_complete()
         case _GPS_SENTENCE_SYSRTS + 29: // Base obstruction rate
             base_obstruction_percentage = atol(_term);
             break;
+        case _GPS_SENTENCE_YBM + 18:    // Satellites tracked
+            ybm_sats_tracked = atol(_term);
+            break;
+        case _GPS_SENTENCE_YBM + 21:    // Baseline length (m)
+            ybm_baseline_length = atof(_term);
+            break;
+        case _GPS_SENTENCE_YBM + 22:    // Satellites used
+            ybm_sats_sol_used = atol(_term);
+            break;
 
         // Speed NED components
         //
         case _GPS_SENTENCE_VEL + 4: // Easting Velocity
         case _GPS_SENTENCE_KSXT + 17:
+        case _GPS_SENTENCE_YBM + 9:
             _have_gps_vel = sizeof(_term) > 0 ? true : false;
             if(_have_gps_vel){
                 _vel_y = atof(_term) * vel_multiplier;
@@ -1650,6 +1671,7 @@ bool AP_GPS_NMEA::_term_complete()
             break;
         case _GPS_SENTENCE_VEL + 5: // Northin Velocity
         case _GPS_SENTENCE_KSXT + 18:
+        case _GPS_SENTENCE_YBM + 8:
             _have_gps_vel = sizeof(_term) > 0 ? true : false;
             if(_have_gps_vel){
                 _vel_x = atof(_term) * vel_multiplier;
@@ -1657,6 +1679,7 @@ bool AP_GPS_NMEA::_term_complete()
             break;
         case _GPS_SENTENCE_VEL + 6: // Up Velocity
         case _GPS_SENTENCE_KSXT + 19:
+        case _GPS_SENTENCE_YBM + 10:
             _have_gps_vel = sizeof(_term) > 0 ? true : false;
             if(_have_gps_vel){
                 _vel_z = -1*atof(_term) * vel_multiplier;

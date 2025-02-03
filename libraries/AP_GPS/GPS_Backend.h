@@ -208,6 +208,16 @@ public:
     uint8_t g_meas_freq_valid;
     double g_meas_freq_hz;
 
+    bool ybm_enabled = false;
+    float ybm_vel_n;
+    float ybm_vel_e;
+    float ybm_vel_d;
+    float ybm_vel_ground;
+    float ybm_heading;
+    float ybm_baseline_length;
+    uint8_t ybm_sats_tracked;
+    uint8_t ybm_sats_sol_used;
+
 protected:
     AP_HAL::UARTDriver *port;           ///< UART we are attached to
     AP_GPS &gps;                        ///< access to frontend (for parameters)

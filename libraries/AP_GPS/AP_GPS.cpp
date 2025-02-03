@@ -2288,7 +2288,8 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
     bool other_logging_required = drivers[i]->enable_rawinfo_logging  || drivers[i]->enable_posstatus_logging || 
                                   drivers[i]->gsof_msg_num[8]         || drivers[i]->gsof_msg_num[27]         ||
                                   drivers[i]->gsof_msg_num[10]        || drivers[i]->gsof_msg_num[38]         ||
-                                  drivers[i]->gsof_msg_num[40]        || drivers[i]->have_k827_stations_info;
+                                  drivers[i]->gsof_msg_num[40]        ||
+                                  drivers[i]->have_k827_stations_info || drivers[i]->ybm_enabled;
 
     if (other_logging_required) {
         if (drivers[i]->gsof_msg_num[8]) {
@@ -2367,7 +2368,23 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
                 memcpy(g_lband_sat_name_prev, drivers[i]->g_lband_sat_name, sizeof(drivers[i]->g_lband_sat_name));
             }
         }
-
+        if (drivers[i]->ybm_enabled) {
+            AP::logger().Write( "GPYB", "TimeUS, I, SVtrk, SVsol, Yaw, AntRng, VelN, VelE, VelD, VelG", // getting this info from GPYBM message
+                "s#--------",
+                "F---------",
+                "QBBBffffff",
+                AP_HAL::micros64(),
+                i,
+                drivers[i]->ybm_sats_tracked,
+                drivers[i]->ybm_sats_sol_used,
+                drivers[i]->ybm_heading,
+                drivers[i]->ybm_baseline_length,
+                drivers[i]->ybm_vel_n,
+                drivers[i]->ybm_vel_e,
+                drivers[i]->ybm_vel_d,
+                drivers[i]->ybm_vel_ground
+                );
+        }
         if (time_ms - last_gnss_stats_check[i] >= 1000) {
             if (drivers[i]->have_k827_stations_info) {
                 AP::logger().Write( "GPK1", "TimeUS, I, PosQ, AntSt, SVtrk, SVsol, SNR, SNRQ, Obs, HavT, Osc", // getting this info from KSXT & SYSRTS messages
