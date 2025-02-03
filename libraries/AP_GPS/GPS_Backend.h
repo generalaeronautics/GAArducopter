@@ -182,6 +182,41 @@ public:
     float g_antennae_range_variance;
     double g_heading;
     double g_antennae_range;
+    uint8_t g_clock_flag;
+    double g_clock_offset;
+    double g_frequency_offset;
+
+    uint8_t g_solution_flag;
+    uint8_t g_rtk_condition;
+    double g_correction_age;
+    uint8_t g_network_flag;
+    uint8_t g_network_flag2;
+    uint8_t g_tectonic_plate;
+    uint8_t g_position_type;
+
+    char g_lband_sat_name[6] = "";
+    float g_lband_sat_mhz;
+    float g_lband_sat_snr;
+    uint8_t g_hpxp_engine;
+    uint8_t g_hpxp_mode;
+    uint8_t g_vbs_mode;
+    uint8_t g_lband_beam_mode;
+    uint8_t g_omnistar_motion;
+    float g_3sigma_horz;
+    float g_3sigma_vert;
+    float g_iq_ratio;
+    uint8_t g_meas_freq_valid;
+    double g_meas_freq_hz;
+
+    bool ybm_enabled = false;
+    float ybm_vel_n;
+    float ybm_vel_e;
+    float ybm_vel_d;
+    float ybm_vel_ground;
+    float ybm_heading;
+    float ybm_baseline_length;
+    uint8_t ybm_sats_tracked;
+    uint8_t ybm_sats_sol_used;
 
 protected:
     AP_HAL::UARTDriver *port;           ///< UART we are attached to
