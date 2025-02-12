@@ -1452,7 +1452,7 @@ bool AP_GPS_NMEA::_term_complete()
             _gps_data_good = true;
             have_k827_stations_info = true;
             _sentence_type = _GPS_SENTENCE_KSXT;
-            vel_multiplier = 1000.0f/3600.0f;   // km/h to m/s
+            vel_multiplier = 1000.0f / 3600.0f; // km/h to m/s
             if (!_serial_no_updated && !_model_no_updated) {
                 snprintf(state.board_serial_num, sizeof(state.board_serial_num), "K827");
             }
@@ -1460,6 +1460,7 @@ bool AP_GPS_NMEA::_term_complete()
             ybm_enabled = true;
             _gps_data_good = true;
             _sentence_type = _GPS_SENTENCE_YBM;
+            vel_multiplier = 1.0f;              // already in m/s
             if (!_serial_no_updated && !_model_no_updated) {
                 snprintf(state.board_serial_num, sizeof(state.board_serial_num), "K827");
             }
