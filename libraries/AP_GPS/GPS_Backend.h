@@ -322,6 +322,7 @@ private:
     static bool log_thread_created;
     static void logging_loop(void);
     void logging_start(void);
+    void remove_gps_raw_logs(uint8_t instance, char* _log_dir, uint16_t start_num, uint16_t end_num, bool delete_full_list = false);
     // raw logger file setup parameters
     static struct logparams {
         uint8_t num_instances;
