@@ -521,39 +521,84 @@ void AP_GPS_Backend::logging_start(void)
         log_param.raw_log_directory = AP::logger().get_log_directory(0);
     }
     char* _log_dir = log_param.raw_log_directory;
+    const uint16_t max_files_lim = 50;
 
     for (uint8_t instance=0; instance<log_param.num_instances; instance++) {
         log_param.enable_logging[instance] = gps.drivers[instance]->raw_logging_enabled;
+        remove_gps_raw_logs(instance, _log_dir, max_files_lim+1, 1000);
 
         if (!log_param.enable_logging[instance]) { continue; }
         if (logging[instance].fd == -1) {
-            uint32_t lognum = 0;
+            uint16_t lognum = 0;
             char fname[] = "gpsN_XXXXX_raw.log"; // N is instance & XXXXX is the log's serial number
             char *fnamepath = {};
             bool append_ok = false;
             fname[3] = '1' + instance;
-            if (lognum == 0) {
-                for (lognum=1; lognum<100000; lognum++) {
-                    struct stat st;
-                    hal.util->snprintf(&fname[5], 14, "%05u_raw.log", lognum);
-                    if (_log_dir != nullptr) {
-                        append_ok = asprintf(&fnamepath, "%s/%s", _log_dir, fname) == -1 ? false : true;
-                    } else {
-                        append_ok = false;
-                    }
-                    fnamepath = append_ok ? fnamepath : fname;
-                    if (AP::FS().stat(fnamepath, &st) != 0) {
-                        char *tmp = nullptr;
-                        log_param.raw_log_names[instance] = (asprintf(&tmp, "%s", fname) != -1) ? (char*)tmp : (char*)"--";
-                        break;
-                    }
+
+            for (lognum = 1; lognum <= max_files_lim; lognum++) {
+                struct stat st;
+                hal.util->snprintf(&fname[5], 14, "%05u_raw.log", lognum);
+                if (_log_dir != nullptr) {
+                    append_ok = asprintf(&fnamepath, "%s/%s", _log_dir, fname) == -1 ? false : true;
+                } else {
+                    append_ok = false;
+                }
+                fnamepath = append_ok ? fnamepath : fname;
+                if (AP::FS().stat(fnamepath, &st) != 0) {
+                    char *tmp = nullptr;
+                    log_param.raw_log_names[instance] = (asprintf(&tmp, "%s", fname) != -1) ? (char*)tmp : (char*)"--";
+                    break;
+                } else if (lognum == max_files_lim) {
+                    // All 50 logs (max_files_lim) is used up, start again from 1
+                    remove_gps_raw_logs(instance, _log_dir, 1, 1, true);
+                    lognum = 0;
                 }
             }
             gps.gps_raw_lognum[instance] = lognum;
+            // hal.console->printf("new lognum = %u\n", lognum);
+
+            // remove the next N logs, defined by 'max_del_logs' variable (max. deletes only upto max_files_lim)
+            if (lognum < max_files_lim) {
+                const uint16_t max_del_logs = 10;
+                uint16_t start_num = lognum + 1;
+                uint16_t end_num = MIN((start_num + max_del_logs), max_files_lim);
+                // could be like (33 to 43) normally or like (45 to 50) when near the max files limit
+                remove_gps_raw_logs(instance, _log_dir, start_num, end_num, true);
+            }
 
             logging[instance].fd = AP::FS().open(fnamepath, O_WRONLY|O_CREAT|O_APPEND);
         }
     }
     logging_loop();
+}
+
+// Remove the defined range of GPS raw logs
+void AP_GPS_Backend::remove_gps_raw_logs(uint8_t instance, char* _log_dir, uint16_t start_num, uint16_t end_num, bool delete_full_list)
+{
+    uint16_t lognum = 0;
+    char fname[] = "gpsN_XXXXX_raw.log"; // N is instance & XXXXX is the log's serial number
+    char *fnamepath = {};
+    bool append_ok = false;
+    fname[3] = '1' + instance;
+    
+    for (lognum = start_num; lognum <= end_num; lognum++) {
+        struct stat st;
+        hal.util->snprintf(&fname[5], 14, "%05u_raw.log", lognum);
+        if (_log_dir != nullptr) {
+            append_ok = asprintf(&fnamepath, "%s/%s", _log_dir, fname) == -1 ? false : true;
+        } else {
+            append_ok = false;
+        }
+        fnamepath = append_ok ? fnamepath : fname;
+        
+        if (AP::FS().stat(fnamepath, &st) != 0) {
+            if (!delete_full_list) {
+                break;
+            }
+        } else {
+            AP::FS().unlink(fnamepath);
+            // hal.console->printf("removed lognum = %u\n", lognum);
+        }
+    }
 }
 #endif // AP_GPS_DEBUG_LOGGING_ENABLED

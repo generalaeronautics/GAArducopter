@@ -570,7 +570,7 @@ public:
     // Query GNSS satellites and accuracy status
     void write_GNSS_stats(uint8_t instance);
 
-    uint32_t gps_raw_lognum[GPS_MAX_RECEIVERS];
+    uint16_t gps_raw_lognum[GPS_MAX_RECEIVERS];
 
 protected:
 
