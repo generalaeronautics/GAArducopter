@@ -201,7 +201,18 @@ bool AC_PolyFence_loader::breached() const
         return false;
     }
 
-    return breached(loc);
+    bool is_breached = breached(loc);
+
+    // If breaching Polygon fence, then show warning every 10 seconds
+    uint32_t time_ms = AP_HAL::millis();
+    const uint32_t interval_ms = 10*1000;
+    static uint32_t last_warning_shown = 0;
+    if (is_breached && (time_ms - last_warning_shown > interval_ms)) {
+        gcs().send_text(MAV_SEVERITY_WARNING, "Warning: Obstacle Fence Breached");
+        last_warning_shown = time_ms;
+    }
+
+    return is_breached;
 }
 
 // check if a position (expressed as lat/lng) is within the boundary
