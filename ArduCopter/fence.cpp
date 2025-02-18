@@ -44,7 +44,7 @@ void Copter::fence_check()
 
         // if the user wants some kind of response and motors are armed
         uint8_t fence_act = fence.get_action();
-        if (fence_act != AC_FENCE_ACTION_REPORT_ONLY ) {
+        if (fence_act != AC_FENCE_ACTION_REPORT_ONLY) {
 
             // disarm immediately if we think we are on the ground or in a manual flight mode with zero throttle
             // don't disarm if the high-altitude fence has been broken because it's likely the user has pulled their throttle to zero to bring it down
@@ -86,6 +86,12 @@ void Copter::fence_check()
                     case AC_FENCE_ACTION_SMART_RTL_OR_LAND:
                         // Try SmartRTL, if that fails, Land
                         if (!set_mode(Mode::Number::SMART_RTL, ModeReason::FENCE_BREACHED)) {
+                            set_mode(Mode::Number::LAND, ModeReason::FENCE_BREACHED);
+                        }
+                        break;
+                    case AC_FENCE_ACTION_GUIDED:
+                        // Try Guided, if that fails, Land
+                        if (!set_mode(Mode::Number::GUIDED, ModeReason::FENCE_BREACHED)) {
                             set_mode(Mode::Number::LAND, ModeReason::FENCE_BREACHED);
                         }
                         break;

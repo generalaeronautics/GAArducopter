@@ -507,6 +507,7 @@ bool AP_Arming::gps_checks(bool report)
         static uint32_t status_attained_time_ms = 0;
         if ((checks_gps_status >= AP_GPS::GPS_OK_FIX_3D) && 
             (checks_gps_status <= AP_GPS::GPS_OK_FIX_3D_RTK_FIXED)) { // checking validity of GPS-status check
+            uint32_t now_ms = AP_HAL::millis();
             if (gps.status() < checks_gps_status) {
                 switch (checks_gps_status) {
                     case AP_GPS::GPS_OK_FIX_3D_DGPS:
@@ -519,12 +520,9 @@ bool AP_Arming::gps_checks(bool report)
                 status_attained_time_ms = 0;
                 return false;
             }
-        }
 
-        // GNSS-Convergence Arming check (as of now, its time-based)
-        if (checks_gps_status >= 3) {
+            // GNSS-Convergence Arming check (as of now, its time-based)
             // Updating the time at when the required GNSS status was achieved (if code is at this section, then the status requirement must have been met)
-            uint32_t now_ms = AP_HAL::millis();
             if (status_attained_time_ms == 0) {
                 status_attained_time_ms = now_ms;
             }
