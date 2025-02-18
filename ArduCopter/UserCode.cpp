@@ -15,6 +15,8 @@
 AP_HAL::UARTDriver *ptr;
 #define HAL_BOARD_LOG_DIRECTORY "/APM/LOGS"
 #define RENAME_LOG_FILES 0
+#define VALID_LOG_FILE_MIN_SIZE_MB 15.1
+#define MAX_INVALID_LOG_FILE_COUNT 25 
 
 const char *lastLog = "/APM/LOGS/LASTLOG.TXT";
 static THD_WORKING_AREA(sdCardReaderThread, 1024);
@@ -25,9 +27,8 @@ extern "C" {
 void can_printf(const char *fmt, ...);
 }
 
-static bool file_exists(const char *filename)
+static bool file_exists(const char *filename, struct stat &st)
 {
-    struct stat st;
     EXPECT_DELAY_MS(3000);
     if (AP::FS().stat(filename, &st) == -1) {
         // hopefully errno==ENOENT.  If some error occurs it is
@@ -61,7 +62,9 @@ static THD_FUNCTION(cardReaderThread, arg) {
 
     if (nFileNo >= nFileMax) {
         // deleting the older files, and keeping only the latest (nFileMax-1) no. of files
-        for (uint16_t n = 1; n <= (nFileNo-nFileMax+1); n++) {	
+        uint16_t invalid_logs_counter = 0;
+        bool force_delete = false;
+        for (uint16_t n = (nFileNo-nFileMax+1); n >= 1; n--) {	
 			memset(oldFile, 0, sizeof(oldFile));
             memset(oldTXTFile, 0, sizeof(oldTXTFile));
 
@@ -71,11 +74,24 @@ static THD_FUNCTION(cardReaderThread, arg) {
 			strcat(oldFile, "BIN");
             strcat(oldTXTFile, "TXT");
 
-            if (file_exists(oldFile)) {
-                AP::FS().unlink(oldFile);
-                chThdSleepMilliseconds(1);
+            struct stat st;   
+            bool run_section = true;
+            if (file_exists(oldFile, st)) {
+                if (!force_delete) {
+                    float file_size_mb = ((float)(st.st_size)) / 1024.0 / 1024.0;
+                    if (file_size_mb <= VALID_LOG_FILE_MIN_SIZE_MB) {
+                        invalid_logs_counter++;
+                        force_delete = invalid_logs_counter >= MAX_INVALID_LOG_FILE_COUNT;
+                        run_section = force_delete;
+                    }
+                }
+
+                if (run_section) {
+                    AP::FS().unlink(oldFile);
+                    chThdSleepMilliseconds(1);
+                }
             }
-            if (file_exists(oldTXTFile)) {
+            if (run_section && file_exists(oldTXTFile, st)) {
                 AP::FS().unlink(oldTXTFile);
                 chThdSleepMilliseconds(1);
             }
