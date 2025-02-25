@@ -15,8 +15,8 @@
 AP_HAL::UARTDriver *ptr;
 #define HAL_BOARD_LOG_DIRECTORY "/APM/LOGS"
 #define RENAME_LOG_FILES 0
-#define VALID_LOG_FILE_MIN_SIZE_MB 15.1
-#define MAX_INVALID_LOG_FILE_COUNT 25 
+#define VALID_LOG_FILE_MIN_SIZE_MB 6.1 // 3-minute data equivalent
+#define MAX_INVALID_LOG_FILE_COUNT 30 
 
 const char *lastLog = "/APM/LOGS/LASTLOG.TXT";
 static THD_WORKING_AREA(sdCardReaderThread, 1024);
@@ -62,39 +62,53 @@ static THD_FUNCTION(cardReaderThread, arg) {
 
     if (nFileNo >= nFileMax) {
         // deleting the older files, and keeping only the latest (nFileMax-1) no. of files
+        uint16_t max_invalid_logs = MIN(nFileMax / 2, MAX_INVALID_LOG_FILE_COUNT);
         uint16_t invalid_logs_counter = 0;
-        bool force_delete = false;
-        for (uint16_t n = (nFileNo-nFileMax+1); n >= 1; n--) {	
+        uint16_t n = nFileNo;
+        while (n >= 1) {
 			memset(oldFile, 0, sizeof(oldFile));
             memset(oldTXTFile, 0, sizeof(oldTXTFile));
 
             snprintf(oldFile, sizeof(oldFile), "%s/%08u.", HAL_BOARD_LOG_DIRECTORY, n);
             memcpy(oldTXTFile, oldFile, sizeof(oldTXTFile));
-            
+
 			strcat(oldFile, "BIN");
             strcat(oldTXTFile, "TXT");
 
-            struct stat st;   
-            bool run_section = true;
+            // Logs with log_num less than (nFileNo-nFileMax+2) needs to be deleted. This is the delete_list.
+            // But, if there are logs with sizes less than VALID_LOG_FILE_MIN_SIZE_MB between nFileNo & (nFileNo-nFileMax+2)
+            // then that many logs are retained in the delete_list. The invalid logs count is stored in invalid_logs_counter.
+            struct stat st;
+            bool in_delete_list = n < (nFileNo-nFileMax+2);
+            bool delete_file = in_delete_list;
             if (file_exists(oldFile, st)) {
-                if (!force_delete) {
-                    float file_size_mb = ((float)(st.st_size)) / 1024.0 / 1024.0;
-                    if (file_size_mb <= VALID_LOG_FILE_MIN_SIZE_MB) {
-                        invalid_logs_counter++;
-                        force_delete = invalid_logs_counter >= MAX_INVALID_LOG_FILE_COUNT;
-                        run_section = force_delete;
-                    }
+                bool small_file = (((float)(st.st_size)) / 1024.0 / 1024.0) <= VALID_LOG_FILE_MIN_SIZE_MB;
+                if (!in_delete_list && small_file) {
+                    invalid_logs_counter++;
+                    invalid_logs_counter = MIN(invalid_logs_counter, max_invalid_logs);
+                }
+                
+                bool keep_file = in_delete_list && (!small_file) && (invalid_logs_counter > 0);
+                if (keep_file) {
+                    invalid_logs_counter--;
+                    invalid_logs_counter = MAX(0, invalid_logs_counter);
+                    delete_file = false;
                 }
 
-                if (run_section) {
+                if (delete_file) {
                     AP::FS().unlink(oldFile);
                     chThdSleepMilliseconds(1);
                 }
+            } else {
+                // If main LOG/BIN file does not exist, then delete the respective TXT file
+                delete_file = true;
             }
-            if (run_section && file_exists(oldTXTFile, st)) {
+            if (delete_file && file_exists(oldTXTFile, st)) {
                 AP::FS().unlink(oldTXTFile);
                 chThdSleepMilliseconds(1);
             }
+
+            n--;
 		}
         chThdSleepMilliseconds(200);
 
@@ -141,16 +155,6 @@ static THD_FUNCTION(cardReaderThread, arg) {
         AP::FS().close(fd);
 #endif
     }
-
-    // struct dirent *de;
-    // auto *d = AP::FS().opendir(HAL_BOARD_LOG_DIRECTORY);
-    // while (true) {
-    //     chThdSleepMilliseconds(50);
-    //     for (de = AP::FS().readdir(d); de; de = AP::FS().readdir(d)) {
-    //         printf("Filename = %s\r\n", (char*)de->d_name);
-    //     }
-    //     chThdSleepMilliseconds(200);
-    // }
 }
 #endif
 
