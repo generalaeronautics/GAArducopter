@@ -1257,6 +1257,14 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     AP_GROUPINFO("RFND_GLITCH_TIME", 12, ParametersG2, rfnd_glitch_max_time, 0.15),
 
+    // @Param: RFND_GLITCH_ALT
+    // @DisplayName: The minimum (sudden) altitude variation of primary Terrain tracking rangefinder (in centimeters) to be identified as glitch 
+    // @Description: Specify the minimum altitude variation (in centimeters) between two consecutive samples which will be identified as glitch
+    // @Range: 100 1000
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("RFND_GLITCH_ALT", 13, ParametersG2, rfnd_glitch_max_alt_cm, 200),
+
     AP_GROUPEND
 };
 

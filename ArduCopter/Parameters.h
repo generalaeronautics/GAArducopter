@@ -662,6 +662,7 @@ AP_Int16 gain_reduc_timeout_sec;
 AP_Float mot_misalign_yout;
 AP_Float mot_misalign_yI;
 AP_Float rfnd_glitch_max_time;
+AP_Int16 rfnd_glitch_max_alt_cm;
 
 // Well snubber functionality parameters
 AP_Int8 ws_enable;

@@ -156,14 +156,15 @@ void Copter::read_rangefinder(void)
             rf_state.glitch_count = 0;
             rf_state.alt_cm_glitch_protected = rf_state.alt_cm;
         } else {
-            // glitch handling.  rangefinder readings more than RANGEFINDER_GLITCH_ALT_CM from the last good reading
+            // glitch handling.  rangefinder readings more than rangefinder_glitch_alt_cm from the last good reading
             // are considered a glitch and glitch_count becomes non-zero
             // glitches clear after rangefinder_glitch_num_samples samples in a row.
             // glitch_cleared_ms is set so surface tracking (or other consumers) can trigger a target reset
+            const uint16_t rangefinder_glitch_alt_cm = MIN(1000, MAX(100, abs(copter.g2.rfnd_glitch_max_alt_cm)));
             const int32_t glitch_cm = rf_state.alt_cm - rf_state.alt_cm_glitch_protected;
-            if (glitch_cm >= RANGEFINDER_GLITCH_ALT_CM) {
+            if (glitch_cm >= rangefinder_glitch_alt_cm) {
                 rf_state.glitch_count = MAX(rf_state.glitch_count+1, 1);
-            } else if (glitch_cm <= -RANGEFINDER_GLITCH_ALT_CM) {
+            } else if (glitch_cm <= -rangefinder_glitch_alt_cm) {
                 rf_state.glitch_count = MIN(rf_state.glitch_count-1, -1);
             } else {
                 rf_state.glitch_count = 0;
@@ -175,7 +176,7 @@ void Copter::read_rangefinder(void)
         }
         
         // Since this (function) runs at 20Hz, num. of samples is computed using frequency and time
-        const uint8_t rangefinder_glitch_num_samples = ceil(copter.g2.rfnd_glitch_max_time * 20);
+        const uint8_t rangefinder_glitch_num_samples = ceil(MIN(3.0, MAX(0.0, copter.g2.rfnd_glitch_max_time)) * 20);
         if (abs(rf_state.glitch_count) >= rangefinder_glitch_num_samples) {
             // clear glitch and record time so consumers (i.e. surface tracking) can reset their target altitudes
             rf_state.glitch_count = 0;
@@ -191,7 +192,7 @@ void Copter::read_rangefinder(void)
                 if (abs(rf_state.glitch_count) != 0) {
                     // reset glitch_protected_value if we haven't used rangefinder within the last second
                     // to account for possibilities where, when the rangefinder recovers the new value might be 
-                    // RANGEFINDER_GLITCH_ALT_CM more than the previous proper value and is detected as a glitch
+                    // rangefinder_glitch_alt_cm more than the previous proper value and is detected as a glitch
                     const float timed_out_climb_rate_lim = 0.5; // corresponds to allowing 5m change per second, when reseting post time-out
                     if ((abs(rf_state.alt_cm - rf_state.alt_cm_glitch_protected)/(now - rf_state.last_healthy_ms)) < timed_out_climb_rate_lim) {
                         rf_state.glitch_count = 0;
