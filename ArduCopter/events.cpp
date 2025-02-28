@@ -336,9 +336,10 @@ void Copter::failsafe_gps_check()
 {
     gps_fs_category = copter.gps.gps_failsafe_status();
 
-    // If message timeout warning & not in AltHold mode, then the appropriate failsafe is triggered
+    // The appropriate failsafe is triggered in either of these scenarios: 1. Message timeout & not in AltHold mode
+    //                                                                     2. Message timeout & On-ground
     uint8_t gps_fs_type = 0;
-    if ((gps_fs_category >= 2) && (copter.get_mode() != (uint8_t)Mode::Number::ALT_HOLD)) {
+    if ((gps_fs_category >= 2) && ((copter.get_mode() != (uint8_t)Mode::Number::ALT_HOLD) || copter.ap.land_complete)) {
         if (gps_fs_category >= 3) {        // if pos/vel message timeout, then trigger LAND
             gps_fs_type = 2;
         } else if (gps_fs_category == 2) { // if yaw message timeout, then trigger RTL

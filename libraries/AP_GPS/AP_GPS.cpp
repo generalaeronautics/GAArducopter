@@ -2453,7 +2453,7 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
                     drivers[i]->pos_augment_type,
                     drivers[i]->pos_process_type
                     );
-                AP::logger().Write( "GPX", "TimeUS, I, CLKoff, CLKdrft, Motion, SVtrk, SVsol, Lat, Lng, Alt", // getting this info from RAWDATA enhanced type 29 & other messages
+                AP::logger().Write( "GPX", "TimeUS, I, CLKoff, CLKdrft, Motion, SVtrk, SVsol, Lat, Lng, Alt", // getting this info from RAWDATA enhanced type message
                     "s#-----ddm",
                     "F---------",
                     "QBffbbbfff",
