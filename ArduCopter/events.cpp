@@ -419,6 +419,7 @@ void Copter::failsafe_gps_on_event(uint8_t failsafe_type)
         memcpy(fs_category, "unknown", sizeof "unknown");
         break;
     }
+    memcpy(AP::notify().flags.gps_fs_info, fs_category, sizeof(fs_category));
 
     // Conditions to deviate from desired_action
     if (!motors->armed()) {

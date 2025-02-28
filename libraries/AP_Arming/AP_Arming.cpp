@@ -504,6 +504,12 @@ bool AP_Arming::gps_checks(bool report)
             return false;
         }
 
+        // GPS Failsafe
+        if (AP::notify().flags.failsafe_gps || AP::notify().flags.failsafe_gps_minor) {
+            check_failed(ARMING_CHECK_GPS, report, "GPS (%s) Failsafe", AP::notify().flags.gps_fs_info);
+            return false;
+        }
+
         static uint32_t status_attained_time_ms = 0;
         if ((checks_gps_status >= AP_GPS::GPS_OK_FIX_3D) && 
             (checks_gps_status <= AP_GPS::GPS_OK_FIX_3D_RTK_FIXED)) { // checking validity of GPS-status check
