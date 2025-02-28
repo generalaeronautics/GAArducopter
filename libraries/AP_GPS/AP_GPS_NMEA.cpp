@@ -1072,12 +1072,12 @@ bool AP_GPS_NMEA::_have_new_message()
             //return false;
         }
 
-        // BD992 RAWDATA request is enabled, but RAWDATA information was never received even once for the the past 2 minutes
-        if (enable_BD922_mode && !enable_rawinfo_logging) {
-            if (enable_timeout_failsafe && (fs_msg_timeout_dur_ms > 0) && (now > 120000)) {
-                vel_fs_trigger = true; // trigger Land
-            }
-        } 
+        // // BD992 RAWDATA request is enabled, but RAWDATA information was never received even once for the the past 2 minutes
+        // if (enable_BD922_mode && !enable_rawinfo_logging) {
+        //     if (enable_timeout_failsafe && (fs_msg_timeout_dur_ms > 0) && (now > 120000)) {
+        //         vel_fs_trigger = true; // trigger Land
+        //     }
+        // } 
 
         if ((state.gps_yaw_configured == true) && (now - _last_yaw_changed_ms > timeout_dur_ms)) {
         // we have lost GPS yaw (value did not update for past timeout_dur_ms second)
