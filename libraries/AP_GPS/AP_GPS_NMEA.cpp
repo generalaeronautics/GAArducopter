@@ -1072,6 +1072,13 @@ bool AP_GPS_NMEA::_have_new_message()
             //return false;
         }
 
+        // BD992 RAWDATA request is enabled, but RAWDATA information was never received even once for the the past 2 minutes
+        if (enable_BD922_mode && !enable_rawinfo_logging) {
+            if (enable_timeout_failsafe && (fs_msg_timeout_dur_ms > 0) && (now > 120000)) {
+                vel_fs_trigger = true; // trigger Land
+            }
+        } 
+
         if ((state.gps_yaw_configured == true) && (now - _last_yaw_changed_ms > timeout_dur_ms)) {
         // we have lost GPS yaw (value did not update for past timeout_dur_ms second)
             //state.have_gps_yaw = false;
@@ -1336,7 +1343,7 @@ bool AP_GPS_NMEA::_term_complete()
                     }
                     ybm_vel_n = _vel_x;
                     ybm_vel_e = _vel_y;
-                    ybm_vel_d = _vel_z;
+                    ybm_vel_d = -_vel_z; // YBM message contains Down velocity, unlike other messages which contain Up velocity. Hence, negated.
                     ybm_heading = wrap_360((_new_gps_yaw*0.01f) - (float)heading_offset);
                     _have_gps_yaw = false;
                     _have_gps_vel = false;
@@ -1680,7 +1687,7 @@ bool AP_GPS_NMEA::_term_complete()
             break;
         case _GPS_SENTENCE_VEL + 6: // Up Velocity
         case _GPS_SENTENCE_KSXT + 19:
-        case _GPS_SENTENCE_YBM + 10:
+        case _GPS_SENTENCE_YBM + 10:  // Actually, YBM message contains Down velocity, but that is handled in the _term_complete() section
             _have_gps_vel = sizeof(_term) > 0 ? true : false;
             if(_have_gps_vel){
                 _vel_z = -1*atof(_term) * vel_multiplier;
