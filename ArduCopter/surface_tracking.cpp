@@ -121,7 +121,7 @@ void Copter::SurfaceTracking::log_surface_tracking()
                 copter.pos_control->get_accel_offset_z_cmss() * 0.01f
                 );
 
-            AP::logger().Write( "SURD", "TimeUS, DelA, DelRfA, DelPosNE, DelTime, DelSpdNE",
+            AP::logger().Write( "SURD", "TimeUS, DelA, DelRfA, DelPosNE, DelTime, SpdNE",
                 "smmmsn",
                 "F---C-",
                 "QfffIf",
