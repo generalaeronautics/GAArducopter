@@ -1420,7 +1420,7 @@ void AP_Logger_File::io_timer(void)
                 } else {
                     AP::rtc().allow_utc_usec_from_MAV = true;
                     gcs().request_cc_for((char*)"CC_UTC");
-                    hal.scheduler->delay(200);
+                    hal.scheduler->delay(10);
                 }
 
                 if (_initialised && sdstring_updated) {
@@ -1440,19 +1440,19 @@ void AP_Logger_File::io_timer(void)
                 }
 
                 gcs().request_cc_for("CC_VERSION");
-                hal.scheduler->delay(200);
+                hal.scheduler->delay(10);
                 gcs().request_app_for("APP_VERSION");
-                hal.scheduler->delay(200);
+                hal.scheduler->delay(10);
                 gcs().request_cc_for("DRONE_ID");
-                hal.scheduler->delay(200);
+                hal.scheduler->delay(10);
                 gcs().request_cc_for("UUID");
-                hal.scheduler->delay(200);
+                hal.scheduler->delay(10);
                 gcs().request_cc_for("BATT_NAME");
-                hal.scheduler->delay(200);
+                hal.scheduler->delay(10);
                 gcs().request_cc_for("BATT_ID");
-                hal.scheduler->delay(200);
+                hal.scheduler->delay(10);
                 gcs().request_cc_for("AVB_ID");
-                hal.scheduler->delay(200);
+                hal.scheduler->delay(10);
             }
             count++;
         }
@@ -1508,13 +1508,13 @@ bool AP_Logger_File::logging_failed() const
             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "No MISSION_ID");
         }
         gcs().request_cc_for("CC_VERSION");
-        hal.scheduler->delay(50);
+        hal.scheduler->delay(5);
         gcs().request_app_for("APP_VERSION");
-        hal.scheduler->delay(50);
+        hal.scheduler->delay(5);
         gcs().request_cc_for("DRONE_ID");
-        hal.scheduler->delay(50);
+        hal.scheduler->delay(5);
         gcs().request_cc_for("UUID");
-        hal.scheduler->delay(50);
+        hal.scheduler->delay(5);
     }
 
     static uint8_t counter[4];
