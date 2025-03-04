@@ -66,6 +66,9 @@ public:
     // notify user of a fatal startup error related to available sensors. 
     static void config_error(const char *reason, ...);
 
+    static char msgprintfmt[60];
+    static void print_config_error(void);
+
     // permit other libraries (in particular, GCS_MAVLink) to detect
     // that we're never going to boot properly:
     static bool in_config_error(void) { return _in_sensor_config_error; }
