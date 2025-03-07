@@ -280,6 +280,7 @@ void AP_Vehicle::scheduler_delay_callback()
         last_5s = tnow;
         if (AP_BoardConfig::in_config_error()) {
             gcs().send_text(MAV_SEVERITY_CRITICAL, "Config Error: fix problem then reboot");
+            AP_BoardConfig::print_config_error();
         } else {
             gcs().send_text(MAV_SEVERITY_INFO, "Initialising ArduPilot");
         }

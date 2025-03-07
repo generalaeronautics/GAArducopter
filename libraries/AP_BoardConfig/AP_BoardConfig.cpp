@@ -382,6 +382,7 @@ void AP_BoardConfig::init_safety()
   notify user of a fatal startup error related to available sensors. 
 */
 bool AP_BoardConfig::_in_sensor_config_error;
+char AP_BoardConfig::msgprintfmt[60];
 
 void AP_BoardConfig::config_error(const char *fmt, ...)
 {
@@ -402,6 +403,7 @@ void AP_BoardConfig::config_error(const char *fmt, ...)
             hal.util->snprintf(printfmt, sizeof(printfmt), "Config error: %s\n", fmt);
             va_start(arg_list, fmt);
             vprintf(printfmt, arg_list);
+            hal.util->vsnprintf(msgprintfmt, sizeof(msgprintfmt), fmt, arg_list);
             va_end(arg_list);
 #if !APM_BUILD_TYPE(APM_BUILD_UNKNOWN) && !defined(HAL_BUILD_AP_PERIPH)
             char taggedfmt[MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN+1];
@@ -418,6 +420,11 @@ void AP_BoardConfig::config_error(const char *fmt, ...)
         EXPECT_DELAY_MS(10);
         hal.scheduler->delay(5);
     }
+}
+
+void AP_BoardConfig::print_config_error(void)
+{
+    gcs().send_text(MAV_SEVERITY_WARNING, "%s", msgprintfmt);
 }
 
 /*
