@@ -34,6 +34,8 @@
 #include "AP_InertialSensor_Invensensev3.h"
 #include <utility>
 
+#include <AP_Vehicle/AP_Vehicle.h>
+
 extern const AP_HAL::HAL& hal;
 
 /*
@@ -204,6 +206,7 @@ void AP_InertialSensor_Invensensev3::start()
         break;
     }
 
+    gcs().send_text(MAV_SEVERITY_WARNING, "dev id %u", devtype);
     if (!_imu.register_gyro(gyro_instance, backend_rate_hz, dev->get_bus_id_devtype(devtype)) ||
         !_imu.register_accel(accel_instance, backend_rate_hz, dev->get_bus_id_devtype(devtype))) {
         return;
