@@ -687,6 +687,9 @@ private:
     uint32_t        _last_relposned_itow;
     uint32_t        _last_relposned_ms;
 
+    char _model_no[52] = "";
+    bool _model_no_updated = false;
+
     // the role set from GPS_TYPE
     AP_GPS::GPS_Role role;
 

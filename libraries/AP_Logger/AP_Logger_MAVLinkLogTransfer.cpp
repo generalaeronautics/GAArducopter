@@ -133,6 +133,13 @@ void AP_Logger::handle_log_request_list(GCS_MAVLINK &link, const mavlink_message
     transfer_activity = TransferActivity::LISTING;
     _log_sending_link = &link;
 
+    static uint8_t listing_request_count = 0;
+    if (++listing_request_count % 3 == 0) {
+        if (_next_backend != 0) {
+            backends[0]->log_list_req_update = true;
+        }
+    }
+
     handle_log_send_listing();
 }
 

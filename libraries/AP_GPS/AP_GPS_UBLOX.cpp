@@ -1202,6 +1202,36 @@ AP_GPS_UBLOX::_parse_gps(void)
             }
             // none of the 9 series support the SOL message
             _unconfigured_messages &= ~CONFIG_RATE_SOL;
+            if (!_model_no_updated) {
+                switch(_hardware_generation) {
+                    case ANTARIS:
+                        snprintf(_model_no, sizeof(_model_no), "Antaris");
+                        break;
+                    case UBLOX_5:
+                        snprintf(_model_no, sizeof(_model_no), "5");
+                        break;
+                    case UBLOX_6:
+                        snprintf(_model_no, sizeof(_model_no), "6");
+                        break;
+                    case UBLOX_7:
+                        snprintf(_model_no, sizeof(_model_no), "7");
+                        break;
+                    case UBLOX_M8:
+                        snprintf(_model_no, sizeof(_model_no), "M8");
+                        break;
+                    case UBLOX_F9:
+                        snprintf(_model_no, sizeof(_model_no), "F9");
+                        break;
+                    case UBLOX_M9:
+                        snprintf(_model_no, sizeof(_model_no), "M9");
+                        break;
+                    case UBLOX_UNKNOWN_HARDWARE_GENERATION:
+                        snprintf(_model_no, sizeof(_model_no), "Unknown");
+                        break;
+                }
+                snprintf(state.board_serial_num, sizeof(state.board_serial_num), "UBLOX-%s", _model_no);
+                _model_no_updated = true;
+            }
             break;
         default:
             unexpected_message();
