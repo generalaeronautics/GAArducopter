@@ -5,6 +5,7 @@
 #include <AP_Filesystem/AP_Filesystem.h>
 #include <AP_CANManager/AP_SLCANIface.h>
 #include <AP_SerialManager/AP_SerialManager.h>
+#include <AP_Logger/AP_Logger_Backend.h>
 #include <AP_HAL_ChibiOS/UARTDriver.h>
 #include <cstdio>
 #include <sys/stat.h>
@@ -15,8 +16,8 @@
 AP_HAL::UARTDriver *ptr;
 #define HAL_BOARD_LOG_DIRECTORY "/APM/LOGS"
 #define RENAME_LOG_FILES 0
-#define VALID_LOG_FILE_MIN_SIZE_MB 6.1 // 3-minute data equivalent
-#define MAX_INVALID_LOG_FILE_COUNT 30 
+#define VALID_LOG_FILE_MIN_SIZE_MB 1.0 // 30-second data equivalent
+#define MAX_INVALID_LOG_FILE_COUNT 20 
 
 const char *lastLog = "/APM/LOGS/LASTLOG.TXT";
 static THD_WORKING_AREA(sdCardReaderThread, 1024);
@@ -60,12 +61,16 @@ static THD_FUNCTION(cardReaderThread, arg) {
     printf("File Number = %d\r\n", nFileNo);
 	AP::FS().close(fd);
 
-    if (nFileNo >= nFileMax) {
+    if (nFileNo > 0) {
         // deleting the older files, and keeping only the latest (nFileMax-1) no. of files
         uint16_t max_invalid_logs = MIN(nFileMax / 2, MAX_INVALID_LOG_FILE_COUNT);
         uint16_t invalid_logs_counter = 0;
+
         uint16_t n = nFileNo;
-        while (n >= 1) {
+        uint16_t stop_at_n = 0;
+        u_int16_t delete_threshold = MIN(MAX(nFileNo-nFileMax+2, 0), MAX_LOG_FILES);
+
+        while (n > stop_at_n) {
 			memset(oldFile, 0, sizeof(oldFile));
             memset(oldTXTFile, 0, sizeof(oldTXTFile));
 
@@ -75,11 +80,11 @@ static THD_FUNCTION(cardReaderThread, arg) {
 			strcat(oldFile, "BIN");
             strcat(oldTXTFile, "TXT");
 
-            // Logs with log_num less than (nFileNo-nFileMax+2) needs to be deleted. This is the delete_list.
+            // Logs with log_num less than "delete_threshold" = (nFileNo-nFileMax+2) needs to be deleted. This is the delete_list.
             // But, if there are logs with sizes less than VALID_LOG_FILE_MIN_SIZE_MB between nFileNo & (nFileNo-nFileMax+2)
             // then that many logs are retained in the delete_list. The invalid logs count is stored in invalid_logs_counter.
             struct stat st;
-            bool in_delete_list = n < (nFileNo-nFileMax+2);
+            bool in_delete_list = n < delete_threshold;
             bool delete_file = in_delete_list;
             if (file_exists(oldFile, st)) {
                 bool small_file = (((float)(st.st_size)) / 1024.0 / 1024.0) <= VALID_LOG_FILE_MIN_SIZE_MB;
@@ -88,7 +93,7 @@ static THD_FUNCTION(cardReaderThread, arg) {
                     invalid_logs_counter = MIN(invalid_logs_counter, max_invalid_logs);
                 }
                 
-                bool keep_file = in_delete_list && (!small_file) && (invalid_logs_counter > 0);
+                bool keep_file = in_delete_list && (invalid_logs_counter > 0);
                 if (keep_file) {
                     invalid_logs_counter--;
                     invalid_logs_counter = MAX(0, invalid_logs_counter);
@@ -109,6 +114,12 @@ static THD_FUNCTION(cardReaderThread, arg) {
             }
 
             n--;
+
+            if ((stop_at_n == 0) && (n == 0)) {
+                stop_at_n = nFileNo;
+                n = MAX_LOG_FILES;
+                delete_threshold = MIN(MAX(MAX_LOG_FILES-(nFileMax-nFileNo)+2, 0), MAX_LOG_FILES+1);
+            }
 		}
         chThdSleepMilliseconds(200);
 
