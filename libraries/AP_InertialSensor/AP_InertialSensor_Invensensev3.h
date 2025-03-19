@@ -33,6 +33,7 @@ public:
         ICM40609 = 0,
         ICM42688,
         ICM42605,
+        ICM45686,
     };
 
     // acclerometers on Invensense sensors will return values up to 32G
@@ -50,6 +51,10 @@ private:
     void set_filter_and_scaling(void);
     void fifo_reset();
 
+    void set_filter_and_scaling_icm456xy(void);
+    void register_write_bank_icm456xy(uint16_t bank_addr, uint16_t reg, uint8_t val);
+    uint8_t register_read_bank_icm456xy(uint16_t bank_addr, uint16_t reg);
+
     /* Read samples from FIFO */
     void read_fifo();
 
@@ -64,12 +69,16 @@ private:
     uint8_t accel_instance;
 
     // temp scaling for FIFO temperature
-    const float temp_sensitivity = 1.0f/2.07;
+    float temp_sensitivity = 1.0f / 2.07;
     const float temp_zero = 25; // degC
     
     const enum Rotation rotation;
 
     float accel_scale;
+    float gyro_scale;
+
+    // what rate are we generating samples into the backend for gyros and accels?
+    uint16_t backend_rate_hz;
 
     AP_HAL::OwnPtr<AP_HAL::Device> dev;
 
