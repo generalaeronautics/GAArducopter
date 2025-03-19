@@ -138,6 +138,7 @@ public:
     char* _logging_directory = nullptr;
     bool rename_logfile = false;
     bool enable_renaming_logfile = false;
+    bool log_list_req_update = true;
 
 protected:
 
@@ -168,7 +169,6 @@ protected:
 
     uint16_t _cached_oldest_log;
     uint16_t _cached_consecutive_oldest_log;
-    bool log_list_req_update = true;
 
     uint32_t _dropped;
     uint32_t _log_file_size_bytes;
