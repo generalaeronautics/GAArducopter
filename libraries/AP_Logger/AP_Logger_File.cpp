@@ -282,11 +282,17 @@ uint16_t AP_Logger_File::consecutive_oldest_log(bool update_list)
     }
 
     uint16_t last_log_num = find_last_log();
+    uint16_t num_of_logs = get_num_logs();
     if (last_log_num == 0) {
         return 0;
     }
 
-    _cached_consecutive_oldest_log = last_log_num - get_num_logs() + 1;
+    if (num_of_logs > last_log_num) {
+        _cached_consecutive_oldest_log = MAX_LOG_FILES - (num_of_logs - last_log_num) + 1;
+    } else {
+        _cached_consecutive_oldest_log = last_log_num - num_of_logs + 1;
+    }
+    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "NUM_LOGS = %i, LAST_LOG = %i", num_of_logs, last_log_num);
 
     return _cached_consecutive_oldest_log;
 }
