@@ -213,23 +213,23 @@ void Copter::yaw_imbalance_check()
     const float I_max = attitude_control->get_rate_yaw_pid().imax();
     const float yout_max_lim = 0.5f;
     const float yout = abs(copter.motors->get_yaw());
-    const float yout_limit   = MIN(abs(copter.g2.mot_misalign_yout), yout_max_lim/3);
-    const float yIgain_limit = MIN(abs(copter.g2.mot_misalign_yI),   I_max/3);
+    const float yout_limit   = MIN(abs(copter.g2.mot_misalign_yout), yout_max_lim/2);
+    const float yIgain_limit = MIN(abs(copter.g2.mot_misalign_yI),   I_max/2);
     const uint32_t now = millis();
     if (is_positive(I_max)) {
         if (is_positive(yout_limit) && is_positive(yIgain_limit)) {
             if ((yout > yout_limit) && (I > yIgain_limit)) {
                 // Motor misalignment "Category" determination
                 uint8_t category = 0;
-                if ((yout >= yout_max_lim) && (I >= (0.8*I_max))) {
-                    category = 3;
-                } else if (yout <= (yout_limit + 0.05f)) {
-                    if (I <= 2*yIgain_limit) {
-                        category = 1;
-                    } else {
+                if (yout >= yout_max_lim) {
+                    if (I <= (0.75*I_max)) {
                         category = 2;
+                    } else {
+                        category = 3;
                     }
-                } else {
+                } else if (I <= (1.5*yIgain_limit)) { // yout is < yout_max_lim and >= yout_limit
+                    category = 1;
+                } else {                              // yout is < yout_max_lim and >= yout_limit
                     category = 2;
                 }
                 detect_count++;
@@ -240,7 +240,7 @@ void Copter::yaw_imbalance_check()
                     detect_count = 0;
                     last_misalign_warn_ms = now;
                     misalign_notify_all = 2;
-                    gcs().send_text(MAV_SEVERITY_WARNING, "Motor misalignment - Category %u", misalign_category);
+                    gcs().send_text(MAV_SEVERITY_WARNING, "Motor misalignment - Category %u (%0.2f, %0.2f)", misalign_category, I, yout);
                 }
             }
         }
