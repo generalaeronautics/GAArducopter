@@ -1493,7 +1493,7 @@ bool AP_Logger_File::logging_failed() const
 {
     uint32_t tnow_ms = AP_HAL::millis();
     static uint32_t last_shown_ms = 0;
-    if ((tnow_ms - last_shown_ms) > 300000 && !hal.util->get_soft_armed()) {
+    if ((tnow_ms - last_shown_ms) > 300000 && !hal.util->get_soft_armed() && (tnow_ms > (hal.util->get_last_armed_change()+11000UL))) {
         if (sdstring_updated) {
             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "SDCard status = %s", sdstring);
             last_shown_ms = tnow_ms;
