@@ -234,13 +234,18 @@ void Copter::yaw_imbalance_check()
                 }
                 detect_count++;
                 misalign_category = MAX(misalign_category, category);
+            } else {
+                detect_count = 0;
+                misalign_category = 0;
             }
-            if ((detect_count >= 100) && (misalign_category != 0)) {
+
+            if ((detect_count >= 200) && (misalign_category != 0)) { // since this loop runs at 400Hz, detect_count=200 means 0.5seconds
                 if (now - last_misalign_warn_ms > MOT_MISALIGN_WARN_MS) {
+                    gcs().send_text(MAV_SEVERITY_WARNING, "Motor misalignment - Category %u (%0.2f, %0.2f)", misalign_category, I, yout);
                     detect_count = 0;
+                    misalign_category = 0; // misalignment category is also reset after posting the error
                     last_misalign_warn_ms = now;
                     misalign_notify_all = 2;
-                    gcs().send_text(MAV_SEVERITY_WARNING, "Motor misalignment - Category %u (%0.2f, %0.2f)", misalign_category, I, yout);
                 }
             }
         }
