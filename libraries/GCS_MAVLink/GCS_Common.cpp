@@ -3684,7 +3684,7 @@ void GCS_MAVLINK::handle_ga_get_param(const mavlink_message_t &msg)
         packetout.target_system = msg.sysid;
         packetout.target_component = msg.compid;
         memcpy(packetout.param_id, packetin.param_id, sizeof packetin.param_id);
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_GET_PARAM request : %s",packetin.param_id);
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_GET_PARAM (%u, %u) request : %s", packetout.target_system, packetout.target_component, packetin.param_id);
 
         // asssigning the default param_value as "Exception:InvalidParamID"
         memcpy(packetout.param_val, invid_param_value, sizeof invid_param_value);
