@@ -3426,6 +3426,15 @@ void GCS_MAVLINK::handle_heartbeat(const mavlink_message_t &msg) const
         }
         gcs().sysid_mycc_seen(AP_HAL::millis());
     }
+
+    AP::logger().Write( "HRBT", "TimeUS, I, CompID",
+                        "s#-",
+                        "F--",
+                        "QBB",
+                        AP_HAL::micros(),
+                        msg.sysid,
+                        msg.compid
+                        );
 }
 
 /*
