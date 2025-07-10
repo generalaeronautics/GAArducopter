@@ -62,6 +62,11 @@ void Copter::read_rangefinder(void)
         // remember inertial alt to allow us to interpolate rangefinder
         rf_state.inertial_alt_cm = inertial_nav.get_altitude();
 
+        const uint8_t within_takeoff_point_m = 50;
+        static bool do_rfnd_glitch_rejection_tkoff = true;
+        static bool was_in_glitch_state = false;
+        static int32_t del_alt_delrf_delekf_before_glitch = 0;
+
         bool rangefinder_alt_invalid = false;
         bool process_rfnd_down = copter.rangefinder_state.enabled && (rf_orient == ROTATION_PITCH_270);
         int16_t rfnd_min = rangefinder.min_distance_cm_orient(rf_orient);
@@ -69,17 +74,22 @@ void Copter::read_rangefinder(void)
             if (ap.land_complete || ap.land_complete_maybe) {
                 rfnd_epoch.initialised = false;
                 rfnd_epoch.do_checks = true;
+                do_rfnd_glitch_rejection_tkoff = true;
                 rfnd_epoch.time = now;
                 rfnd_epoch.spd = inertial_nav.get_speed_xy();
                 rfnd_epoch.vel = inertial_nav.get_velocity();
                 rfnd_epoch.pos = inertial_nav.get_position();
                 rfnd_epoch.alt = inertial_nav.get_altitude();
                 rf_state.alt_cm  = MAX(0, MIN(rf_state.alt_cm, rangefinder.ground_clearance_cm_orient(ROTATION_PITCH_270))); // forcing value within the ground clearance height of the sensor (to avoid glitches affecting controller initialization)
-            } else if ((now - rfnd_epoch.time < 3000) && rf_state.alt_healthy && rf_state.alt_cm <= 50 && !rfnd_epoch.initialised) {
-                rfnd_epoch.pos = inertial_nav.get_position();
-                rfnd_epoch.alt = inertial_nav.get_altitude();
-                rfnd_epoch.rfnd_alt = rf_state.alt_cm;
-                rfnd_epoch.initialised = true;
+            } else if ((now - rfnd_epoch.time < 3000) && !rfnd_epoch.initialised) {               
+                if (rf_state.alt_healthy && rf_state.alt_cm <= 50) {
+                    rfnd_epoch.pos = inertial_nav.get_position();
+                    rfnd_epoch.alt = inertial_nav.get_altitude();
+                    rfnd_epoch.rfnd_alt = rf_state.alt_cm;
+                    rfnd_epoch.initialised = true;
+                } else {
+                    rf_state.alt_cm  = MAX(0, MIN(rf_state.alt_cm, rangefinder.ground_clearance_cm_orient(ROTATION_PITCH_270))); // forcing value within the ground clearance height of the sensor (to avoid glitches affecting controller initialization)
+                }
             } else if (rfnd_epoch.initialised) {
                 delta.time = now - rfnd_epoch.time;
                 delta.spd = inertial_nav.get_speed_xy() - rfnd_epoch.spd; 
@@ -88,12 +98,16 @@ void Copter::read_rangefinder(void)
                 delta.alt = inertial_nav.get_altitude() - rfnd_epoch.alt;
                 delta.rfnd_alt = rf_state.alt_cm - rfnd_epoch.rfnd_alt;
 
-                if (rfnd_epoch.do_checks && ((abs(delta.pos.xy().length()) > 50) || (delta.time > 90000))) { // checks are done and validated within the takeoff vicinity and only in the first 90sec after take-off
+                if (rfnd_epoch.do_checks && ((abs(delta.pos.xy().length()) > within_takeoff_point_m) || (delta.time > 90000))) { // checks are done and validated within the takeoff vicinity and only in the first 90sec after take-off
                     rfnd_epoch.do_checks = false;
                 } else if (rfnd_epoch.do_checks && rf_state.alt_healthy && delta.alt >= rfnd_min+50) {
                     if (abs(delta.alt - delta.rfnd_alt) > DEL_EKFALT_TO_DEL_RFNDALT_ERR_CM) {
                         rangefinder_alt_invalid = true;
                     }
+                } 
+                
+                if (do_rfnd_glitch_rejection_tkoff && (abs(delta.pos.xy().length()) > within_takeoff_point_m)) { // checks are done and validated within the takeoff vicinity
+                    do_rfnd_glitch_rejection_tkoff = false;
                 }
             }
         }
@@ -160,19 +174,33 @@ void Copter::read_rangefinder(void)
             // are considered a glitch and glitch_count becomes non-zero
             // glitches clear after rangefinder_glitch_num_samples samples in a row.
             // glitch_cleared_ms is set so surface tracking (or other consumers) can trigger a target reset
+            bool in_glitch_state = false;
             const uint16_t rangefinder_glitch_alt_cm = MIN(1000, MAX(100, abs(copter.g2.rfnd_glitch_max_alt_cm)));
+            const bool sugarcane_function_enable = copter.g2.sugarcane_enable > 0;
             const int32_t glitch_cm = rf_state.alt_cm - rf_state.alt_cm_glitch_protected;
             if (glitch_cm >= rangefinder_glitch_alt_cm) {
                 rf_state.glitch_count = MAX(rf_state.glitch_count+1, 1);
-            } else if (glitch_cm <= -rangefinder_glitch_alt_cm) {
+                in_glitch_state = true;
+            } else if ((glitch_cm <= -rangefinder_glitch_alt_cm) && !sugarcane_function_enable) {
                 rf_state.glitch_count = MIN(rf_state.glitch_count-1, -1);
+                in_glitch_state = true;
             } else {
                 rf_state.glitch_count = 0;
                 rf_state.alt_cm_glitch_protected = rf_state.alt_cm;
             }
+
+            if (!was_in_glitch_state && in_glitch_state) {
+                del_alt_delrf_delekf_before_glitch = rf_state.alt_cm_glitch_protected - delta.alt;
+            }
+            was_in_glitch_state = in_glitch_state;
         }
+
         if (abs(rf_state.glitch_count) != 0) {
-            rf_state.alt_cm_filt.reset(rf_state.alt_cm_glitch_protected);
+            if (do_rfnd_glitch_rejection_tkoff) {
+                rf_state.alt_cm_filt.reset(delta.alt + del_alt_delrf_delekf_before_glitch); // arresting RFND_Alt value within the allowed RFND_Alt error w.r.t EKF_Alt
+            } else {
+                rf_state.alt_cm_filt.reset(rf_state.alt_cm_glitch_protected);
+            }
         }
         
         // Since this (function) runs at 20Hz, num. of samples is computed using frequency and time
@@ -180,7 +208,11 @@ void Copter::read_rangefinder(void)
         if (abs(rf_state.glitch_count) >= rangefinder_glitch_num_samples) {
             // clear glitch and record time so consumers (i.e. surface tracking) can reset their target altitudes
             rf_state.glitch_count = 0;
-            rf_state.alt_cm_glitch_protected = rf_state.alt_cm;
+            if (do_rfnd_glitch_rejection_tkoff) {
+                rf_state.alt_cm_glitch_protected = delta.alt + del_alt_delrf_delekf_before_glitch;
+            } else {
+                rf_state.alt_cm_glitch_protected = rf_state.alt_cm;
+            }
             rf_state.glitch_cleared_ms = AP_HAL::millis();
         }
 

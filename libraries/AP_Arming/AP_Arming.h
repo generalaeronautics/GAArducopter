@@ -130,7 +130,7 @@ public:
     char npnt_source[10]{};
 
     // Vital checks
-    bool vital_checks(void) const;
+    bool vital_checks(bool report) const;
 
     // method that was last used for disarm; invalid unless the
     // vehicle has been disarmed at least once.
