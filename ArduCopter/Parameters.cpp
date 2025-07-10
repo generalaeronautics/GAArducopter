@@ -1271,7 +1271,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @Range: 0 5
     // @Increment: 1
     // @User: Advanced
-    AP_GROUPINFO("SUGARCANE_ENABLE", 1, ParametersG2, sugarcane_enable, 0), 
+    AP_GROUPINFO("SUGARCANE_ENABLE", 14, ParametersG2, sugarcane_enable, 0), 
 
     AP_GROUPEND
 };
