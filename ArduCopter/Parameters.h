@@ -664,6 +664,9 @@ AP_Float mot_misalign_yI;
 AP_Float rfnd_glitch_max_time;
 AP_Int16 rfnd_glitch_max_alt_cm;
 
+// Crop_type
+AP_Int8 sugarcane_enable;
+
 // Well snubber functionality parameters
 AP_Int8 ws_enable;
 AP_Int16 pit_threshold;;

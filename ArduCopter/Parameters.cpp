@@ -1265,6 +1265,14 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     AP_GROUPINFO("RFND_GLITCH_ALT", 13, ParametersG2, rfnd_glitch_max_alt_cm, 200),
 
+    // @Param: SUGARCANE_ENABLE
+    // @DisplayName: Whether to Enable/Disable Sugarcane functionality
+    // @Description: Whether to Enable/Disable Sugarcane functionality. (0: Disable; 1: Enable)
+    // @Range: 0 5
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("SUGARCANE_ENABLE", 1, ParametersG2, sugarcane_enable, 0), 
+
     AP_GROUPEND
 };
 
