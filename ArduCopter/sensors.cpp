@@ -177,11 +177,29 @@ void Copter::read_rangefinder(void)
             bool in_glitch_state = false;
             const uint16_t rangefinder_glitch_alt_cm = MIN(1000, MAX(100, abs(copter.g2.rfnd_glitch_max_alt_cm)));
             const bool sugarcane_function_enable = copter.g2.sugarcane_enable > 0;
+            bool pos_glitch_enabled = true; // +ve glitch detection is enabled
+            bool neg_glitch_enabled = true; // -ve glitch detection is enabled
+            if (sugarcane_function_enable) {
+                switch ((uint8_t)copter.g2.sugarcane_enable) {
+                    case 1:
+                        pos_glitch_enabled = true;
+                        neg_glitch_enabled = false;
+                        break;
+                    case 2:
+                        pos_glitch_enabled = false;
+                        neg_glitch_enabled = true;
+                        break;
+                    case 3:
+                        pos_glitch_enabled = false;
+                        neg_glitch_enabled = false;
+                        break;
+                }
+            }
             const int32_t glitch_cm = rf_state.alt_cm - rf_state.alt_cm_glitch_protected;
-            if (glitch_cm >= rangefinder_glitch_alt_cm) {
+            if ((glitch_cm >= rangefinder_glitch_alt_cm) && pos_glitch_enabled) {
                 rf_state.glitch_count = MAX(rf_state.glitch_count+1, 1);
                 in_glitch_state = true;
-            } else if ((glitch_cm <= -rangefinder_glitch_alt_cm) && !sugarcane_function_enable) {
+            } else if ((glitch_cm <= -rangefinder_glitch_alt_cm) && neg_glitch_enabled) {
                 rf_state.glitch_count = MIN(rf_state.glitch_count-1, -1);
                 in_glitch_state = true;
             } else {
