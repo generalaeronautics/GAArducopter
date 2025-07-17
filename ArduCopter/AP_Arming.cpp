@@ -22,9 +22,18 @@ void AP_Arming_Copter::update(void)
     // hence this will also run every 30 seconds
     static uint8_t arm_ready_display_counter = 3;
     if (copter.motors->armed() && (arm_ready_display_counter != 3)) {
-            arm_ready_display_counter = 3;
+        arm_ready_display_counter = 3;
     }
-    if (pre_arm_display_counter == 0 && pre_arms_passed && ready_to_arm_checks()) {
+
+    // if flight mode does not require GPS and if ARMING_CHECK_GPS is enabled, then gps arming check needs to be done for "Ready to Arm!" notification
+    // (because the internal pre-arm check will ignore gps arming checks if mode does not require GPS)
+    bool mode_requires_gps = copter.flightmode->requires_GPS();
+    bool gps_check_passed = true;
+    if (!mode_requires_gps && ((checks_to_perform == ARMING_CHECK_ALL) || (checks_to_perform & ARMING_CHECK_GPS))) {
+        gps_check_passed = AP_Arming::gps_checks(display_fail);
+    }
+
+    if (pre_arm_display_counter == 0 && pre_arms_passed && gps_check_passed && ready_to_arm_checks()) {
         if (!copter.motors->armed() && (arm_ready_display_counter > 0)) {
             // makes sure it is printed only 3 times
             gcs().send_text(MAV_SEVERITY_WARNING, "Ready to Arm!");
