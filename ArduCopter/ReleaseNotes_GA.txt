@@ -9,6 +9,50 @@ This document includes highlights of custom changes done over and above 4.1.1 fo
 ============================================================================================================
 
 
+GA Copter 4.1.1 v18
+------------------------------------------------------------------------------------------------------------
+Functionality:
+1. Preventing unintended climbs due to glitches at the takeoff point (when within 0.5m radius) by 
+	calculating the altimeter value using EKF altitude and offset between these values before the glitch.
+2. MAVLink Heartbeat packets are now logged under HRBT to track connected devices and connected duration.
+3. After Power-on/disarm, the system displays “Ready to Arm!” notification (3 times, every 30s) once 
+	all pre-arm & arming checks pass.
+	Note: Logging checks are not done, as logging starts only after arming the system.
+4. Added arming check to verify whether minimum number of GNSS satellites requirement is met. This check
+	is controlled using the "ARMING_MIN_NSATS" parameter, which defines the minimum satellite value.
+	"ARMING_MIN_NSATS" : =0 disables this arming check
+						 Range is [0, 50]
+5. Added arming check to verify whether HDOP is less than value defined in "GPS_HDOP_GOOD" parameter.
+	This parameter determines the maximum HDOP allowed, beyond which the drone will not arm.
+	"GPS_HDOP_GOOD" : =0 disables the arming check
+					  Range is [0, 150]
+
+Controls:
+1. Revised the following motor-misalignment detection parameters to prevent false warnings:
+	a. MOT_MISALGN_YOUT = 0.21
+	b. MOT_MISALGN_YI = 0.10
+2. Added a new parameter "SUGARCANE_ENABLE" which controls the rangefinder glitch logic. That is,
+	"SUGARCANE_ENABLE" : =0 disables the functionality
+						 =1 disables the -ve glitches detection
+						 =2 disables the +ve glitches detection
+						 =3 disables both the +ve & -ve glitches detection
+						 Range is [0, 5]
+
+Parameters:
+1. Added:
+	 Common: SUGARCANE_ENABLE -> 0
+	 	 1i: ARMING_MIN_NSATS -> 11
+ 2i (BD992): ARMING_MIN_NSATS -> 14
+  2i (K827): ARMING_MIN_NSATS -> 30
+     V1, V2: ARMING_MIN_NSATS -> 10
+2. Modified: 
+	 Common: SYS_PARM_FWVER -> 18
+			 MOT_MISALGN_YOUT -> 0.21
+			 MOT_MISALGN_YI -> 0.10
+	 1i, 2i: AUTO_TKOFF_WAIT -> 3.5
+	 	 2i: GPS_HDOP_GOOD -> 80
+
+
 GA Copter 4.1.1 v17
 ------------------------------------------------------------------------------------------------------------
 Functionality:
