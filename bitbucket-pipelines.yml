@@ -75,7 +75,7 @@ definitions:
           - cp arti/Ardupilot_$RELEASE_NAME/*.apj arti/S3_release/firmwares/
           - cp arti/Ardupilot_$RELEASE_NAME/Parameters/*.param arti/S3_release/parameters/
           - echo " >> Renaming CubeOrangePlus as CubePlus only for S3 release"
-          - cp arti/S3_release/firmwares/${FILE_NAME}_CubeOrangePlus.apj arti/S3_release/firmwares/${FILE_NAME}_CubePlus.apj
+          - mv arti/S3_release/firmwares/${FILE_NAME}_CubeOrangePlus.apj arti/S3_release/firmwares/${FILE_NAME}_CubePlus.apj
         artifacts:
             - arti/**
     - step: &UploadBuildToBitbucketDownloads
