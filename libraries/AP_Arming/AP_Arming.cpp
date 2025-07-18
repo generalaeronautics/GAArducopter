@@ -145,6 +145,13 @@ const AP_Param::GroupInfo AP_Arming::var_info[] = {
     AP_GROUPINFO("NPNT_SIM",        11,     AP_Arming,  enable_sim_npnt,       0),
 #endif
 
+    // @Param: MIN_NSATS
+    // @DisplayName: Arm check to wait till the specified number of satellites is achieved
+    // @Description: Checks the system time prior to arming motor. This arming checks verifies whether the specified minimum number of satellites is achieved before arming the vehicle.
+    // @Values: <=0:Disabled, >0:Enabled, Min = 0, Max = 50
+    // @User: Advanced
+    AP_GROUPINFO("MIN_NSATS",        12,     AP_Arming,  check_min_nsats,       10),
+
     AP_GROUPEND
 };
 
@@ -535,8 +542,8 @@ bool AP_Arming::gps_checks(bool report)
             uint32_t elapsed_time_ms = now_ms - status_attained_time_ms;
 
             // Minimum duration required to be in the required GNSS status
-            uint32_t status_minimum_duration_req_ms = 60000; // 1 minute
-            uint32_t minimum_boot_duration_req_ms = MAX(0, MIN(bootup_wait_time_sec, 900))*1000;
+            const uint32_t status_minimum_duration_req_ms = 60000; // 1 minute
+            const uint32_t minimum_boot_duration_req_ms = MAX(0, MIN(bootup_wait_time_sec, 900))*1000;
             uint32_t wait_time_ms = 0;
 
             switch (checks_gps_status) {
@@ -557,6 +564,22 @@ bool AP_Arming::gps_checks(bool report)
         //GPS update rate acceptable
         if (!gps.is_healthy()) {
             check_failed(ARMING_CHECK_GPS, report, "GPS is not healthy");
+            return false;
+        }
+
+        //GPS number of satellites check
+        const uint8_t minimum_sats_required = MAX(0, MIN(check_min_nsats, 50));
+        const uint8_t nsats_obs = gps.num_sats();
+        if ((minimum_sats_required != 0) && (nsats_obs < minimum_sats_required)) {
+            check_failed(ARMING_CHECK_GPS, report, "GPS Sats is less (%u)", nsats_obs);
+            return false;
+        }
+
+        //GPS HDOP check (ignore this check, if the max HDOP requirement > 150)
+        const uint16_t maximum_hdop_limit = (check_max_hdop > 150) ? 0 : check_max_hdop;
+        const uint16_t hdop_obs = gps.get_hdop();
+        if ((maximum_hdop_limit != 0) && (hdop_obs > maximum_hdop_limit)) {
+            check_failed(ARMING_CHECK_GPS, report, "GPS HDOP is high (%u)", hdop_obs);
             return false;
         }
 

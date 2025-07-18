@@ -993,4 +993,12 @@ void Copter::one_hz_check()
         g2.sugarcane_enable.set_and_notify(check_val);
         g2.sugarcane_enable.set_and_save(check_val);
     }
+
+    check_val = constrain_int16(g.gps_hdop_good.get(), 0, 250);; // max HDOP limit
+    if (check_val != (int16_t)g.gps_hdop_good.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g.gps_hdop_good.set_and_notify(check_val);
+        g.gps_hdop_good.set_and_save(check_val);
+    }
+    arming.check_max_hdop = (uint8_t)g.gps_hdop_good;
 }
