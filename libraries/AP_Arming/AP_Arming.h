@@ -130,7 +130,7 @@ public:
     char npnt_source[10]{};
 
     // Vital checks
-    bool vital_checks(void) const;
+    bool vital_checks(bool report) const;
 
     // method that was last used for disarm; invalid unless the
     // vehicle has been disarmed at least once.
@@ -145,6 +145,7 @@ protected:
     AP_Int8                 _rudder_arming;
     AP_Int32                _required_mission_items;
     AP_Int8                 checks_gps_status;
+    AP_Int8                 check_min_nsats;
     AP_Int16                bootup_wait_time_sec;
     AP_Int8                 enable_sim_npnt;
 
@@ -152,6 +153,7 @@ protected:
     bool                    armed;
     uint32_t                last_accel_pass_ms[INS_MAX_INSTANCES];
     uint32_t                last_gyro_pass_ms[INS_MAX_INSTANCES];
+    uint8_t                 check_max_hdop;
 
     virtual bool barometer_checks(bool report);
 

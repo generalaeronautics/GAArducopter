@@ -6,7 +6,11 @@
 
 #include "ap_version.h"
 
+<<<<<<< HEAD
 #define THISFIRMWARE "GA ArduCopter V4.1.1 v17"
+=======
+#define THISFIRMWARE "GA ArduCopter V4.1.1 v18beta1"
+>>>>>>> ga_copter_4_1_1_dev
 
 // the following line is parsed by the autotest scripts
 #define FIRMWARE_VERSION 4,1,1,FIRMWARE_VERSION_TYPE_OFFICIAL

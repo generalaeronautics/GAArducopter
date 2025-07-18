@@ -53,6 +53,7 @@ bool AP_GPS_NMEA::read(void)
 
     uint32_t now = AP_HAL::millis();
     static uint32_t last_read_ms = 0;
+    static uint32_t last_warning_ms = 0;
     static uint32_t last_RAWDATA_request_ms = 0;
     const uint8_t RAWDATA_request_interval_ms = 70;
     if (enable_BD922_mode && ((now - last_RAWDATA_request_ms) > (7*RAWDATA_request_interval_ms))) {
@@ -107,9 +108,10 @@ bool AP_GPS_NMEA::read(void)
 
     // To identify connection/power loss:
     if ((now - last_read_ms) >= 1500) {
-        GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "GPS No-data timeout");
-        // updating last_read_ms to future, so that the warning is printed every 5 seconds
-        last_read_ms = now + 3500;
+        if ((now - last_warning_ms) >= 5000) {  // Only warn every 5 seconds
+            GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "GPS No-data timeout");
+            last_warning_ms = now;  // Update warning time
+        }
     }
 
     return parsed;

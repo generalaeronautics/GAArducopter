@@ -53,6 +53,7 @@ protected:
     bool cc_failsafe_check(bool display_failure);
     bool winch_checks(bool display_failure) const;
     bool alt_checks(bool display_failure);
+    bool ready_to_arm_checks();
 
     void set_pre_arm_check(bool b);
 

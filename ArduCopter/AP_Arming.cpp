@@ -16,7 +16,30 @@ void AP_Arming_Copter::update(void)
         pre_arm_display_counter = 0;
     }
 
-    pre_arm_checks(display_fail);
+    bool pre_arms_passed = pre_arm_checks(display_fail);
+
+    // pre_arm_display_counter is reset to 0 after every 30 seconds, 
+    // hence this will also run every 30 seconds
+    static uint8_t arm_ready_display_counter = 3;
+    if (copter.motors->armed() && (arm_ready_display_counter != 3)) {
+        arm_ready_display_counter = 3;
+    }
+
+    // if flight mode does not require GPS and if ARMING_CHECK_GPS is enabled, then gps arming check needs to be done for "Ready to Arm!" notification
+    // (because the internal pre-arm check will ignore gps arming checks if mode does not require GPS)
+    bool mode_requires_gps = copter.flightmode->requires_GPS();
+    bool gps_check_passed = true;
+    if (!mode_requires_gps && ((checks_to_perform == ARMING_CHECK_ALL) || (checks_to_perform & ARMING_CHECK_GPS))) {
+        gps_check_passed = AP_Arming::gps_checks(display_fail);
+    }
+
+    if (pre_arm_display_counter == 0 && pre_arms_passed && gps_check_passed && ready_to_arm_checks()) {
+        if (!copter.motors->armed() && (arm_ready_display_counter > 0)) {
+            // makes sure it is printed only 3 times
+            gcs().send_text(MAV_SEVERITY_WARNING, "Ready to Arm!");
+            arm_ready_display_counter--;
+        }
+    }
 }
 
 bool AP_Arming_Copter::pre_arm_checks(bool display_failure)
@@ -641,6 +664,71 @@ bool AP_Arming_Copter::alt_checks(bool display_failure)
         check_failed(display_failure, "Need Alt Estimate");
         return false;
     }
+
+    return true;
+}
+
+//  ready_to_arm_checks regular check to notify whether system is ready to arm
+//  perform some of the main final checks that are done before arming
+//  This is a duplicated and modified from arm_checks method
+//  Return true if ok to arm has side-effect that logging is started
+bool AP_Arming_Copter::ready_to_arm_checks()
+{
+    const AP_AHRS_NavEKF &ahrs = AP::ahrs_navekf();
+
+    // always check if inertial nav has started and is ready
+    if (!ahrs.healthy()) {
+        return false;
+    }
+
+    // check if GPS heading is valid (compare with ATT heading)
+    if (!AP_Arming::gps_yaw_check(false)) {
+        return false;
+    }
+
+    // do not let the vehicle arm if [CC failsafe is turned ON] and [CC is not detected]
+    if (!cc_failsafe_check(false)) {
+        return false;
+    }
+
+#ifndef ALLOW_ARM_NO_COMPASS
+    // if external source of heading is available, we can skip compass health check
+    if (!ahrs.is_ext_nav_used_for_yaw()) {
+        const Compass &_compass = AP::compass();
+        // check compass health
+        if (!_compass.healthy()) {
+            return false;
+        }
+    }
+#endif
+
+    // check if GPS data is good (as of now, only done for GPSyaw data)
+    if (checks_to_perform == ARMING_CHECK_ALL || checks_to_perform & ARMING_CHECK_GPS) {
+        char buffer[MAVLINK_MSG_STATUSTEXT_FIELD_TEXT_LEN+1] {};
+        uint8_t gps_primary = AP::gps().primary_sensor();
+
+        if (!AP::gps().gps_data_status(gps_primary, sizeof(buffer), buffer)) {
+            return false;
+        }
+    }
+
+    // always check motors
+    if (!motor_checks(false)) {
+        return false;
+    }
+
+    if (!AP_Arming::vital_checks(false)) {
+        return false;
+    }
+
+    // check adsb
+#if HAL_ADSB_ENABLED
+    if ((checks_to_perform == ARMING_CHECK_ALL) || (checks_to_perform & ARMING_CHECK_PARAMETERS)) {
+        if (copter.failsafe.adsb) {
+            return false;
+        }
+    }
+#endif
 
     return true;
 }
