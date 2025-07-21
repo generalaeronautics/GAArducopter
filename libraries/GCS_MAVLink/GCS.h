@@ -1,3 +1,4 @@
+
 /// @file	GCS.h
 /// @brief	Interface definition for the various Ground Control System
 // protocols.
@@ -173,7 +174,7 @@ public:
                                         entry->max_msg_len,
                                         entry->crc_extra);
     }
-
+    
     // accessor for uart
     AP_HAL::UARTDriver *get_uart() { return _port; }
 
@@ -975,6 +976,16 @@ public:
         uint32_t last_updated_ms;
     }  _payload_info;
 
+
+    struct {
+        char    param_id[50];         // e.g. "GNSS_CAL_NE_ERROR"
+        int32_t gps_offset_north = 900;     // in cm (from GA_SET_PARAM_EXT.param_aux_id1)
+        int32_t gps_offset_east = 900;      // in cm (from GA_SET_PARAM_EXT.param_aux_id2)
+
+        char    ack_status[10];       // "ACK" or "NACK" (from GA_PARAM_EXT.ack_status)
+        char    reason[40];           // failure reason (GA_PARAM_EXT.reason), empty on ACK
+    } _gps_offset_info;
+   
     void send_to_active_channels(uint32_t msgid, const char *pkt);
 
     void send_text(MAV_SEVERITY severity, const char *fmt, ...) FMT_PRINTF(3, 4);

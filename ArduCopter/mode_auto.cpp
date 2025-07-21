@@ -420,6 +420,9 @@ bool ModeAuto::start_command(const AP_Mission::Mission_Command& cmd)
         copter.logger.Write_Mission_Cmd(mission, cmd);
     }
 
+    //line to set nav command
+    wp_nav->set_current_nav_cmd(cmd.id);
+
     switch(cmd.id) {
 
     ///

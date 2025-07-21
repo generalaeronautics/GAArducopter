@@ -1,5 +1,8 @@
 #include <AP_HAL/AP_HAL.h>
 #include "AC_WPNav.h"
+#include "../GCS_MAVLink/GCS.h" // for MAV_CMD_NAV_RETURN_TO_LAUNCH
+#include "../AP_Mission/AP_Mission.h"
+
 
 extern const AP_HAL::HAL& hal;
 
@@ -100,8 +103,74 @@ const AP_Param::GroupInfo AC_WPNav::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("SPDMOD_INF",  13, AC_WPNav, _notify_change_speed, 0),
 
+    // @Param: OFF_MODE
+    // @DisplayName: GPS Offset Mode
+    // @Description: Controls when the GPS offset is applied.
+    // Bit 0 (0b0001) → AUTO mode
+
+    // Bit 1 (0b0010) → GUIDED mode
+
+    // Bit 2 (0b0100) → RTL mode
+    
+   
+    AP_GROUPINFO("OFF_MODE",  14, AC_WPNav, _offset_mode, 0b0011),
+
+    
+
     AP_GROUPEND
 };
+
+// Define bitmasks for each flight mode (can move to header or constants file)
+#define AUTO_MODE    (1 << 0)  // 0b0001
+#define GUIDED_MODE  (1 << 1)  // 0b0010
+#define RTL_MODE     (1 << 9)  // because we never want offset to be applied in RTL mode, we use bit 9 (0b1000000000)
+
+bool AC_WPNav::should_add_offset() const
+{
+    uint8_t off_mode = _offset_mode.get();  // get bitmask param
+
+    // Use the injected mode number (set by Copter::set_mode)
+    
+    uint16_t mode_bit = 0;
+    switch (_vehicle_mode_number) {
+        case 3:
+            // Skip offset if RTL waypoint
+            if (_current_nav_cmd == MAV_CMD_NAV_RETURN_TO_LAUNCH) {
+                mode_bit = RTL_MODE;
+            } else {
+                mode_bit = AUTO_MODE;
+            }
+            break;
+        case 4:
+            mode_bit = GUIDED_MODE;
+            break;
+        case 6:
+            mode_bit = RTL_MODE;
+            break;
+        default:
+            return false;  // Offset is not applied in any other mode
+    }
+     
+    gcs().send_text(MAV_SEVERITY_INFO, "Off mode = %u, mode bit = %u", off_mode, mode_bit);
+
+    return (off_mode & mode_bit) != 0;
+
+}
+
+
+void AC_WPNav::set_vehicle_mode_number(int16_t mode_number)
+{
+    _vehicle_mode_number = mode_number;
+
+    char msg[50];
+    snprintf(msg, sizeof(msg), "vehicle mode: N=%d", mode_number);
+    gcs().send_text(MAV_SEVERITY_INFO, "%s", msg);
+}
+
+void AC_WPNav::set_current_nav_cmd(uint16_t nav_cmd)
+{
+    _current_nav_cmd = nav_cmd;
+}
 
 // Default constructor.
 // Note that the Vector/Matrix constructors already implicitly zero
@@ -329,14 +398,28 @@ bool AC_WPNav::set_wp_destination(const Vector3f& destination, bool terrain_alt)
         }
     }
 
-    // update destination
-    _destination = destination;
+   char msg[50];
+    snprintf(msg, sizeof(msg), "GPS offset: N=%dcm E=%dcm",
+            gcs()._gps_offset_info.gps_offset_north,
+            gcs()._gps_offset_info.gps_offset_east);
+    gcs().send_text(MAV_SEVERITY_INFO,"%s" ,msg);
+    // Check if GPS offset should be added
+    Vector3f adjusted_destination = destination;
+    if (should_add_offset()) {
+        adjusted_destination.x += gcs()._gps_offset_info.gps_offset_north;
+        adjusted_destination.y += gcs()._gps_offset_info.gps_offset_east;
+        snprintf(msg, sizeof(msg), "Offset added in set_wp_destination_next");
+        gcs().send_text(MAV_SEVERITY_INFO, "%s", msg);
+    }
+    // Assign the adjusted point to be used as origin for next leg
+    _destination = adjusted_destination;
+
     _terrain_alt = terrain_alt;
 
     if (_flags.fast_waypoint && !_this_leg_is_spline && !_next_leg_is_spline && !_scurve_next_leg.finished()) {
         _scurve_this_leg = _scurve_next_leg;
     } else {
-        _scurve_this_leg.calculate_track(_origin, _destination,
+        _scurve_this_leg.calculate_track(_origin, adjusted_destination,
                                          _pos_control.get_max_speed_xy_cms(), _pos_control.get_max_speed_up_cms(), _pos_control.get_max_speed_down_cms(),
                                          _wp_accel_cmss, _wp_accel_z_cmss,
                                          _scurve_jerk_time, _scurve_jerk * 100.0f);
@@ -359,15 +442,29 @@ bool AC_WPNav::set_wp_destination(const Vector3f& destination, bool terrain_alt)
 ///     provide next_destination
 bool AC_WPNav::set_wp_destination_next(const Vector3f& destination, bool terrain_alt)
 {
+    printf("offset is = %d", gcs()._gps_offset_info.gps_offset_east);
     // do not add next point if alt types don't match
     if (terrain_alt != _terrain_alt) {
         return true;
     }
+    // Vector3f adjusted_origin = _destination; // Current waypoint (origin for next leg)
+    Vector3f adjusted_next_destination = destination; // Next waypoint
+    // Check if GPS offset should be added
+    if (should_add_offset()) {      
+        adjusted_next_destination.x += gcs()._gps_offset_info.gps_offset_north;
+        adjusted_next_destination.y += gcs()._gps_offset_info.gps_offset_east;
+        
+        char msg[50];
+        snprintf(msg, sizeof(msg), "Offset added in set_wp_destination_next");
+        gcs().send_text(MAV_SEVERITY_INFO, "%s", msg);
+    } 
 
-    _scurve_next_leg.calculate_track(_destination, destination,
-                                     _pos_control.get_max_speed_xy_cms(), _pos_control.get_max_speed_up_cms(), _pos_control.get_max_speed_down_cms(),
-                                     _wp_accel_cmss, _wp_accel_z_cmss,
-                                     _scurve_jerk_time, _scurve_jerk * 100.0f);
+    _scurve_next_leg.calculate_track(_destination, adjusted_next_destination,
+                                    _pos_control.get_max_speed_xy_cms(), _pos_control.get_max_speed_up_cms(), _pos_control.get_max_speed_down_cms(),
+                                    _wp_accel_cmss, _wp_accel_z_cmss,
+                                    _scurve_jerk_time, _scurve_jerk * 100.0f);
+
+
     if (_this_leg_is_spline) {
         const float this_leg_dest_speed_max = _spline_this_leg.get_destination_speed_max();
         const float next_leg_origin_speed_max = _scurve_next_leg.set_origin_speed_max(this_leg_dest_speed_max);

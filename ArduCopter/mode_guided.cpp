@@ -700,7 +700,16 @@ void ModeGuided::pos_control_run()
     if (guided_pos_terrain_alt) {
         pos_offset_z_buffer = MIN(copter.wp_nav->get_terrain_margin() * 100.0, 0.5 * fabsf(guided_pos_target_cm.z));
     }
-    pos_control->input_pos_xyz(guided_pos_target_cm, terr_offset, pos_offset_z_buffer);
+    
+    Vector3f offset_target = guided_pos_target_cm.tofloat();
+    // apply_gps_offset as Guided mode doesn't use WPNav controller
+    if (wp_nav->should_add_offset()) {
+    gcs().send_text(MAV_SEVERITY_INFO, "Offset in Guided mode:N=%dcm E=%dcm", gcs()._gps_offset_info.gps_offset_east , gcs()._gps_offset_info.gps_offset_north);
+    offset_target.x += gcs()._gps_offset_info.gps_offset_east;
+    offset_target.y += gcs()._gps_offset_info.gps_offset_north;
+}
+    // Note: Z remains the same as terrain is handled separately
+    pos_control->input_pos_xyz(offset_target.todouble(), terr_offset, pos_offset_z_buffer);
 
     // run position controllers
     pos_control->update_xy_controller();

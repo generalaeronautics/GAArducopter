@@ -3448,6 +3448,11 @@ void GCS_MAVLINK::handle_common_message(const mavlink_message_t &msg)
         handle_heartbeat(msg);
         break;
     }
+        //  GA_SET_PARAM_EXT carries north/east error values
+    case MAVLINK_MSG_ID_GA_SET_PARAM_EXT:{
+        handle_ga_set_param(msg);
+        break;
+     }
 
     case MAVLINK_MSG_ID_COMMAND_ACK: {
         handle_command_ack(msg);
@@ -3721,78 +3726,118 @@ void GCS_MAVLINK::handle_ga_get_param(const mavlink_message_t &msg)
 
 // Handle ga_set_param
 void GCS_MAVLINK::handle_ga_set_param(const mavlink_message_t &msg)
-{
-    mavlink_ga_set_param_t packet;
-    mavlink_msg_ga_set_param_decode(&msg, &packet);
+ {
 
-    if ((packet.target_system == mavlink_system.sysid && packet.target_component == mavlink_system.compid) ||
-        (packet.target_system == BROADCAST_SYS_ID && packet.target_component == BROADCAST_COMP_ID)) {
+    // dispatch based on message ID
+    if (msg.msgid == MAVLINK_MSG_ID_GA_SET_PARAM) {         // --- existing handler for MISSION_FNAME / MISSION_ID ---
+        mavlink_ga_set_param_t packet;
+        mavlink_msg_ga_set_param_decode(&msg, &packet);
 
-        char *set_value;
-        if (asprintf(&set_value, "%s", packet.param_val) == -1) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_SET_PARAM : %s failed", packet.param_id);
-            return;
-        } else {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_SET_PARAM : %s", packet.param_id);
+        if ((packet.target_system == mavlink_system.sysid && packet.target_component == mavlink_system.compid) ||
+            (packet.target_system == BROADCAST_SYS_ID && packet.target_component == BROADCAST_COMP_ID)) {
+
+            char *set_value;
+            if (asprintf(&set_value, "%s", packet.param_val) == -1) {
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GA_SET_PARAM : %s failed", packet.param_id);
+                return;
+            } else {
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GA_SET_PARAM : %s", packet.param_id);
+            }
+
+            if (strcmp(packet.param_id, "MISSION_FNAME") == 0) {
+                AP::logger().setup_mission_id(set_value, true);
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "MISSION_FNAME = %s", set_value);
+                return;
+            } else if (strcmp(packet.param_id, "MISSION_ID") == 0) {
+                AP::logger().setup_mission_id(set_value, false);
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "MISSION_ID = %s", set_value);
+                return;
+            }
+
+        }
+    
+    // new handler for GNSS calibration north/east offsets
+    } else if (msg.msgid == MAVLINK_MSG_ID_GA_SET_PARAM_EXT) {
+        mavlink_ga_set_param_ext_t packet_ext;
+        mavlink_msg_ga_set_param_ext_decode(&msg, &packet_ext);
+
+        // only act on our system (or broadcast)
+        if ((packet_ext.target_system == mavlink_system.sysid && packet_ext.target_component == mavlink_system.compid) ||
+            (packet_ext.target_system == BROADCAST_SYS_ID  && packet_ext.target_component == BROADCAST_COMP_ID)) {
+
+            // look for the GNSS_CAL_NE_ERROR key
+            if (strcmp(packet_ext.param_id, "GNSS_CAL_NE_ERROR") == 0) {
+                // store into your offset struct
+                gcs()._gps_offset_info.gps_offset_north = atoi(packet_ext.param_aux_id1);
+                gcs()._gps_offset_info.gps_offset_east  = atoi(packet_ext.param_aux_id2);
+
+                // optional: copy the ID so you know what you just set
+                strncpy(gcs()._gps_offset_info.param_id,
+                        packet_ext.param_id,
+                        sizeof(gcs()._gps_offset_info.param_id));
+
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO,
+                    "GA_SET_PARAM_EXT: %s N=%d E=%d",
+                     packet_ext.param_id,
+                     gcs()._gps_offset_info.gps_offset_north,
+                     gcs()._gps_offset_info.gps_offset_east);
+                
+                // send an ACK back to the GCS
+                char ack_status[10] = "ACK";
+                char empty_aux[50] = "";
+                char empty_reason[40] = "";
+                mavlink_msg_ga_param_ext_send(chan, msg.sysid, msg.compid,
+                packet_ext.param_id, ack_status,
+                packet_ext.param_aux_id1, packet_ext.param_aux_id2,
+                empty_aux, empty_reason);
+            }
         }
 
-        if(strcmp(packet.param_id,"MISSION_FNAME")==0) {
-            AP::logger().setup_mission_id(set_value, true);
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"MISSION_FNAME = %s",set_value);
-            return;
-        } else if(strcmp(packet.param_id,"MISSION_ID")==0) {
-            AP::logger().setup_mission_id(set_value, false);
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"MISSION_ID = %s",set_value);
-            return;
-        }
     }
-}
+ }
 
-// Handle ga_param
+
+ // Handle ga_param
 void GCS_MAVLINK::handle_ga_param(const mavlink_message_t &msg)
-{
-    mavlink_ga_param_t packet;
-    mavlink_msg_ga_param_decode(&msg, &packet);
+ {
 
-    if ((packet.target_system == mavlink_system.sysid && packet.target_component == mavlink_system.compid) ||
-        (packet.target_system == BROADCAST_SYS_ID && packet.target_component == BROADCAST_COMP_ID)) {
+    // Dispatch based on message ID
+    if (msg.msgid == MAVLINK_MSG_ID_GA_PARAM) {
+        // --- original GA_PARAM handler ---
+        mavlink_ga_param_t packet;
+        mavlink_msg_ga_param_decode(&msg, &packet);
 
-        char *set_value;
-        // All GA_PARAM from CC are broadcasted, even if the request is not from AP, 
-        // therefore ignoring "GA_PARAM : [PARAM_VAL]" printing universally 
-        // to prevent flooding it in AP messages
-        // -- Print only if processing fails
-        if (asprintf(&set_value, "%s", packet.param_val) == -1) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_PARAM : %s failed", packet.param_id);
-            return;
-        } else {
-            // GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_PARAM : %s", packet.param_id);
-        }
+        if ((packet.target_system == mavlink_system.sysid && packet.target_component == mavlink_system.compid) ||
+            (packet.target_system == BROADCAST_SYS_ID      && packet.target_component == BROADCAST_COMP_ID)) {
 
-        if(strcmp(packet.param_id,"CC_VERSION")==0) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"CC_VERSION = %s",set_value);
-            return;
-        } else if(strcmp(packet.param_id,"DRONE_ID")==0) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"DRONE_ID = %s",set_value);
-            return;
-        } else if(strcmp(packet.param_id,"UUID")==0) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"UUID = %s",set_value);
-            return;
-        } else if(strcmp(packet.param_id,"AVB_ID")==0) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"AVB_ID = %s",set_value);
-            return;
-        } else if(strcmp(packet.param_id,"BATT_NAME")==0) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"BATT_NAME = %s",set_value);
-            return;
-        } else if(strcmp(packet.param_id,"BATT_ID")==0) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"BATT_ID = %s",set_value);
-            return;
-        } else if(strcmp(packet.param_id,"APP_VERSION")==0) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"APP_VERSION = %s",set_value);
+            char *set_value;
+            // decode the ASCII value; only log failures to avoid flooding
+            if (asprintf(&set_value, "%s", packet.param_val) == -1) {
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GA_PARAM : %s failed", packet.param_id);
+                return;
+            }
+
+            // your existing parameter cases
+            if (strcmp(packet.param_id, "CC_VERSION") == 0) {
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "CC_VERSION = %s", set_value);
+            } else if (strcmp(packet.param_id, "DRONE_ID") == 0) {
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "DRONE_ID = %s", set_value);
+            } else if (strcmp(packet.param_id, "UUID") == 0) {
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "UUID = %s", set_value);
+            } else if (strcmp(packet.param_id, "AVB_ID") == 0) {
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "AVB_ID = %s", set_value);
+            } else if (strcmp(packet.param_id, "BATT_NAME") == 0) {
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "BATT_NAME = %s", set_value);
+            } else if (strcmp(packet.param_id, "BATT_ID") == 0) {
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "BATT_ID = %s", set_value);
+            } else if (strcmp(packet.param_id, "APP_VERSION") == 0) {
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "APP_VERSION = %s", set_value);
+            }
+
             return;
         }
-    }
-}
+    } 
+ }
 
 // NPNT
 void GCS_MAVLINK::handle_npnt_status_message(const mavlink_message_t &msg)
