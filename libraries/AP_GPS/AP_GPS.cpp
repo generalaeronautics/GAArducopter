@@ -2385,39 +2385,50 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
                 drivers[i]->ybm_vel_ground
                 );
         }
-        if (time_ms - last_gnss_stats_check[i] >= 1000) {
-            if (drivers[i]->have_k827_stations_info) {
-                AP::logger().Write( "GPK1", "TimeUS, I, PosQ, AntSt, SVtrk, SVsol, SNR, SNRQ, Obs, HavT, Osc", // getting this info from KSXT & SYSRTS messages
-                    "s#---------",
-                    "F----------",
-                    "QBBBBBBBBBB",
-                    AP_HAL::micros64(),
-                    i,
-                    drivers[i]->position_quality,
-                    drivers[i]->base_antenna_status,
-                    drivers[i]->base_tracked_sats,
-                    drivers[i]->base_solution_sats,
-                    drivers[i]->base_snr_value,
-                    drivers[i]->base_snr_quality,
-                    drivers[i]->base_obstruction_percentage,
-                    drivers[i]->sys_time_available,
-                    drivers[i]->vcxo_oscillator_value
-                    );
-                AP::logger().Write( "GPK2", "TimeUS, I, HdgQ, AntSt, SVtrk, SVsol, SNR, SNRQ, Obs", // getting this info from KSXT & SYSRTS messages
-                    "s#-------",
-                    "F--------",
-                    "QBBBBBBBB",
-                    AP_HAL::micros64(),
-                    i,
-                    drivers[i]->heading_quality,
-                    drivers[i]->rover_antenna_status,
-                    drivers[i]->rover_tracked_sats,
-                    drivers[i]->rover_solution_sats,
-                    drivers[i]->rover_snr_value,
-                    drivers[i]->rover_snr_quality,
-                    drivers[i]->rover_obstruction_percentage
-                    );
-            }
+        if (drivers[i]->have_k827_stations_info) {
+            AP::logger().Write( "GPK1", "TimeUS, I, PosQ, AntSt, SVtrk, SVsol, SNR, SNRQ, Obs, HavT, Osc", // getting this info from KSXT & SYSRTS messages
+                "s#---------",
+                "F----------",
+                "QBBBBBBBBBB",
+                AP_HAL::micros64(),
+                i,
+                drivers[i]->position_quality,
+                drivers[i]->base_antenna_status,
+                drivers[i]->base_tracked_sats,
+                drivers[i]->base_solution_sats,
+                drivers[i]->base_snr_value,
+                drivers[i]->base_snr_quality,
+                drivers[i]->base_obstruction_percentage,
+                drivers[i]->sys_time_available,
+                drivers[i]->vcxo_oscillator_value
+                );
+            AP::logger().Write( "GPK2", "TimeUS, I, HdgQ, AntSt, SVtrk, SVsol, SNR, SNRQ, Obs", // getting this info from KSXT & SYSRTS messages
+                "s#-------",
+                "F--------",
+                "QBBBBBBBB",
+                AP_HAL::micros64(),
+                i,
+                drivers[i]->heading_quality,
+                drivers[i]->rover_antenna_status,
+                drivers[i]->rover_tracked_sats,
+                drivers[i]->rover_solution_sats,
+                drivers[i]->rover_snr_value,
+                drivers[i]->rover_snr_quality,
+                drivers[i]->rover_obstruction_percentage
+                );
+            AP::logger().Write( "GPKI", "TimeUS, I, CPUutil, CPUtemp, DRmode, IMUstat", // getting this info from SYSRTS message
+                "s#----",
+                "F-----",
+                "QBBBBB",
+                AP_HAL::micros64(),
+                i,
+                drivers[i]->cpu_utilization,
+                drivers[i]->cpu_temperature,
+                drivers[i]->dead_reckoning_mode,
+                drivers[i]->imu_status
+                );
+        }
+        if (time_ms - last_gnss_stats_check[i] >= 500) {
             if (drivers[i]->enable_posstatus_logging) {
                 AP::logger().Write( "GPI", "TimeUS, I, LatE, LngE, AltE, YawE, GP, GL, GA, BE, QZ, U1, U2", // getting this info from NMEA GNS & GST messages
                     "s#mmmd-------",
