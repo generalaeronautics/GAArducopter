@@ -1406,7 +1406,14 @@ void AP_Logger_File::io_timer(void)
     char dtstring[25];
     bool valid_year = false;
     const time_t ist_offset_time_sec = (5*60+30)*60; // Indian Standard Time (GMT+5:30) offset
-    const time_t time_sec = _get_log_time(find_last_log())+ist_offset_time_sec;
+    const time_t time_sec_utc = _get_log_time(find_last_log());
+    const time_t time_sec = time_sec_utc+ist_offset_time_sec;
+    if (gcs().aptime.last_sent_time_ms == 0) {
+        struct tm* tm = gmtime(&time_sec_utc);
+        snprintf(gcs().aptime.dtstring, sizeof(gcs().aptime.dtstring), "%04u-%02u-%02u %02u:%02u:%02u", (tm->tm_year % 100)+2000, tm->tm_mon+1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
+        gcs().aptime.valid_year = ((tm->tm_year % 100) >= 19) && ((tm->tm_year % 100) <= 51);
+        gcs().aptime.time_updated = true;
+    }
     struct tm* tm = gmtime(&time_sec);
     snprintf(dtstring, sizeof(dtstring), "%04u/%02u/%02u %02u:%02u:%02u IST", (tm->tm_year % 100)+2000, tm->tm_mon+1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
     valid_year = ((tm->tm_year % 100) >= 19) && ((tm->tm_year % 100) <= 51);
