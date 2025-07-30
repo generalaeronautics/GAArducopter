@@ -140,6 +140,10 @@ public:
     uint8_t rover_antenna_status;                   // Rover Antenna status
     uint8_t rover_obstruction_percentage;           // Rover obstruction rate
 
+    uint8_t cpu_temperature = 0;                    // K827 CPU temperature (deg. Celsius)
+    uint8_t cpu_utilization = 0;                    // K827 CPU utilization (%)
+    uint8_t imu_status = 0;                         // K827 INS/IMU initialization status
+    uint8_t dead_reckoning_mode = 0;                // Dead reckoning mode
 
     // Obtained from BD992
     bool have_error_info = false;

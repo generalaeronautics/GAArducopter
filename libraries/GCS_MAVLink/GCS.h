@@ -1058,6 +1058,14 @@ public:
 
     uint8_t get_channel_from_port_number(uint8_t port_num);
 
+    struct {
+        char dtstring[25];
+        bool valid_year = false;
+        bool time_updated = false;
+        uint32_t last_sent_time_ms = 0;
+        uint8_t sent_times_counter = 0;
+    } aptime;
+
 protected:
 
     virtual uint8_t sysid_this_mav() const = 0;

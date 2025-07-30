@@ -1159,6 +1159,7 @@ bool AP_GPS_NMEA::_term_complete()
         _sentence_done = true;
         uint8_t nibble_high = 0;
         uint8_t nibble_low  = 0;
+        uint8_t _dead_reckoning = 0;
         if (!hex_to_uint8(_term[0], nibble_high) || !hex_to_uint8(_term[1], nibble_low)) {
             return false;
         }
@@ -1222,12 +1223,15 @@ bool AP_GPS_NMEA::_term_complete()
                         state.status = AP_GPS::GPS_OK_FIX_3D_RTK_FLOAT;
                         break;
                     case 6: // Estimated (dead reckoning) Mode
-                        state.status = AP_GPS::NO_FIX;
+                        _dead_reckoning = 1;
+                        state.status = AP_GPS::GPS_OK_FIX_3D_DGPS; // handled same as in DGPS mode
                         break;
                     default://to maintain compatibility with MAV_GPS_INPUT and others
                         state.status = AP_GPS::GPS_OK_FIX_3D;
                         break;
                     }
+                    dead_reckoning_mode = _dead_reckoning;
+
                     if (!is_equal(state.location.orig_lat,_last_pos_lat) || !is_equal(state.location.orig_lng,_last_pos_lng) || !is_equal(state.location.orig_alt,_last_pos_alt)) {
                         // Position has changed since last GGA message
                         _last_pos_changed_ms = now;
@@ -1630,6 +1634,12 @@ bool AP_GPS_NMEA::_term_complete()
         case _GPS_SENTENCE_KSXT + 13:   // Base station solution satellites
             base_solution_sats = atol(_term);
             break;
+        case _GPS_SENTENCE_SYSRTS + 4:  // CPU utilization (%)
+            cpu_utilization = atol(_term);
+            break;
+        case _GPS_SENTENCE_SYSRTS + 5:  // CPU temperature (deg. Celsius)
+            cpu_temperature = atol(_term);
+            break;
         case _GPS_SENTENCE_SYSRTS + 8:  // Base SNR quality (>80 is good)
         case _GPS_SENTENCE_KSXT + 20:
             base_snr_quality = atol(_term);
@@ -1655,6 +1665,9 @@ bool AP_GPS_NMEA::_term_complete()
             break;
         case _GPS_SENTENCE_SYSRTS + 16: // Rover station tracked satellites
             rover_tracked_sats = atol(_term);
+            break;
+        case _GPS_SENTENCE_SYSRTS + 25:  // INS/IMU initialization status (0 - Disabled, 1 - Enabled, 2 - Initialised, 3 - Calibrated)
+            imu_status = atol(_term);
             break;
         case _GPS_SENTENCE_SYSRTS + 26: // System time available
             sys_time_available = atol(_term);

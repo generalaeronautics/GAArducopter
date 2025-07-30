@@ -3414,8 +3414,10 @@ void GCS_MAVLINK::handle_heartbeat(const mavlink_message_t &msg) const
 {
     // if the heartbeat is from our GCS/CC then we don't failsafe for
     // now...
+    uint32_t tnow = AP_HAL::millis();
+
     if (msg.sysid == sysid_my_gcs()) {
-        gcs().sysid_myggcs_seen(AP_HAL::millis());
+        gcs().sysid_myggcs_seen(tnow);
     }
 
     // Simply, if the IDs mentioned in the packet matches the specified CC ID values, then
@@ -3424,7 +3426,24 @@ void GCS_MAVLINK::handle_heartbeat(const mavlink_message_t &msg) const
         if (gcs().sysid_mycc_last_seen_time_ms() == 0) {
             GCS_SEND_TEXT(MAV_SEVERITY_INFO,"CC connection established");
         }
-        gcs().sysid_mycc_seen(AP_HAL::millis());
+        gcs().sysid_mycc_seen(tnow);
+
+        if ((gcs().aptime.last_sent_time_ms == 0) && gcs().aptime.time_updated && gcs().aptime.valid_year) {
+            gcs().instruct_cc_that((char*)"IMX_TIME_UPD", gcs().aptime.dtstring);
+            gcs().aptime.sent_times_counter++;
+            if (gcs().aptime.sent_times_counter >= 2) {
+                gcs().aptime.last_sent_time_ms = tnow;
+                gcs().aptime.sent_times_counter = 0;
+            }
+        }
+    }
+
+    // note as CC disconnected, when not seen CC heartbeat for more than 10 seconds
+    if ((gcs().aptime.last_sent_time_ms != 0) && (tnow - gcs().sysid_mycc_last_seen_time_ms() >= 10000)) {
+        gcs().aptime.last_sent_time_ms = 0;
+        gcs().aptime.sent_times_counter = 0;
+        gcs().aptime.time_updated = false;
+        gcs().aptime.valid_year = false;
     }
 
     AP::logger().Write( "HRBT", "TimeUS, I, CompID",
