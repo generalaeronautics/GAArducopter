@@ -83,6 +83,8 @@ private:
         _GPS_SENTENCE_SYSRTS = 400,         // Antenna status data from SinoGNSS K827 module
         _GPS_SENTENCE_YBM = 440,            // Serial No. status data from SinoGNSS K827 module
         _GPS_SENTENCE_RETOPT = 480,         // RETOPT 4Bh from Trimble
+        _GPS_SENTENCE_BESTPOS = 520,        // Raw Position data from SinoGNSS K827 module
+        _GPS_SENTENCE_BESTVEL = 560,        // Raw Velocity data from SinoGNSS K827 module
         _GPS_SENTENCE_TYPE_SHR = 2000,      // SHR Message from Trimble
         _GPS_SENTENCE_TYPE_GSOF = 3000,     // GSOF data from Trimble
         _GPS_SENTENCE_TYPE_SKIPIT = 3001,   // Data from Trimble that needs to be skipped

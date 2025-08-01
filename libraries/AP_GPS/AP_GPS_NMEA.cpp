@@ -871,6 +871,7 @@ bool AP_GPS_NMEA::_decode(char c)
 
     switch (c) {
     case ',': // term terminators
+    case ';': // header terminator for K827 ASCII logs
         _parity ^= c;
         FALLTHROUGH;
     case '\r':
@@ -889,6 +890,7 @@ bool AP_GPS_NMEA::_decode(char c)
         return valid_sentence;
 
     case '$': // sentence begin
+    case '#': // sentence begin for K827 ASCII logs
         _term_number = _term_offset = 0;
         _parity = 0;
         _sentence_type = _GPS_SENTENCE_OTHER;
@@ -1493,6 +1495,14 @@ bool AP_GPS_NMEA::_term_complete()
             if (!_serial_no_updated && !_model_no_updated) {
                 snprintf(state.board_serial_num, sizeof(state.board_serial_num), "K827");
             }
+        } else if (strcmp(term_type, "STPOSA") == 0) {
+            _gps_data_good = true;
+            have_k827_raw_gnss_posinfo = true;            
+            _sentence_type = _GPS_SENTENCE_BESTPOS;
+        } else if (strcmp(term_type, "STVELA") == 0) {
+            _gps_data_good = true;
+            have_k827_raw_gnss_velinfo = true;
+            _sentence_type = _GPS_SENTENCE_BESTVEL;
         } else {
             _sentence_type = _GPS_SENTENCE_OTHER;
         }
@@ -1548,6 +1558,9 @@ bool AP_GPS_NMEA::_term_complete()
             break;
         case _GPS_SENTENCE_GGA + 8: // HDOP (GGA)
             _new_hdop = (uint16_t)_parse_decimal_100(_term);
+            break;
+        case _GPS_SENTENCE_GGA + 14: // Station ID (GGA)
+            gga_station_id = (uint16_t)atol(_term);
             break;
 
         // time and date
