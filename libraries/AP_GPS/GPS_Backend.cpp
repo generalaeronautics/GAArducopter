@@ -450,7 +450,7 @@ void AP_GPS_Backend::logging_loop(void)
                 armed_time = 0;
             }
 
-            if ((time_now >= 30000 && printed[instance] == 0) || armed_print) { // print once 30s after boot-up and later, print every time the vehicle is armed
+            if ((time_now >= 60000 && printed[instance] == 0) || armed_print) { // print once 60s after boot-up and later, print every time the vehicle is armed
                 if (logging[instance].fd != -1) {
                     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %01u: raw messages logged in %s", instance+1, log_param.raw_log_names[instance]);
                 } else {
@@ -494,11 +494,13 @@ void AP_GPS_Backend::logging_loop(void)
                     AP::FS().write(logging[instance].fd, p, n);
                     logging[instance].buf.advance(n);
                     AP::FS().fsync(logging[instance].fd);
+                    hal.scheduler->delay(1);
 
                 } else if (time_now - logging[instance].last_written_time_ms >= 100) {
                     // short writes are unlikely and are ignored (only FS full errors)
                     AP::FS().write(logging[instance].fd, (const uint8_t *)&header, sizeof(header));
                     AP::FS().fsync(logging[instance].fd);
+                    hal.scheduler->delay(1);
                     logging[instance].last_written_time_ms = time_now;
                 }
             }
@@ -512,14 +514,29 @@ void AP_GPS_Backend::logging_start(void)
     uint32_t thread_start = AP_HAL::millis();
     bool wait = true;
     while (wait) {
+        hal.scheduler->delay(10);
         wait = ((AP_HAL::millis() - thread_start) < 1000) || (gps.num_instances <= 0);
+        if ((AP_HAL::millis() - thread_start) > 10000) {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS raw logging error: gps_instance");
+            return;
+        }
     }
     // hal.scheduler->delay(500);
 
     log_param.num_instances = gps.num_instances;
-    if (AP::logger().get_log_directory(0) != nullptr) {
-        log_param.raw_log_directory = AP::logger().get_log_directory(0);
+    thread_start = AP_HAL::millis();
+    wait = true;
+    while (wait) {
+        hal.scheduler->delay(10);
+        if (AP::logger().get_log_directory(0) != nullptr) {
+            log_param.raw_log_directory = AP::logger().get_log_directory(0);
+            break;
+        } else if ((AP_HAL::millis() - thread_start) > 10000) {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS raw logging error: dir_path");
+            return;
+        }
     }
+
     char* _log_dir = log_param.raw_log_directory;
     const uint16_t max_files_lim = 50;
 
@@ -553,6 +570,7 @@ void AP_GPS_Backend::logging_start(void)
                     remove_gps_raw_logs(instance, _log_dir, 1, 1, true);
                     lognum = 0;
                 }
+                hal.scheduler->delay(1);
             }
             gps.gps_raw_lognum[instance] = lognum;
             // hal.console->printf("new lognum = %u\n", lognum);
@@ -567,6 +585,7 @@ void AP_GPS_Backend::logging_start(void)
             }
 
             logging[instance].fd = AP::FS().open(fnamepath, O_WRONLY|O_CREAT|O_APPEND);
+            hal.scheduler->delay(10);
         }
     }
     logging_loop();
@@ -599,6 +618,7 @@ void AP_GPS_Backend::remove_gps_raw_logs(uint8_t instance, char* _log_dir, uint1
             AP::FS().unlink(fnamepath);
             // hal.console->printf("removed lognum = %u\n", lognum);
         }
+        hal.scheduler->delay(1);
     }
 }
 #endif // AP_GPS_DEBUG_LOGGING_ENABLED

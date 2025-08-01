@@ -2389,7 +2389,7 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
             AP::logger().Write( "GPK1", "TimeUS, I, PosQ, AntSt, SVtrk, SVsol, SNR, SNRQ, Obs, HavT, Osc", // getting this info from KSXT & SYSRTS messages
                 "s#---------",
                 "F----------",
-                "QBBBBBBBBBB",
+                "QBBBBBBBBBH",
                 AP_HAL::micros64(),
                 i,
                 drivers[i]->position_quality,
@@ -2416,16 +2416,17 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
                 drivers[i]->rover_snr_quality,
                 drivers[i]->rover_obstruction_percentage
                 );
-            AP::logger().Write( "GPKI", "TimeUS, I, CPUutil, CPUtemp, DRmode, IMUstat", // getting this info from SYSRTS message
-                "s#----",
-                "F-----",
-                "QBBBBB",
+            AP::logger().Write( "GPKI", "TimeUS, I, CPUutil, CPUtemp, DRmode, IMUstat, StnID", // getting this info from SYSRTS message
+                "s#-----",
+                "F------",
+                "QBBBBBH",
                 AP_HAL::micros64(),
                 i,
                 drivers[i]->cpu_utilization,
                 drivers[i]->cpu_temperature,
                 drivers[i]->dead_reckoning_mode,
-                drivers[i]->imu_status
+                drivers[i]->imu_status,
+                drivers[i]->gga_station_id
                 );
         }
         if (time_ms - last_gnss_stats_check[i] >= 500) {

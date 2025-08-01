@@ -21,8 +21,16 @@ void AP_Arming_Copter::update(void)
     // pre_arm_display_counter is reset to 0 after every 30 seconds, 
     // hence this will also run every 30 seconds
     static uint8_t arm_ready_display_counter = 3;
-    if (copter.motors->armed() && (arm_ready_display_counter != 3)) {
+    static uint8_t arm_reset_send_counter = 3;
+    if (copter.motors->armed()) {
         arm_ready_display_counter = 3;
+        if (arm_reset_send_counter > 0) {
+            // Send "reset ready to arm" 3 times, to prepare for the next "ready to arm"
+            gcs().instruct_that("READY_TO_ARM", "0");
+            arm_reset_send_counter--;
+        }
+    } else {
+        arm_reset_send_counter = 3;
     }
 
     // if flight mode does not require GPS and if ARMING_CHECK_GPS is enabled, then gps arming check needs to be done for "Ready to Arm!" notification
@@ -37,6 +45,7 @@ void AP_Arming_Copter::update(void)
         if (!copter.motors->armed() && (arm_ready_display_counter > 0)) {
             // makes sure it is printed only 3 times
             gcs().send_text(MAV_SEVERITY_WARNING, "Ready to Arm!");
+            gcs().instruct_that("READY_TO_ARM", "1");
             arm_ready_display_counter--;
         }
     }
