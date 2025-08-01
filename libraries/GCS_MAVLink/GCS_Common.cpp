@@ -3429,7 +3429,7 @@ void GCS_MAVLINK::handle_heartbeat(const mavlink_message_t &msg) const
         gcs().sysid_mycc_seen(tnow);
 
         if ((gcs().aptime.last_sent_time_ms == 0) && gcs().aptime.time_updated && gcs().aptime.valid_year) {
-            gcs().instruct_cc_that((char*)"IMX_TIME_UPD", gcs().aptime.dtstring);
+            gcs().instruct_cc_that("IMX_TIME_UPD", gcs().aptime.dtstring);
             gcs().aptime.sent_times_counter++;
             if (gcs().aptime.sent_times_counter >= 2) {
                 gcs().aptime.last_sent_time_ms = tnow;
