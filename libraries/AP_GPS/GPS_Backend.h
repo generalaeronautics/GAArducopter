@@ -123,6 +123,8 @@ public:
 
     // Obtained from K827
     bool have_k827_stations_info = false;
+    bool have_k827_raw_gnss_posinfo = false;
+    bool have_k827_raw_gnss_velinfo = false;
     uint8_t position_quality;                       // Position quality
     uint8_t heading_quality;                        // Heading quality
     uint8_t sys_time_available;                     // System time available
@@ -139,6 +141,8 @@ public:
     uint8_t rover_snr_value;                        // Rover SNR value
     uint8_t rover_antenna_status;                   // Rover Antenna status
     uint8_t rover_obstruction_percentage;           // Rover obstruction rate
+
+    uint16_t gga_station_id;                        // GGA message Station ID
 
     uint8_t cpu_temperature = 0;                    // K827 CPU temperature (deg. Celsius)
     uint8_t cpu_utilization = 0;                    // K827 CPU utilization (%)
