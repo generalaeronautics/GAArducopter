@@ -1411,12 +1411,12 @@ void AP_Logger_File::io_timer(void)
     if (gcs().aptime.last_sent_time_ms == 0) {
         struct tm* tm = gmtime(&time_sec_utc);
         snprintf(gcs().aptime.dtstring, sizeof(gcs().aptime.dtstring), "%04u-%02u-%02u %02u:%02u:%02u", (tm->tm_year % 100)+2000, tm->tm_mon+1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
-        gcs().aptime.valid_year = ((tm->tm_year % 100) >= 19) && ((tm->tm_year % 100) <= 51);
+        gcs().aptime.valid_year = ((tm->tm_year % 100) >= 24) && ((tm->tm_year % 100) <= 51);
         gcs().aptime.time_updated = true;
     }
     struct tm* tm = gmtime(&time_sec);
     snprintf(dtstring, sizeof(dtstring), "%04u/%02u/%02u %02u:%02u:%02u IST", (tm->tm_year % 100)+2000, tm->tm_mon+1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
-    valid_year = ((tm->tm_year % 100) >= 19) && ((tm->tm_year % 100) <= 51);
+    valid_year = ((tm->tm_year % 100) >= 24) && ((tm->tm_year % 100) <= 51);
 
     static uint16_t count = 0;
     if (hal.util->get_soft_armed() && (tnow > (hal.util->get_last_armed_change()+5000UL))) {
