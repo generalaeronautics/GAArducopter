@@ -16,7 +16,10 @@ Functionality:
 	calculating the altimeter value using EKF altitude and offset between these values before the glitch.
 2. MAVLink Heartbeat packets are now logged under HRBT to track connected devices and connected duration.
 3. After Power-on/disarm, the system displays “Ready to Arm!” notification (3 times, every 30s) once 
-	all pre-arm & arming checks pass.
+	all pre-arm & arming checks pass. A 'GA_SET_PARAM' message is also broadcasted indicating this status.
+	In this 'GA_SET_PARAM' message, the param key = 'READY_TO_ARM'
+										param value = '0', if it is not ready to arm
+													= '1', if it is ready to arm
 	Note: Logging checks are not done, as logging starts only after arming the system.
 4. Added arming check to verify whether minimum number of GNSS satellites requirement is met. This check
 	is controlled using the "ARMING_MIN_NSATS" parameter, which defines the minimum satellite value.
@@ -26,6 +29,10 @@ Functionality:
 	This parameter determines the maximum HDOP allowed, beyond which the drone will not arm.
 	"GPS_HDOP_GOOD" : =0 disables the arming check
 					  Range is [0, 150]
+6. Fixed Watchdog-resets happening in 'GPS raw logger' thread due to file-access delays.
+7. Added handling of K827 GNSS data with its INS enabled. Towards this, added logging particular status 
+	info like dead-reckoing mode, IMU initialized/calibrated, Station-ID under 'GPKI'.
+8. Added sending GA_SET_PARAM:'IMX_TIME_UPD' message to sync the IMX7 time with ArduPilot's time.
 
 Controls:
 1. Revised the following motor-misalignment detection parameters to prevent false warnings:
