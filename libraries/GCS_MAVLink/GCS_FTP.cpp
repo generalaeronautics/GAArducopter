@@ -274,6 +274,14 @@ void GCS_MAVLINK::ftp_worker(void) {
 
                         request.data[sizeof(request.data) - 1] = 0; // ensure the path is null terminated
 
+                        // Extract real filename from potentially timestamped display name
+                        char real_filename[sizeof(request.data)];
+                        extract_real_filename((char *)request.data, real_filename, sizeof(real_filename));
+
+                        // Copy the cleaned filename back to request.data
+                        strncpy((char *)request.data, real_filename, sizeof(request.data) - 1);
+                        request.data[sizeof(request.data) - 1] = '\0';
+
                         // get the file size
                         struct stat st;
                         if (AP::FS().stat((char *)request.data, &st)) {
@@ -585,7 +593,18 @@ int GCS_MAVLINK::gen_dir_entry(char *dest, size_t space, const char *path, const
         if (AP::FS().stat(full_path, &st)) {
             return -1;
         }
-        return hal.util->snprintf(dest, space, "F%s\t%u\0", entry->d_name, (unsigned)st.st_size);
+
+        // Get file modified time and convert to IST (UTC + 5:30)
+        char timestamp[25];
+        time_t ist_time = st.st_mtime + (5*60+30)*60;
+        struct tm *timeinfo = gmtime(&ist_time);
+        if (timeinfo != nullptr) {
+            strftime(timestamp, sizeof(timestamp), "%Y%m%d-%H%M-IST", timeinfo);
+        } else {
+            hal.util->snprintf(timestamp, sizeof(timestamp), "unk datetime");
+        }
+
+        return hal.util->snprintf(dest, space, "F%s [%s]\t%u\0", entry->d_name, timestamp, (unsigned)st.st_size);
     } else {
         return hal.util->snprintf(dest, space, "D%s\0", entry->d_name);
     }
@@ -666,4 +685,19 @@ void GCS_MAVLINK::ftp_list_dir(struct pending_ftp &request, struct pending_ftp &
     response.size = index;
 
     AP::FS().closedir(dir);
+}
+
+// Extract real filename from potentially timestamped display name
+const char* GCS_MAVLINK::extract_real_filename(const char* display_name, char* buffer, size_t buffer_size) {
+    // Copy input to buffer
+    strncpy(buffer, display_name, buffer_size - 1);
+    buffer[buffer_size - 1] = '\0';
+    
+    // Remove timestamp if present
+    char* bracket_start = strstr(buffer, " [");
+    if (bracket_start != nullptr) {
+        *bracket_start = '\0';
+    }
+    
+    return buffer;  // Always returns the same buffer pointer
 }
