@@ -27,7 +27,7 @@ extern const AP_HAL::HAL& hal;
 struct GCS_MAVLINK::ftp_state GCS_MAVLINK::ftp;
 
 // timeout for session inactivity
-#define FTP_SESSION_TIMEOUT 3000
+#define FTP_SESSION_TIMEOUT 10000
 
 bool GCS_MAVLINK::ftp_init(void) {
 
@@ -42,11 +42,11 @@ bool GCS_MAVLINK::ftp_init(void) {
         return true;
     }
 
-    ftp.requests = new ObjectBuffer<pending_ftp>(5);
+    ftp.requests = new ObjectBuffer<pending_ftp>(10);
     if (ftp.requests == nullptr) {
         goto failed;
     }
-    ftp.replies = new ObjectBuffer<pending_ftp>(30);
+    ftp.replies = new ObjectBuffer<pending_ftp>(60);
     if (ftp.replies == nullptr) {
         goto failed;
     }
@@ -109,7 +109,13 @@ void GCS_MAVLINK::send_ftp_replies(void)
         return;
     }
 
-    for (uint8_t i = 0; i < 20; i++) {
+    // Increase burst size when channel has good capacity
+    uint8_t max_replies = 30;
+    if (comm_get_txspace(chan) > 8192) {
+        max_replies = 40; // Send more when buffer space is available
+    }
+
+    for (uint8_t i = 0; i < max_replies; i++) {
         if (!HAVE_PAYLOAD_SPACE(chan, FILE_TRANSFER_PROTOCOL)) {
             return;
         }
@@ -182,7 +188,7 @@ void GCS_MAVLINK::ftp_worker(void) {
 
         while (!ftp.requests->pop(request)) {
             // nothing to handle, delay ourselves a bit then check again. Ideally we'd use conditional waits here
-            hal.scheduler->delay(2);
+            hal.scheduler->delay(1);
         }
 
         // if it's a rerequest and we still have the last response then send it
@@ -273,6 +279,14 @@ void GCS_MAVLINK::ftp_worker(void) {
                         }
 
                         request.data[sizeof(request.data) - 1] = 0; // ensure the path is null terminated
+
+                        // Extract real filename from potentially timestamped display name
+                        char real_filename[sizeof(request.data)];
+                        extract_real_filename((char *)request.data, real_filename, sizeof(real_filename));
+
+                        // Copy the cleaned filename back to request.data
+                        strncpy((char *)request.data, real_filename, sizeof(request.data) - 1);
+                        request.data[sizeof(request.data) - 1] = '\0';
 
                         // get the file size
                         struct stat st;
@@ -486,6 +500,7 @@ void GCS_MAVLINK::ftp_worker(void) {
                 case FTP_OP::BurstReadFile:
                     {
                         const uint16_t max_read = (request.size == 0?sizeof(reply.data):request.size);
+
                         // must actually be working on a file
                         if (ftp.fd == -1) {
                             ftp_error(reply, FTP_ERROR::FileNotFound);
@@ -504,8 +519,17 @@ void GCS_MAVLINK::ftp_worker(void) {
                             break;
                         }
 
-                        const uint32_t transfer_size = 100;
+                        // Increase burst size for faster transfers
+                        const uint16_t transmit_space = comm_get_txspace(chan);
+                        const uint32_t transfer_size = (transmit_space >= 15000) ? 300 : ((transmit_space >= 7500) ? 200 : 100);
+                        const uint8_t transmit_wait = (transmit_space >= 15000) ? 50 : ((transmit_space >= 7500) ? 10 : 0);
+
                         for (uint32_t i = 0; (i < transfer_size); i++) {
+                            // Add small delay every 100 packets to prevent overwhelming
+                            if ((i % 50) == 0 && i > 0 && transmit_wait) {
+                                hal.scheduler->delay_microseconds(transmit_wait);
+                            }
+
                             // fill the buffer
                             const ssize_t read_bytes = AP::FS().read(ftp.fd, reply.data, max_read);
                             if (read_bytes == -1) {
@@ -585,7 +609,18 @@ int GCS_MAVLINK::gen_dir_entry(char *dest, size_t space, const char *path, const
         if (AP::FS().stat(full_path, &st)) {
             return -1;
         }
-        return hal.util->snprintf(dest, space, "F%s\t%u\0", entry->d_name, (unsigned)st.st_size);
+
+        // Get file modified time and convert to IST (UTC + 5:30)
+        char timestamp[25];
+        time_t ist_time = st.st_mtime + (5*60+30)*60;
+        struct tm *timeinfo = gmtime(&ist_time);
+        if (timeinfo != nullptr) {
+            strftime(timestamp, sizeof(timestamp), "%Y%m%d-%H%M-IST", timeinfo);
+        } else {
+            hal.util->snprintf(timestamp, sizeof(timestamp), "unk datetime");
+        }
+
+        return hal.util->snprintf(dest, space, "F%s [%s]\t%u\0", entry->d_name, timestamp, (unsigned)st.st_size);
     } else {
         return hal.util->snprintf(dest, space, "D%s\0", entry->d_name);
     }
@@ -666,4 +701,19 @@ void GCS_MAVLINK::ftp_list_dir(struct pending_ftp &request, struct pending_ftp &
     response.size = index;
 
     AP::FS().closedir(dir);
+}
+
+// Extract real filename from potentially timestamped display name
+const char* GCS_MAVLINK::extract_real_filename(const char* display_name, char* buffer, size_t buffer_size) {
+    // Copy input to buffer
+    strncpy(buffer, display_name, buffer_size - 1);
+    buffer[buffer_size - 1] = '\0';
+    
+    // Remove timestamp if present
+    char* bracket_start = strstr(buffer, " [");
+    if (bracket_start != nullptr) {
+        *bracket_start = '\0';
+    }
+    
+    return buffer;  // Always returns the same buffer pointer
 }

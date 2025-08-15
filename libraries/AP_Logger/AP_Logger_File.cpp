@@ -1413,6 +1413,7 @@ void AP_Logger_File::io_timer(void)
         snprintf(gcs().aptime.dtstring, sizeof(gcs().aptime.dtstring), "%04u-%02u-%02u %02u:%02u:%02u", (tm->tm_year % 100)+2000, tm->tm_mon+1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
         gcs().aptime.valid_year = ((tm->tm_year % 100) >= 24) && ((tm->tm_year % 100) <= 51);
         gcs().aptime.time_updated = true;
+        gcs().aptime.last_updated_at_time_ms = tnow;
     }
     struct tm* tm = gmtime(&time_sec);
     snprintf(dtstring, sizeof(dtstring), "%04u/%02u/%02u %02u:%02u:%02u IST", (tm->tm_year % 100)+2000, tm->tm_mon+1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);

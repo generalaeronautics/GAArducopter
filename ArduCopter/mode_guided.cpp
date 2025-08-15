@@ -227,8 +227,10 @@ void ModeGuided::pva_control_start()
     pos_control->set_correction_speed_accel_z(wp_nav->get_default_speed_down(), wp_nav->get_default_speed_up(), wp_nav->get_accel_z());
 
     // initialise velocity controller
+    float pos_off_z =  pos_control->get_pos_offset_z_cm();
     pos_control->init_z_controller();
     pos_control->init_xy_controller();
+    pos_control->set_pos_offset_z_cm(pos_off_z);
 
     // initialise yaw
     auto_yaw.set_mode_to_default(false);
@@ -700,7 +702,16 @@ void ModeGuided::pos_control_run()
     if (guided_pos_terrain_alt) {
         pos_offset_z_buffer = MIN(copter.wp_nav->get_terrain_margin() * 100.0, 0.5 * fabsf(guided_pos_target_cm.z));
     }
-    pos_control->input_pos_xyz(guided_pos_target_cm, terr_offset, pos_offset_z_buffer);
+    
+    Vector3f offset_target = guided_pos_target_cm.tofloat();
+    // apply_gps_offset as Guided mode doesn't use WPNav controller
+    if (wp_nav->should_add_offset()) {
+        // gcs().send_text(MAV_SEVERITY_INFO, "Offset in Guided mode:N=%dcm E=%dcm", gcs()._gps_offset_info.gps_offset_east , gcs()._gps_offset_info.gps_offset_north);
+        offset_target.x += gcs()._gps_offset_info.gps_offset_east;
+        offset_target.y += gcs()._gps_offset_info.gps_offset_north;
+    }
+    // Note: Z remains the same as terrain is handled separately
+    pos_control->input_pos_xyz(offset_target.todouble(), terr_offset, pos_offset_z_buffer);
 
     // run position controllers
     pos_control->update_xy_controller();

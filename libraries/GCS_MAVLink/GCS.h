@@ -1,3 +1,4 @@
+
 /// @file	GCS.h
 /// @brief	Interface definition for the various Ground Control System
 // protocols.
@@ -173,7 +174,7 @@ public:
                                         entry->max_msg_len,
                                         entry->crc_extra);
     }
-
+    
     // accessor for uart
     AP_HAL::UARTDriver *get_uart() { return _port; }
 
@@ -804,6 +805,7 @@ private:
     static void ftp_error(struct pending_ftp &response, FTP_ERROR error); // FTP helper method for packing a NAK
     static int gen_dir_entry(char *dest, size_t space, const char * path, const struct dirent * entry); // FTP helper for emitting a dir response
     static void ftp_list_dir(struct pending_ftp &request, struct pending_ftp &response);
+    const char* extract_real_filename(const char* display_name, char* buffer, size_t buffer_size);
 
     bool ftp_init(void);
     void handle_file_transfer_protocol(const mavlink_message_t &msg);
@@ -975,6 +977,16 @@ public:
         uint32_t last_updated_ms;
     }  _payload_info;
 
+
+    struct {
+        char    param_id[50];         // e.g. "GNSS_CAL_NE_ERROR"
+        int32_t gps_offset_north = 0;     // in cm (from GA_SET_PARAM_EXT.param_aux_id1)
+        int32_t gps_offset_east = 0;      // in cm (from GA_SET_PARAM_EXT.param_aux_id2)
+
+        char    ack_status[10];       // "ACK" or "NACK" (from GA_PARAM_EXT.ack_status)
+        char    reason[40];           // failure reason (GA_PARAM_EXT.reason), empty on ACK
+    } _gps_offset_info;
+   
     void send_to_active_channels(uint32_t msgid, const char *pkt);
 
     void send_text(MAV_SEVERITY severity, const char *fmt, ...) FMT_PRINTF(3, 4);
@@ -1063,6 +1075,7 @@ public:
         bool valid_year = false;
         bool time_updated = false;
         uint32_t last_sent_time_ms = 0;
+        uint32_t last_updated_at_time_ms = 0;
         uint8_t sent_times_counter = 0;
     } aptime;
 

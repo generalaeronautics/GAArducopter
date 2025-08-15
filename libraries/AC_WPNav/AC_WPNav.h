@@ -12,6 +12,9 @@
 #include <AP_Terrain/AP_Terrain.h>
 #include <AC_Avoidance/AC_Avoid.h>                 // Stop at fence library
 
+// #include "../ArduCopter/mode.h"
+// #include "../GCS_MAVLink/GCS.h"
+
 class AC_WPNav
 {
 public:
@@ -28,6 +31,10 @@ public:
     // return true if range finder may be used for terrain following
     bool rangefinder_used() const { return _rangefinder_use; }
     bool rangefinder_used_and_healthy() const { return _rangefinder_use && _rangefinder_healthy; }
+
+    bool should_add_offset() const; 
+    void set_vehicle_mode_number(int16_t mode_number);
+    void set_current_nav_cmd(uint16_t nav_cmd); 
 
     // get expected source of terrain data if alt-above-terrain command is executed (used by Copter's ModeRTL)
     enum class TerrainSource {
@@ -205,6 +212,9 @@ public:
 
 protected:
 
+    int16_t _vehicle_mode_number = -1; //-1 is default value
+    uint16_t _current_nav_cmd = 0;         
+
     // flags structure
     struct wpnav_flags {
         uint8_t reached_destination     : 1;    // true if we have reached the destination
@@ -233,6 +243,7 @@ protected:
     AP_Float    _wp_jerk;               // maximum jerk used to generate scurve trajectories in m/s/s/s
     AP_Float    _terrain_margin;        // terrain following altitude margin. vehicle will stop if distance from target altitude is larger than this margin
     AP_Int8     _notify_change_speed;   // Change Speed status notifications enable/disable
+    AP_Int8     _offset_mode; 
 
     float _last_wp_speed_cms;  // last recorded WPNAV_SPEED, used for changing speed in-flight
 
