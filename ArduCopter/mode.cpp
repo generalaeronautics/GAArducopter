@@ -208,6 +208,10 @@ bool Copter::set_mode(Mode::Number mode, ModeReason reason)
     }
 
     bool ignore_checks = !motors->armed();   // allow switching to any mode if disarmed.  We rely on the arming check to perform
+    
+    // To fetch the current mode to check if offset needs to be applied
+    wp_nav->set_vehicle_mode_number(static_cast<int16_t>(mode)); 
+
 
 #if FRAME_CONFIG == HELI_FRAME
     // do not allow helis to enter a non-manual throttle mode if the
