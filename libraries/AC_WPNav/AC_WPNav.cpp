@@ -103,19 +103,13 @@ const AP_Param::GroupInfo AC_WPNav::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("SPDMOD_INF",  13, AC_WPNav, _notify_change_speed, 0),
 
-    // @Param: OFF_MODE
-    // @DisplayName: GPS Offset Mode
-    // @Description: Controls when the GPS offset is applied.
-    // Bit 0 (0b0001) → AUTO mode
-
-    // Bit 1 (0b0010) → GUIDED mode
-
-    // Bit 2 (0b0100) → RTL mode
-    
+    // @Param: OFFS_MODE
+    // @DisplayName: Add GPS position offset correction to the specified flight modes
+    // @Description: Controls in which flight modes the GPS position offset correction needs to be applied.
+    // @Values: Bit 0 (0b0001) → AUTO mode, Bit 1 (0b0010) → GUIDED mode, Bit 2 (0b0100) → RTL mode
+    // @User: Advanced
+    AP_GROUPINFO("OFFS_MODE",  14, AC_WPNav, _offset_mode, 0),
    
-    AP_GROUPINFO("OFF_MODE",  14, AC_WPNav, _offset_mode, 0b0011),
-
-    
 
     AP_GROUPEND
 };
@@ -130,12 +124,11 @@ bool AC_WPNav::should_add_offset() const
     uint8_t off_mode = _offset_mode.get();  // get bitmask param
 
     // Use the injected mode number (set by Copter::set_mode)
-    
     uint16_t mode_bit = 0;
     switch (_vehicle_mode_number) {
         // case AUTO mode
         case 3:
-            // Skip offset if RTL waypoint
+            // Skip offset, if RTL mission item
             if (_current_nav_cmd == MAV_CMD_NAV_RETURN_TO_LAUNCH) {
                 mode_bit = RTL_MODE;
             } else {
@@ -153,11 +146,8 @@ bool AC_WPNav::should_add_offset() const
         default:
             return false;  // Offset is not applied in any other mode
     }
-     
-    
 
     return (off_mode & mode_bit) != 0;
-
 }
 
 
