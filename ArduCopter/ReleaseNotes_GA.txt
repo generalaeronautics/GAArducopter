@@ -17,7 +17,7 @@ Functionality:
 2. MAVLink Heartbeat packets are now logged under HRBT to track connected devices and connected duration.
 3. After Power-on/disarm, the system displays “Ready to Arm!” notification (3 times, every 30s) once 
 	all pre-arm & arming checks pass. A 'GA_SET_PARAM' message is also broadcasted indicating this status.
-	In this 'GA_SET_PARAM' message, the param key = 'READY_TO_ARM'
+	In this 'GA_SET_PARAM' message, the param key = "READY_TO_ARM"
 										param value = '0', if it is not ready to arm
 													= '1', if it is ready to arm
 	Note: Logging checks are not done, as logging starts only after arming the system.
@@ -33,6 +33,18 @@ Functionality:
 7. Added handling of K827 GNSS data with its INS enabled. Towards this, added logging particular status 
 	info like dead-reckoing mode, IMU initialized/calibrated, Station-ID under 'GPKI'.
 8. Added sending GA_SET_PARAM:'IMX_TIME_UPD' message to sync the IMX7 time with ArduPilot's time.
+9. MAVFTP lists files along with their last modified date-time. 
+	Note: Actual filename remains the same, only the way it is shown while listing is changed.
+10. MAVFTP throughput improvements
+11. Other minor fixes and also modifications to bring in code uniformity.
+12. Following MAVLink messages are removed/added/modified (in the MAVLink submodule linked to GA’s MAVLink repo):
+	a. Added:    Message ID = 7019; Name = GA_SET_PARAM_EXT
+	b. Added:    Message ID = 7020; Name = GA_PARAM_EXT
+	c. Added:    Message ID = 8805; Name = FCS_LOG_DATA_TEXT	
+	d. Modified: Message ID = 7006; Name = GA_GET_PARAM_EXT
+	e. Modified: Message ID = 8801; Name = FCS_LOG_DATA_FLOAT
+	f. Modified: Message ID = 8802; Name = FCS_LOG_DATA_INT
+	g. Modified: Message ID = 8803; Name = FCS_LOG_DATA_FLAGS
 
 Controls:
 1. Revised the following motor-misalignment detection parameters to prevent false warnings:
@@ -44,13 +56,25 @@ Controls:
 						 =2 disables the +ve glitches detection
 						 =3 disables both the +ve & -ve glitches detection
 						 Range is [0, 5]
+3. Added correcting for GPS position offsets as North & East corrections. This correction will automatically 
+	be made to the Lat/Long of the Auto-mission/Guided-commands. This offset info is provided by the 
+	Pilot App using 'GA_SET_PARAM_EXT' MAVLink message with "GNSS_CAL_NE_ERROR" param key. Adding these 
+	offsets only to specific flight modes can be controlled using the "WPNAV_OFFS_MODE" parameter.
+	"WPNAV_OFFS_MODE" : =0 disables adding offset corrections
+						bit0=1 enables it for AUTO mode
+						bit1=1 enables it for GUIDED mode
+						Range is [0, 2]
+4. Fixed switching to Guided mode causing reset of position-offset. Now the position offset is retained until
+	any	GUIDED command is received. This mainly fixes the bug in Well snubber functionality, caused due to the 
+	position offset reset happening in GUIDED mode.
 
 Parameters:
 1. Added:
 	 Common: SUGARCANE_ENABLE -> 0
+	 		 WPNAV_OFFS_MODE -> 0
 	 	 1i: ARMING_MIN_NSATS -> 11
  2i (BD992): ARMING_MIN_NSATS -> 14
-  2i (K827): ARMING_MIN_NSATS -> 30
+  2i (K827): ARMING_MIN_NSATS -> 25
      V1, V2: ARMING_MIN_NSATS -> 10
 2. Modified: 
 	 Common: SYS_PARM_FWVER -> 18
