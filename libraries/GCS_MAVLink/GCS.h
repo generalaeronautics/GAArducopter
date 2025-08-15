@@ -1074,6 +1074,7 @@ public:
         bool valid_year = false;
         bool time_updated = false;
         uint32_t last_sent_time_ms = 0;
+        uint32_t last_updated_at_time_ms = 0;
         uint8_t sent_times_counter = 0;
     } aptime;
 
