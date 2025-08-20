@@ -108,6 +108,29 @@ public:
     bool enable_timeout_checks = false;
     bool enable_timeout_failsafe = false;
 
+    struct {
+        uint8_t fallback_mode = 0;                     // fallback is enabled/disabled and fallback type
+        bool allowed = false;                          // controls whether the fallback logic is allowed now
+        bool in_fallback = false;                      // flag to indicate if currently in fallback mode
+        uint32_t fallback_start_ms = 0;                // timestamp when fallback started
+        
+        // processing parameters
+        int32_t baro_alt_cm = -1;                      // baro altitude
+        int32_t baro_gps_offset = 0;                   // altitude difference between baro & gps
+        uint32_t last_updated_gps_at_ms = 0;           // GPS alt was last updated at time
+        
+        // averaging for offset calculation
+        int32_t offset_samples[10];                    // circular buffer for offset samples (max size)
+        uint8_t offset_sample_index = 0;               // current index in circular buffer
+        uint8_t offset_sample_count = 0;               // number of valid samples in buffer
+        
+        // user-defined parameters
+        uint8_t baro_gps_off_calc_samples = 10;        // number of samples used to calculate the 'baro_gps_offset'
+        uint16_t allowed_alt_change_cm_per_sec = 100;  // this is the rate of change of altitude allowed per second
+        uint16_t exit_alt_diff_threshold_cm = 100;     // this is the altitude difference allowed between gps-alt and baro-based-alt to exit this fallback logic
+        uint16_t fallback_max_wait_ms = 10000;         // maximum time to wait for the GPS alt to recover back when using Baro alt
+    } gps_baro_fallback;
+
     // GPS NMEA parameters (only used in NMEA based GPS)
     uint8_t enable_BD922_mode = 0;                  // enable requesting for RAWDATA & using GSOF messages from Trimble BD992 module
     bool request_subscription_info = false;         // If enabled, asks BD992 for subscription related info
