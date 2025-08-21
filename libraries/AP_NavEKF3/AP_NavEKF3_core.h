@@ -950,6 +950,18 @@ private:
     // order : enum defining Tait-Bryan rotation order used in calculation of the yaw angle
     void resetQuatStateYawOnly(ftype yaw, ftype yawVariance, rotationOrder order);
 
+    // Check GPS yaw health
+    void updateGPSYawHealthMonitor();
+    struct {
+        uint32_t last_good_yaw_ms = 0;
+        uint32_t last_bad_yaw_ms = 0;
+        float recent_max_yaw_test_ratio = 0.0f;
+        float yaw_test_ratio_history[10] = {};  // Zero-initializes all elements, last 10 data
+        uint8_t history_index = 0;
+        bool yaw_consistently_healthy = false;
+        bool initialized = false;
+    } yaw_health_monitor;
+
     // attempt to reset the yaw to the EKF-GSF value
     // emergency_reset should be true if this reset is triggered by the loss of the yaw estimate
     // returns false if unsuccessful

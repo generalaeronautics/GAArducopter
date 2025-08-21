@@ -717,7 +717,14 @@ const AP_Param::GroupInfo NavEKF3::var_info2[] = {
     // @User: Advanced
     AP_GROUPINFO("GA_DEBUG", 0, NavEKF3, _ga_debug, 0),
 
-    
+    // @Param: GPS_YAW_PROT
+    // @DisplayName: GPS Yaw Protection from Yaw reset
+    // @Description: Controls GPS yaw health is checked before allowing GSF emergency resets. 0=Disabled (original behavior), 1=Block GSF if GPS yaw healthy
+    // @Values: 0:Disabled, 1:Block GSF reset when GPS yaw is healthy
+    // @User: Advanced
+    // @RebootRequired: False
+    AP_GROUPINFO("GPS_YAW_PROT", 9, NavEKF3, _gps_yaw_protection, 1),
+
     AP_GROUPEND
 };
 
