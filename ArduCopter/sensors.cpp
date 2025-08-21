@@ -489,7 +489,7 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
             if (!well_detected) {
                 del_dist_since_well = 0;
             }
-        } else if (abs((salt_mod - salt_mod_past) - (curr_alt - prev_alt)) >= ws_hvr_terr_vchnge_threshold) {
+        } else if (((salt_mod - salt_mod_past) - (curr_alt - prev_alt)) >= ws_hvr_terr_vchnge_threshold) {
             salt_mod = salt_mod_past;
             curr_alt = prev_alt;
         }
