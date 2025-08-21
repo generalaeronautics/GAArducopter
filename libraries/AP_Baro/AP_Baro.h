@@ -76,6 +76,10 @@ public:
 
         float rf_to_baro_alt_offset;            // keeps track of altitude difference (in m) between Rangefinder and Barometer readings
 
+        float prev_ref_alt = 0;                 // previous ref_alt
+        bool climb_rate_updated = true;         // flag that states whether climb_rate was updated within the last 1 second
+        uint32_t prev_ref_alt_updated_time = 0; // in milliseconds
+
         uint32_t prev_sample_time;              // in milliseconds
         uint32_t pres_sample_time;              // in milliseconds
         uint32_t last_logged_time;              // in milliseconds
@@ -117,6 +121,9 @@ public:
             climb_rate = 0;
             non_zero_climb_state = NOT_INITIALIZED;
             val_rfnd_alt = 0;
+            prev_ref_alt = 0;
+            prev_ref_alt_updated_time = 0;
+            climb_rate_updated = true;
         }
 
         void process(float curr_value, uint32_t timenow, float ref_alt) {           
@@ -147,9 +154,6 @@ public:
             // computing climb rate based on reference alt
             // and also updating the latest climb state (whenever climb rate is non-zero)
             {
-                static float prev_ref_alt = 0;                      // previous ref_alt
-                static uint32_t prev_ref_alt_updated_time = 0;      // previous ref_alt updated time (in milliseconds)
-                static bool climb_rate_updated = true;             // flag that states whether climb_rate was updated within the last 1 second
                 const uint16_t ALT_FILT_UPDATE_TIME_MS = 360;
 
                 // updating prev reference altitude every 1 second, and calculating climb_rate sometime after this update
