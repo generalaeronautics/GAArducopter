@@ -558,7 +558,7 @@ public:
         DoNotChange = 2,
     };
 
-    void setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning);
+    void setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning, bool allow_baro_fallback);
     void status_shift_decaying_setup(bool value);
 
     // Query GPS failsafe status
@@ -619,7 +619,6 @@ protected:
     AP_Float _baro_fallback_guided_delay;
     AP_Float _baro_fallback_persistence;
     AP_Float _baro_fallback_debounce;
-    AP_Int8 _baro_fallback_samples;
 
 #if GPS_MAX_RECEIVERS > 1 && HAL_ENABLE_LIBUAVCAN_DRIVERS
     AP_Int32 _node_id[GPS_MAX_RECEIVERS];
