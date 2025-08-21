@@ -32,6 +32,13 @@
 #include <AP_HAL/utility/RingBuffer.h>
 #endif
 
+#define ALTHOLD_MODE 2U                     // Mode Number for ALTHOLD
+#define GUIDED_MODE 4U                      // Mode Number for GUIDED
+#define LAND_MODE 9U                        // Mode Number for LAND
+
+#define GPS_Z_GLITCH_REASON 47U             // ModeReason GPS_Z_GLITCH
+#define GPS_Z_GLITCH_RECOVERY_REASON 48U    // ModeReason GPS_Z_GLITCH_RECOVERY
+
 class AP_GPS_Backend
 {
 public:
@@ -109,27 +116,58 @@ public:
     bool enable_timeout_failsafe = false;
 
     struct {
-        uint8_t fallback_mode = 0;                     // fallback is enabled/disabled and fallback type
+        uint8_t fallback_mode = 0;                     // 0=disabled, 1=switch to GUIDED, 2=No mode switch
         bool allowed = false;                          // controls whether the fallback logic is allowed now
         bool in_fallback = false;                      // flag to indicate if currently in fallback mode
+        bool guided_mode_switched = false;             // flag to track if GUIDED mode was already switched
         uint32_t fallback_start_ms = 0;                // timestamp when fallback started
+        uint32_t exit_condition_start_ms = 0;          // timestamp when exit condition first met
+        bool exit_condition_active = false;            // flag indicating exit condition is being checked
         
         // processing parameters
-        int32_t baro_alt_cm = -1;                      // baro altitude
+        int32_t baro_alt_cm = 0;                       // baro altitude
+        int32_t prev_baro_alt_cm = 0;                  // previous baro altitude
         int32_t baro_gps_offset = 0;                   // altitude difference between baro & gps
         uint32_t last_updated_gps_at_ms = 0;           // GPS alt was last updated at time
-        
+        uint32_t last_exit_ms = 0;                     // timestamp when last exited fallback
+        uint8_t prev_baro_gps_off_calc_samples = 10;   // Previous parameter value for change detection
+        uint8_t previous_flight_mode = 0;              // Flight mode before switching to GUIDED
+        uint8_t current_flight_mode = 0;               // Flight mode currently
+        bool should_restore_mode = false;              // Flag to indicate if mode should be restored
+
         // averaging for offset calculation
-        int32_t offset_samples[10];                    // circular buffer for offset samples (max size)
+        int32_t offset_samples[20];                    // circular buffer for offset samples (max size 20)
         uint8_t offset_sample_index = 0;               // current index in circular buffer
         uint8_t offset_sample_count = 0;               // number of valid samples in buffer
         
         // user-defined parameters
-        uint8_t baro_gps_off_calc_samples = 10;        // number of samples used to calculate the 'baro_gps_offset'
-        uint16_t allowed_alt_change_cm_per_sec = 100;  // this is the rate of change of altitude allowed per second
-        uint16_t exit_alt_diff_threshold_cm = 100;     // this is the altitude difference allowed between gps-alt and baro-based-alt to exit this fallback logic
-        uint16_t fallback_max_wait_ms = 10000;         // maximum time to wait for the GPS alt to recover back when using Baro alt
+        uint8_t baro_gps_off_calc_samples = 10;        // [10-30] samples for 'baro_gps_offset' calculation
+        uint16_t allowed_alt_change_cm_per_sec = 350;  // rate of change threshold (default 350)
+        uint8_t exit_alt_diff_threshold_cm = 100;      // altitude difference threshold for exit
+        uint16_t fallback_max_wait_ms = 10000;         // maximum fallback time before LAND
+        uint16_t guided_mode_delay_ms = 1000;          // delay before switching to GUIDED mode
+        uint16_t exit_persistence_ms = 3000;           // persistence time for exit condition
+        uint16_t reentry_debounce_ms = 3000;           // debounce time between exit and re-entry
+        
+        // logging/debug parameters
+        int32_t fallback_alt = 0;                      // Altitude when in fallback
+        float detected_alt_change_rate = 0.0f;         // rate that triggered fallback
+        uint32_t total_fallback_time_ms = 0;           // total time spent in fallback
+        uint8_t fallback_entry_count = 0;              // number of times fallback was entered
+        
+        // derived logging parameters
+        uint8_t fallback_status = 0;                   // combined status flags
+        uint32_t fallback_duration = 0;                // current fallback duration (0 when not active)
+        uint32_t exit_duration = 0;                    // exit persistence duration (0 when not active)
+        int32_t alt_diff = 0;                          // GPS vs fallback altitude difference (0 when not active)
     } gps_baro_fallback;
+
+    bool mode_changed = false;
+    bool mode_change_requested = false;
+    bool spray_on_off;
+    uint8_t change_mode_to;
+    uint8_t mode_reason;
+
 
     // GPS NMEA parameters (only used in NMEA based GPS)
     uint8_t enable_BD922_mode = 0;                  // enable requesting for RAWDATA & using GSOF messages from Trimble BD992 module

@@ -172,6 +172,9 @@ private:
     uint8_t daysInMonth(uint8_t month, uint16_t year);
     bool isLeapYear(int year);
 
+    void gps_baro_fallback_process(uint32_t now, int32_t new_altitude, int32_t prev_altitude);
+    void set_mode(uint8_t mode, uint8_t reason, bool spray_status);
+
     // The result of parsing terms within a message is stored temporarily until
     // the message is completely processed and the checksum validated.
     // This avoids the need to buffer the entire message.

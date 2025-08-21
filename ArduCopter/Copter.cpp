@@ -466,6 +466,25 @@ void Copter::update_batt_compass(void)
     }
 
     copter.barometer.rfnd_alt = copter.surface_tracking.get_valid_rangefinder_alt();
+
+    // GPS Baro fallback
+    copter.gps.update_baro_for_fallback(AP::baro().get_processed_baro_alt(0));
+    uint8_t mode;
+    uint8_t reason;
+    static bool spray_status;
+    static uint8_t sent_countdown = 0;
+    if (copter.gps.set_mode(mode, reason, spray_status)) {
+        set_mode((Mode::Number)mode, (ModeReason)reason);
+        sent_countdown = 3;
+    }
+    if (sent_countdown > 0) {
+        if (spray_status) {
+            gcs().instruct_that("SPRAY_COMMAND_FCS", "ON");
+        } else {
+            gcs().instruct_that("SPRAY_COMMAND_FCS", "OFF");
+        }
+        sent_countdown --;
+    }
 }
 
 // Full rate logging of attitude, rate and pid loops
@@ -859,14 +878,14 @@ void Copter::toggle_gain_reduc()
 void Copter::one_hz_check()
 {
     if (copter.mode_auto.mission.notify_flight_plan_received > 0) {
-        gcs().notify_that((char*)"FLIGHT_PLAN", (char*)"RECEIVED");
+        gcs().notify_that("FLIGHT_PLAN", "RECEIVED");
         copter.mode_auto.mission.notify_flight_plan_received--;
     }
 
     if (copter.misalign_notify_all > 0) {
         char misalgn_cat[10];
         snprintf(misalgn_cat, sizeof(misalgn_cat), "%u", copter.misalign_category);
-        gcs().notify_that((char*)"MOTOR_MISALIGNED", misalgn_cat);
+        gcs().notify_that("MOTOR_MISALIGNED", misalgn_cat);
         copter.misalign_notify_all--;
     }
 

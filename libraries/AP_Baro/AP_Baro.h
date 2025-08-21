@@ -229,6 +229,7 @@ public:
     bool use_baro_processed_data = false;
 
     void use_baro_processed_setup(bool value); // enables using the functionality
+    int32_t get_processed_baro_alt(uint8_t i);
 
     // initialise the barometer object, loading backend drivers
     void init(void);
