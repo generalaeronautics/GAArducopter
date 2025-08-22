@@ -36,6 +36,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <cmath>
 
 #include "AP_GPS_NMEA.h"
 
@@ -2005,7 +2006,7 @@ bool AP_GPS_NMEA::isLeapYear(int year) {
 }
 
 // GPS - Baro Alt fallback logic processsing
-void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, int32_t prev_altitude, int32_t new_latitude, int32_t prev_lat, int32_t new_longitude, int32_t prev_lng) {
+void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, int32_t prev_altitude, int32_t new_lat, int32_t prev_lat, int32_t new_lng, int32_t prev_lng) {
 
     // Reset fallback when it is not allowed (i.e. when landed)
     if (!gps_baro_fallback.allowed) {
@@ -2013,6 +2014,7 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
         gps_baro_fallback.exit_condition_active = false;
         gps_baro_fallback.guided_mode_switched = false;
         gps_baro_fallback.land_mode_triggered = false;
+        gps_baro_fallback.pos_glitch_detected = false;
     }
 
     // GPS/BARO altitude fallback logic
@@ -2043,10 +2045,13 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
             if (!debounce_active) {
                 // Check for altitude glitch (excessive rate of change) - with 50ms minimum threshold
                 if (gps_baro_fallback.last_updated_gps_at_ms > 0) {
+                    float pos_change_cm =  distance_m(new_lat, prev_lat, new_lng, prev_lng) * 100;
+
                     uint32_t time_diff_ms = now - gps_baro_fallback.last_updated_gps_at_ms;
                     if (time_diff_ms > 50) {  // Minimum 50ms between samples
                         int32_t alt_diff_cm = abs(new_altitude - prev_altitude);
                         float alt_change_rate = (float)alt_diff_cm * 1000.0f / (float)time_diff_ms; // cm per second
+                        float pos_change_rate = pos_change_cm * 1000.0f  / (float)time_diff_ms; // cm per second
                         
                         if (alt_change_rate > gps_baro_fallback.allowed_alt_change_cm_per_sec) {
                             // Altitude glitch detected - enter fallback mode
@@ -2058,11 +2063,20 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
                             gps_baro_fallback.exit_condition_start_ms = 0;
                             gps_baro_fallback.fallback_entry_count++;
                             
-                            // Store debug information
                             gps_baro_fallback.detected_alt_change_rate = alt_change_rate;
                             if (now - _last_glitch_msg_ms > 5000) { // Only every 5 seconds
                                 GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS Alt glitch detected (%.1fm/s), using BARO fallback", alt_change_rate/100);
                                 _last_glitch_msg_ms = now;
+                            }
+                        }
+                        if (pos_change_rate > gps_baro_fallback.allowed_pos_change_cm_per_sec) {
+                            // Position glitch detected
+                            gps_baro_fallback.detected_pos_change_rate = pos_change_rate;
+                            gps_baro_fallback.pos_glitch_detected = true;
+                            set_mode((uint8_t)ALTHOLD_MODE, (uint8_t)GPS_GLITCH_REASON, false);
+                            if (now - _last_pos_glitch_msg_ms > 5000) { // Only every 5 seconds
+                                GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "GPS Pos glitch detected (%.1fm/s), triggering Emergency mode", pos_change_rate/100);
+                                _last_pos_glitch_msg_ms = now;
                             }
                         }
                     }
@@ -2212,4 +2226,25 @@ void AP_GPS_NMEA::set_mode(uint8_t mode, uint8_t reason, bool spray_status) {
     change_mode_to = mode;
     mode_reason = reason;
     spray_on_off = spray_status;
+}
+
+float AP_GPS_NMEA::distance_m(int32_t _lat1, int32_t _lon1, int32_t _lat2, int32_t _lon2) {
+    const double R = 6371.0; // Earth's radius in km
+    
+    double lat1 = (double)_lat1 / 1e-7;
+    double lon1 = (double)_lon1 / 1e-7;
+    double lat2 = (double)_lat2 / 1e-7;
+    double lon2 = (double)_lon2 / 1e-7;
+
+    // Convert to radians
+    double lat1_rad = lat1 * M_PI / 180.0;
+    double lat2_rad = lat2 * M_PI / 180.0;
+    double dlon_rad = (lon2 - lon1) * M_PI / 180.0;
+    double dlat_rad = (lat2 - lat1) * M_PI / 180.0;
+    
+    // Simple approximation
+    double x = dlon_rad * cos((lat1_rad + lat2_rad) / 2.0);
+    double y = dlat_rad;
+    
+    return R * sqrt(x * x + y * y) * 1000;
 }

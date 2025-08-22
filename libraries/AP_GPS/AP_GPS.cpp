@@ -452,7 +452,7 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @Range: 100 1000
     // @Increment: 50
     // @User: Advanced
-    AP_GROUPINFO("_BFB_RAT_THR", 41, AP_GPS, _baro_fallback_threshold, 350),
+    AP_GROUPINFO("_BFB_RAT_THR", 41, AP_GPS, _baro_fallback_threshold, 420),
 
     // @Param: _BFB_EXT_THR
     // @DisplayName: GPS altitude recovery threshold
@@ -2444,7 +2444,7 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
                                 i,
                                 (uint8_t)fb.allowed,
                                 fb.detected_alt_change_rate / 100.0f,  // Convert cm/s to m/s
-                                fb.fallback_mode,
+                                // fb.fallback_mode,
                                 fb.fallback_status,
                                 fb.fallback_duration,
                                 fb.exit_duration,

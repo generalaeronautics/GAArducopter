@@ -38,6 +38,7 @@
 
 #define GPS_Z_GLITCH_REASON 47U             // ModeReason GPS_Z_GLITCH
 #define GPS_Z_GLITCH_RECOVERY_REASON 48U    // ModeReason GPS_Z_GLITCH_RECOVERY
+#define GPS_GLITCH_REASON 7U                // ModeReason GPS_GLITCH
 
 #define GPS_BARO_OFFSET_SAMPLES 10
 
@@ -126,6 +127,7 @@ public:
         uint32_t fallback_start_ms = 0;                // timestamp when fallback started
         uint32_t exit_condition_start_ms = 0;          // timestamp when exit condition first met
         bool exit_condition_active = false;            // flag indicating exit condition is being checked
+        bool pos_glitch_detected = false;              // flag indicating position glitch is identified
         
         // processing parameters
         int32_t baro_alt_cm = 0;                       // baro altitude
@@ -143,7 +145,8 @@ public:
         uint8_t offset_sample_count = 0;               // number of valid samples in buffer
         
         // user-defined parameters
-        uint16_t allowed_alt_change_cm_per_sec = 350;  // rate of change threshold (default 350)
+        uint16_t allowed_alt_change_cm_per_sec = 420;  // rate of change threshold (default 420 = 140% of the actual possible speed)
+        uint16_t allowed_pos_change_cm_per_sec = 1650; // rate of change threshold (default 1650 = 140% of the actual possible speed)
         uint8_t exit_alt_diff_threshold_cm = 100;      // altitude difference threshold for exit
         uint16_t fallback_max_wait_ms = 10000;         // maximum fallback time before LAND
         uint16_t guided_mode_delay_ms = 1000;          // delay before switching to GUIDED mode
@@ -153,6 +156,7 @@ public:
         // logging/debug parameters
         int32_t fallback_alt = 0;                      // Altitude when in fallback
         float detected_alt_change_rate = 0.0f;         // rate that triggered fallback
+        float detected_pos_change_rate = 0.0f;         // position change rate
         uint32_t total_fallback_time_ms = 0;           // total time spent in fallback
         uint8_t fallback_entry_count = 0;              // number of times fallback was entered
         
