@@ -1275,7 +1275,7 @@ bool AP_GPS_NMEA::_term_complete()
                         }
                     }
 
-                    gps_baro_fallback_process(now, _new_altitude, _last_pos_alt);
+                    gps_baro_fallback_process(now, _new_altitude, _last_pos_alt, _new_latitude, _last_pos_lat, _new_longitude, _last_pos_lng);
 
                     // Update the final altitude values
                     state.location.lat = _new_latitude  - state.location.delta_lat;
@@ -2005,7 +2005,7 @@ bool AP_GPS_NMEA::isLeapYear(int year) {
 }
 
 // GPS - Baro Alt fallback logic processsing
-void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, int32_t prev_altitude) {
+void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, int32_t prev_altitude, int32_t new_latitude, int32_t prev_lat, int32_t new_longitude, int32_t prev_lng) {
 
     // Reset fallback when it is not allowed (i.e. when landed)
     if (!gps_baro_fallback.allowed) {

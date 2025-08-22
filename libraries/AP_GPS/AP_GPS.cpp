@@ -2280,13 +2280,12 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning, b
                 }
 
                 if (drivers[i]->gps_baro_fallback.allowed != allow_baro_fallback) {
-                    drivers[i]->gps_baro_fallback.allowed = allow_baro_fallback; // fallback is allowed only when GPS failsafes are enabled
+                    drivers[i]->gps_baro_fallback.allowed = allow_baro_fallback; // fallback is allowed only when GPS failsafes are enabled & flying
                     drivers[i]->gps_baro_fallback.allowed ? GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Enabled GPS-Baro Alt fallback", i+1) : GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Disabled GPS-Baro Alt fallback", i+1);
                 }
 
                 if (drivers[i]->enable_timeout_failsafe != enable_failsafe) {
                     drivers[i]->enable_timeout_failsafe = enable_failsafe;
-                    // drivers[i]->gps_baro_fallback.allowed = enable_failsafe; // fallback is allowed only when GPS failsafes are enabled
                     drivers[i]->enable_timeout_failsafe ? GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Enabled status/NMEA-msg timeout failsafes", i+1) : GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Disabled status/NMEA-msg timeout failsafes", i+1);
                 }
                 
