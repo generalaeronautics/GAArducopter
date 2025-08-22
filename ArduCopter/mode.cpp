@@ -211,7 +211,7 @@ bool Copter::set_mode(Mode::Number mode, ModeReason reason)
     
     // To fetch the current mode to check if offset needs to be applied
     wp_nav->set_vehicle_mode_number(static_cast<int16_t>(mode)); 
-    gps.update_vehicle_mode_number(static_cast<uint8_t>(mode)); 
+    gps.update_vehicle_mode_number((uint8_t)mode); 
 
 
 #if FRAME_CONFIG == HELI_FRAME

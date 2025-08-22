@@ -2286,7 +2286,7 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning, b
 
                 if (drivers[i]->enable_timeout_failsafe != enable_failsafe) {
                     drivers[i]->enable_timeout_failsafe = enable_failsafe;
-                    drivers[i]->gps_baro_fallback.allowed = enable_failsafe; // fallback is allowed only when GPS failsafes are enabled
+                    // drivers[i]->gps_baro_fallback.allowed = enable_failsafe; // fallback is allowed only when GPS failsafes are enabled
                     drivers[i]->enable_timeout_failsafe ? GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Enabled status/NMEA-msg timeout failsafes", i+1) : GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Disabled status/NMEA-msg timeout failsafes", i+1);
                 }
                 
@@ -2299,7 +2299,7 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning, b
                 }
 
                 // GPS-Baro Fallback Mode (0-2)
-                const uint8_t baro_fallback_mode = constrain_int16(_baro_fallback_mode, 0, 5);
+                const uint8_t baro_fallback_mode = constrain_int16(_baro_fallback_mode, 0, 2);
                 if (drivers[i]->gps_baro_fallback.fallback_mode != baro_fallback_mode) {
                     drivers[i]->gps_baro_fallback.fallback_mode = baro_fallback_mode;
                 }
@@ -2355,14 +2355,18 @@ void AP_GPS::status_shift_decaying_setup(bool value) {
 
 void AP_GPS::update_baro_for_fallback(int32_t baro_alt_cm) {
     for (uint8_t i=0; i<num_instances; i++) {
-        drivers[i]->gps_baro_fallback.baro_alt_cm = baro_alt_cm;
+        if (drivers[i] != nullptr) {
+            drivers[i]->gps_baro_fallback.baro_alt_cm = baro_alt_cm;
+        }
     }
 }
 
 void AP_GPS::update_vehicle_mode_number(uint8_t mode_number)
 {
     for (uint8_t i=0; i<num_instances; i++) {
-        drivers[i]->gps_baro_fallback.current_flight_mode = mode_number;
+        if (drivers[i] != nullptr) {
+            drivers[i]->gps_baro_fallback.current_flight_mode = mode_number;
+        }
     }
 }
 

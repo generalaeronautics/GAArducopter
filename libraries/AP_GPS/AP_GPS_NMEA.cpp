@@ -2163,9 +2163,9 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
                         gps_baro_fallback.land_mode_triggered = true;
                         gps_baro_fallback.total_fallback_time_ms = now - gps_baro_fallback.fallback_start_ms;
                         gps_baro_fallback.should_restore_mode = false; // Cancel mode restoration on timeout
-                        set_mode((uint8_t)LAND_MODE, (uint8_t)GPS_Z_GLITCH_REASON, false);
+                        set_mode((uint8_t)ALTHOLD_MODE, (uint8_t)GPS_Z_GLITCH_REASON, false);
                         if (now - _last_timeout_msg_ms > 10000) { // every 10 seconds
-                            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "GPS Alt recovery timeout, triggering LAND");
+                            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "GPS recovery timeout, triggering Emergency mode");
                             _last_timeout_msg_ms = now;
                         }
                     }
