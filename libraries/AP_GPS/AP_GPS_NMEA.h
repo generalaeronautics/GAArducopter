@@ -172,7 +172,7 @@ private:
     uint8_t daysInMonth(uint8_t month, uint16_t year);
     bool isLeapYear(int year);
 
-    void gps_baro_fallback_process(uint32_t now, int32_t new_altitude, int32_t prev_altitude);
+    void gps_baro_fallback_process(uint32_t now, int32_t new_altitude, int32_t prev_altitude, int32_t new_latitude, int32_t prev_lat, int32_t new_longitude, int32_t prev_lng);
     void set_mode(uint8_t mode, uint8_t reason, bool spray_status);
 
     // The result of parsing terms within a message is stored temporarily until
@@ -236,6 +236,12 @@ private:
     char _serial_no[52] = "";
     bool _model_no_updated = false;
     bool _serial_no_updated = false;
+
+    uint32_t _last_glitch_msg_ms = 0;
+    uint32_t _last_guided_msg_ms = 0;
+    uint32_t _last_recovery_with_mode_msg_ms = 0;  // For mode restoration case
+    uint32_t _last_recovery_without_mode_msg_ms = 0;  // For non-restoration case
+    uint32_t _last_timeout_msg_ms = 0;
 
     /// @name	Init strings
     ///			In ::init, an attempt is made to configure the GPS

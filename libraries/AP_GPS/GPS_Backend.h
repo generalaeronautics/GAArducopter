@@ -39,6 +39,8 @@
 #define GPS_Z_GLITCH_REASON 47U             // ModeReason GPS_Z_GLITCH
 #define GPS_Z_GLITCH_RECOVERY_REASON 48U    // ModeReason GPS_Z_GLITCH_RECOVERY
 
+#define GPS_BARO_OFFSET_SAMPLES 10
+
 class AP_GPS_Backend
 {
 public:
@@ -120,6 +122,7 @@ public:
         bool allowed = false;                          // controls whether the fallback logic is allowed now
         bool in_fallback = false;                      // flag to indicate if currently in fallback mode
         bool guided_mode_switched = false;             // flag to track if GUIDED mode was already switched
+        bool land_mode_triggered = false;
         uint32_t fallback_start_ms = 0;                // timestamp when fallback started
         uint32_t exit_condition_start_ms = 0;          // timestamp when exit condition first met
         bool exit_condition_active = false;            // flag indicating exit condition is being checked
@@ -130,18 +133,16 @@ public:
         int32_t baro_gps_offset = 0;                   // altitude difference between baro & gps
         uint32_t last_updated_gps_at_ms = 0;           // GPS alt was last updated at time
         uint32_t last_exit_ms = 0;                     // timestamp when last exited fallback
-        uint8_t prev_baro_gps_off_calc_samples = 10;   // Previous parameter value for change detection
         uint8_t previous_flight_mode = 0;              // Flight mode before switching to GUIDED
         uint8_t current_flight_mode = 0;               // Flight mode currently
         bool should_restore_mode = false;              // Flag to indicate if mode should be restored
 
         // averaging for offset calculation
-        int32_t offset_samples[20];                    // circular buffer for offset samples (max size 20)
+        int32_t offset_samples[GPS_BARO_OFFSET_SAMPLES];// circular buffer for offset samples
         uint8_t offset_sample_index = 0;               // current index in circular buffer
         uint8_t offset_sample_count = 0;               // number of valid samples in buffer
         
         // user-defined parameters
-        uint8_t baro_gps_off_calc_samples = 10;        // [10-30] samples for 'baro_gps_offset' calculation
         uint16_t allowed_alt_change_cm_per_sec = 350;  // rate of change threshold (default 350)
         uint8_t exit_alt_diff_threshold_cm = 100;      // altitude difference threshold for exit
         uint16_t fallback_max_wait_ms = 10000;         // maximum fallback time before LAND

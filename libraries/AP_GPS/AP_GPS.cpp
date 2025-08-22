@@ -499,14 +499,6 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("_BFB_DBCE", 46, AP_GPS, _baro_fallback_debounce, 3.0f),
 
-    // @Param: _BFB_OFF_SAMP
-    // @DisplayName: Offset calculation samples
-    // @Description: Number of samples used for GPS-barometer offset calculation
-    // @Range: 5 20
-    // @Increment: 1
-    // @User: Advanced
-    AP_GROUPINFO("_BFB_OFF_SAMP", 47, AP_GPS, _baro_fallback_samples, 10),
-
     AP_GROUPEND
 };
 
@@ -2255,7 +2247,7 @@ AP_GPS &gps()
 };
 
 // whether to enable the "No GPS messages" timeout checks & also setting up timeout value (only for NMEA GPS)
-void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning)
+void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning, bool allow_baro_fallback)
 {
     for (uint8_t i=0; i<num_instances; i++) {
         if (drivers[i] != nullptr) {
@@ -2287,9 +2279,13 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning)
                     drivers[i]->enable_timeout_checks ? GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Enabled status/NMEA-msg timeout checks", i+1) : GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Disabled status/NMEA-msg timeout checks", i+1);
                 }
 
+                if (drivers[i]->gps_baro_fallback.allowed != allow_baro_fallback) {
+                    drivers[i]->gps_baro_fallback.allowed = allow_baro_fallback; // fallback is allowed only when GPS failsafes are enabled & flying
+                    drivers[i]->gps_baro_fallback.allowed ? GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Enabled GPS-Baro Alt fallback", i+1) : GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Disabled GPS-Baro Alt fallback", i+1);
+                }
+
                 if (drivers[i]->enable_timeout_failsafe != enable_failsafe) {
                     drivers[i]->enable_timeout_failsafe = enable_failsafe;
-                    drivers[i]->gps_baro_fallback.allowed = enable_failsafe; // fallback is allowed only when GPS failsafes are enabled
                     drivers[i]->enable_timeout_failsafe ? GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Enabled status/NMEA-msg timeout failsafes", i+1) : GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Disabled status/NMEA-msg timeout failsafes", i+1);
                 }
                 
@@ -2302,7 +2298,7 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning)
                 }
 
                 // GPS-Baro Fallback Mode (0-2)
-                const uint8_t baro_fallback_mode = constrain_int16(_baro_fallback_mode, 0, 5);
+                const uint8_t baro_fallback_mode = constrain_int16(_baro_fallback_mode, 0, 2);
                 if (drivers[i]->gps_baro_fallback.fallback_mode != baro_fallback_mode) {
                     drivers[i]->gps_baro_fallback.fallback_mode = baro_fallback_mode;
                 }
@@ -2342,15 +2338,6 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning)
                 if (drivers[i]->gps_baro_fallback.reentry_debounce_ms != baro_fallback_debounce) {
                     drivers[i]->gps_baro_fallback.reentry_debounce_ms = baro_fallback_debounce;
                 }
-
-                // Offset calculation samples (5-20)
-                const uint8_t baro_fallback_samples = constrain_int16(_baro_fallback_samples, 5, 20);
-                if (drivers[i]->gps_baro_fallback.baro_gps_off_calc_samples != baro_fallback_samples) {
-                    drivers[i]->gps_baro_fallback.baro_gps_off_calc_samples = baro_fallback_samples;
-                    // Reset sample management when this parameter changes
-                    drivers[i]->gps_baro_fallback.offset_sample_index = 0;
-                    drivers[i]->gps_baro_fallback.offset_sample_count = 0;
-                }
             }
         }
     }
@@ -2367,14 +2354,18 @@ void AP_GPS::status_shift_decaying_setup(bool value) {
 
 void AP_GPS::update_baro_for_fallback(int32_t baro_alt_cm) {
     for (uint8_t i=0; i<num_instances; i++) {
-        drivers[i]->gps_baro_fallback.baro_alt_cm = baro_alt_cm;
+        if (drivers[i] != nullptr) {
+            drivers[i]->gps_baro_fallback.baro_alt_cm = baro_alt_cm;
+        }
     }
 }
 
 void AP_GPS::update_vehicle_mode_number(uint8_t mode_number)
 {
     for (uint8_t i=0; i<num_instances; i++) {
-        drivers[i]->gps_baro_fallback.current_flight_mode = mode_number;
+        if (drivers[i] != nullptr) {
+            drivers[i]->gps_baro_fallback.current_flight_mode = mode_number;
+        }
     }
 }
 
