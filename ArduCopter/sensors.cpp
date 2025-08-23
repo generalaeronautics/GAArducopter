@@ -400,6 +400,7 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
         actual_terr = 0;
         del_dist_since_l_step = 0;
         del_dist_since_well = 0;
+        add_alt_offset = 0;
         salt_mod = rangefinder_alt_cm;
         salt_mod_past = salt_mod;
         curr_alt = inertial_altitude;
@@ -412,6 +413,7 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
         salt_mod_past = salt_mod;
         salt_mod = rangefinder_alt_cm;
 
+        add_alt_offset = 0;
         float del_dist = (curr_pos - ws_ref.pos).xy().length();
         if (del_dist >= DIST_LIM) {
             terr_change = (rangefinder_alt_cm - ws_ref.rfnd_alt) - (curr_alt - ws_ref.alt);
@@ -453,11 +455,9 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
                         } else {
                             well_detected = true;
                             well_pos = ws_ref.pos;
+                            well_terr = prev_actual_terr;
                             if (l_step_detected) {
-                                well_terr = prev_actual_terr;
                                 l_step_detected = false;
-                            } else {
-                                well_terr = prev_actual_terr;
                             }
                             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well detected");
                             // gcs().notify_cc_that((char*)"WELL_FUNCTION", (char*)"DETECTED");
@@ -490,6 +490,7 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
                 del_dist_since_well = 0;
             }
         } else if (((salt_mod - salt_mod_past) - (curr_alt - prev_alt)) >= ws_hvr_terr_vchnge_threshold) {
+            add_alt_offset = curr_alt - prev_alt;
             salt_mod = salt_mod_past;
             curr_alt = prev_alt;
         }
@@ -499,7 +500,7 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
             float salt_target = (copter.pos_control->get_pos_target_z_cm() - copter.pos_control->get_pos_offset_z_cm());
             rangefinder_alt_cm = salt_target;
         } else {
-            rangefinder_alt_cm = salt_mod;
+            rangefinder_alt_cm = salt_mod + add_alt_offset;
         }
     }
 }

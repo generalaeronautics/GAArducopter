@@ -650,6 +650,7 @@ private:
     float l_step_terr = 0;
     float del_dist_since_well = 0;
     float del_dist_since_l_step = 0;
+    float add_alt_offset = 0;
     float salt_mod = 0;
     float salt_mod_past = 0;
     float curr_alt = 0;

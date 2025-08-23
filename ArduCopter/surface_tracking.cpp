@@ -139,7 +139,7 @@ void Copter::SurfaceTracking::log_surface_tracking()
                     "F---------",
                     "QBffffffff",
                     AP_HAL::micros64(),
-                    uint8_t(copter.enable_well_detect),
+                    uint8_t(copter.enable_well_detect) + (is_zero(copter.add_alt_offset) ? 2 : 0),
                     copter.actual_salt * 0.01f,
                     uint8_t(copter.well_detected) * (copter.well_terr * 0.01f),
                     uint8_t(copter.l_step_detected) * (copter.l_step_terr * 0.01f),  
