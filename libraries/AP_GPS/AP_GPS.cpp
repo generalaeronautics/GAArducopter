@@ -452,7 +452,7 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @Range: 100 1000
     // @Increment: 50
     // @User: Advanced
-    AP_GROUPINFO("_BFB_RAT_THR", 41, AP_GPS, _baro_fallback_threshold, 420),
+    AP_GROUPINFO("_BFB_RAT_THR", 41, AP_GPS, _baro_fallback_threshold, 450),
 
     // @Param: _BFB_EXT_THR
     // @DisplayName: GPS altitude recovery threshold
@@ -467,7 +467,7 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @DisplayName: Maximum fallback duration
     // @Description: Maximum time to wait in fallback mode before triggering LAND mode
     // @Units: s
-    // @Range: 5 30
+    // @Range: 5 300
     // @Increment: 1
     // @User: Advanced
     AP_GROUPINFO("_BFB_REC_WAIT", 43, AP_GPS, _baro_fallback_max_wait, 10),
@@ -485,7 +485,7 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @DisplayName: Exit condition persistence time
     // @Description: Time GPS must remain stable before exiting fallback mode
     // @Units: s
-    // @Range: 1 10
+    // @Range: 1 15
     // @Increment: 0.5
     // @User: Advanced
     AP_GROUPINFO("_BFB_EXT_PER", 45, AP_GPS, _baro_fallback_persistence, 3.0f),
@@ -498,6 +498,15 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @Increment: 0.5
     // @User: Advanced
     AP_GROUPINFO("_BFB_DBCE", 46, AP_GPS, _baro_fallback_debounce, 3.0f),
+
+    // @Param: _BFB_PRAT_THR
+    // @DisplayName: GPS position change rate threshold
+    // @Description: Maximum allowed GPS position change rate in cm/s before triggering AltHold mode
+    // @Units: cm/s
+    // @Range: 100 3000
+    // @Increment: 50
+    // @User: Advanced
+    AP_GROUPINFO("_BFB_PRAT_THR", 47, AP_GPS, _baro_fallback_pos_rate_threshold, 1600),
 
     AP_GROUPEND
 };
@@ -2309,14 +2318,20 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning, b
                     drivers[i]->gps_baro_fallback.allowed_alt_change_cm_per_sec = baro_fallback_threshold;
                 }
 
+                // Position change threshold (100-3000 cm/s)
+                const uint16_t baro_fallback_pos_rate_threshold = constrain_int16(_baro_fallback_pos_rate_threshold, 100, 3000);
+                if (drivers[i]->gps_baro_fallback.allowed_pos_change_cm_per_sec != baro_fallback_pos_rate_threshold) {
+                    drivers[i]->gps_baro_fallback.allowed_pos_change_cm_per_sec = baro_fallback_pos_rate_threshold;
+                }
+
                 // Exit threshold (50-500 cm)
                 const uint16_t baro_fallback_exit_threshold = constrain_int16(_baro_fallback_exit_threshold, 50, 500);
                 if (drivers[i]->gps_baro_fallback.exit_alt_diff_threshold_cm != baro_fallback_exit_threshold) {
                     drivers[i]->gps_baro_fallback.exit_alt_diff_threshold_cm = baro_fallback_exit_threshold;
                 }
 
-                // Maximum wait time (5-120 seconds -> milliseconds)
-                const uint16_t baro_fallback_max_wait = constrain_int16(_baro_fallback_max_wait, 5, 120) * 1000;
+                // Maximum wait time (5-300 seconds -> milliseconds)
+                const uint16_t baro_fallback_max_wait = constrain_int16(_baro_fallback_max_wait, 5, 300) * 1000;
                 if (drivers[i]->gps_baro_fallback.fallback_max_wait_ms != baro_fallback_max_wait) {
                     drivers[i]->gps_baro_fallback.fallback_max_wait_ms = baro_fallback_max_wait;
                 }
@@ -2436,23 +2451,20 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
     if (other_logging_required) {
         if (drivers[i]->gps_baro_fallback.fallback_mode) {
             const auto &fb = drivers[i]->gps_baro_fallback;
-            AP::logger().Write( "GPBF", "TimeUS,I,Allow,GPSrate,Mode,Stat,Dur,ExtDur,AltDiff,FBalt,EntryCount,Balt,Off",
-                                "s#-n---------cm cm-cm cm",
-                                "F------------",
-                                "QBBfBBLLiiBii",
+            AP::logger().Write( "GPBF", "TimeUS,I,Allow,Status,AltRate,Dur,ExtDur,ADiff,FBAlt,Off",
+                                "s#--nssmmm",
+                                "F---------",
+                                "QBBBffffff",
                                 AP_HAL::micros64(),
                                 i,
                                 (uint8_t)fb.allowed,
-                                fb.detected_alt_change_rate / 100.0f,  // Convert cm/s to m/s
-                                // fb.fallback_mode,
                                 fb.fallback_status,
-                                fb.fallback_duration,
-                                fb.exit_duration,
-                                fb.alt_diff,
-                                fb.fallback_alt,
-                                fb.fallback_entry_count,
-                                fb.baro_alt_cm,
-                                fb.baro_gps_offset
+                                fb.detected_alt_change_rate * 0.01f,   // Convert cm/s to m/s
+                                (float)fb.fallback_duration / 1000.0f, // Convert ms to s
+                                (float)fb.exit_duration / 1000.0f,     // Convert ms to s
+                                (float)fb.alt_diff * 0.01f,            // Convert cm to m
+                                (float)fb.fallback_alt * 0.01f,        // Convert cm to m
+                                (float)fb.baro_gps_offset * 0.01f      // Convert cm to m
                                 );
         }
         if (drivers[i]->gsof_msg_num[8]) {

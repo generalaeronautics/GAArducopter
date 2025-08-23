@@ -241,6 +241,7 @@ private:
     uint32_t _last_glitch_msg_ms = 0;
     uint32_t _last_pos_glitch_msg_ms = 0;
     uint32_t _last_guided_msg_ms = 0;
+    uint32_t _last_already_emer_msg_ms = 0;
     uint32_t _last_recovery_with_mode_msg_ms = 0;  // For mode restoration case
     uint32_t _last_recovery_without_mode_msg_ms = 0;  // For non-restoration case
     uint32_t _last_timeout_msg_ms = 0;
