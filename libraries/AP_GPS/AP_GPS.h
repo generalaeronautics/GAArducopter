@@ -614,6 +614,7 @@ protected:
     // GPS-Baro Fallback Parameters
     AP_Int8 _baro_fallback_mode;
     AP_Int16 _baro_fallback_threshold;
+    AP_Int16 _baro_fallback_pos_rate_threshold;
     AP_Int16 _baro_fallback_exit_threshold;
     AP_Int8 _baro_fallback_max_wait;
     AP_Float _baro_fallback_guided_delay;
