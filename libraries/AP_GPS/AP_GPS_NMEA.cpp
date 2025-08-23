@@ -2242,12 +2242,12 @@ void AP_GPS_NMEA::set_mode(uint8_t mode, uint8_t reason, bool spray_status) {
     spray_on_off = spray_status;
 }
 
-float AP_GPS_NMEA::distance_m(int32_t _lat1, int32_t _lon1, int32_t _lat2, int32_t _lon2) {
+float AP_GPS_NMEA::distance_m(int32_t _lat1, int32_t _lat2, int32_t _lon1, int32_t _lon2) {
     const double R = 6371.0; // Earth's radius in km
     
     double lat1 = (double)_lat1 / 1e7;
-    double lon1 = (double)_lon1 / 1e7;
     double lat2 = (double)_lat2 / 1e7;
+    double lon1 = (double)_lon1 / 1e7;
     double lon2 = (double)_lon2 / 1e7;
 
     // Convert to radians
