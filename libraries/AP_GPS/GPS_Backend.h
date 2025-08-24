@@ -147,13 +147,18 @@ public:
         // user-defined parameters
         uint16_t allowed_alt_change_cm_per_sec = 450;  // rate of change threshold (default 450 = 125% of the actual possible speed)
         uint16_t allowed_pos_change_cm_per_sec = 1600; // rate of change threshold (default 1600 = 125% of the actual possible speed)
-        uint8_t exit_alt_diff_threshold_cm = 150;      // altitude difference threshold for exit
-        uint8_t max_rate_diff_exit_cm_per_sec = 500;   // maximum alt rate difference allowed between GPS & Baro for recovery/exit
+        uint16_t exit_alt_diff_threshold_cm = 150;      // altitude difference threshold for exit
+        uint16_t max_rate_diff_exit_cm_per_sec = 500;   // maximum alt rate difference allowed between GPS & Baro for recovery/exit
         uint16_t fallback_max_wait_ms = 10000;         // maximum fallback time before LAND
         uint16_t guided_mode_delay_ms = 1000;          // delay before switching to GUIDED mode
         uint16_t exit_persistence_ms = 3000;           // persistence time for exit condition
         uint16_t reentry_debounce_ms = 3000;           // debounce time between exit and re-entry
-        
+
+        // smoothing baro data
+        int32_t prev_smoothed_baro_alt_cm = 0;
+        int32_t smoothed_baro_alt_cm = 0;
+        bool baro_smoothing_initialized = false;
+
         // logging/debug parameters
         int32_t fallback_alt = 0;                      // Altitude when in fallback
         float detected_alt_change_rate = 0.0f;         // rate that triggered fallback
@@ -166,6 +171,20 @@ public:
         uint32_t exit_duration = 0;                    // exit persistence duration (0 when not active)
         int32_t alt_diff = 0;                          // GPS vs fallback altitude difference (0 when not active)
     } gps_baro_fallback;
+
+    void update_baro_data() {
+        const float alpha = 0.4f;
+
+        if (!gps_baro_fallback.baro_smoothing_initialized) {
+            gps_baro_fallback.smoothed_baro_alt_cm = gps_baro_fallback.baro_alt_cm;
+            gps_baro_fallback.baro_smoothing_initialized = true;
+        } else {
+            // EMA with alpha = 0.4 (adjust between 0.1-0.5 for more/less smoothing)
+            gps_baro_fallback.prev_smoothed_baro_alt_cm = gps_baro_fallback.smoothed_baro_alt_cm;
+            gps_baro_fallback.smoothed_baro_alt_cm = 
+                (int32_t)(alpha * gps_baro_fallback.baro_alt_cm + (1 - alpha) * gps_baro_fallback.smoothed_baro_alt_cm);
+        }
+    }
 
     bool mode_changed = false;
     bool mode_change_requested = false;
