@@ -9,6 +9,49 @@ This document includes highlights of custom changes done over and above 4.1.1 fo
 ============================================================================================================
 
 
+GA Copter 4.1.1 v18b
+------------------------------------------------------------------------------------------------------------
+Functionality:
+1. Fence polygon exclusion points increased from exiting 65 to 120. Some of the memory allocated for 
+	Rally points is used for Fence now.
+
+Controls:	
+1. EKF variance triggering a Yaw-reset currently used GSF (as GPS is considered unhealthy). But now that is
+	overridden with GPS-yaw provided EKF.IYAW (Yaw variance) is good. This yaw reset using Yaw-variance and
+	GPS-Yaw is controlled using the "GPS_YAW_PROT" parameter.
+	"GPS_YAW_PROT" : =0 disables this functionality and reverts to GSF based Yaw
+					 =1 enables this functionality
+						 Range is [0, 1]
+2. Fixed the Guided mode edge-case in Well-snubber functionality.
+3. Well snubber minor performance while Hovering and some logging improvements.
+4. If GPS Alt glitches happen, then the controller automatically switches to GUIDED mode and waits for glitch 
+	recovery. If the glitch does not recover even after waiting for "GPS_BFB_REC_WAIT" seconds then AltHold mode
+	is triggered. During this time it reverts to Barometer-based-Altitude. Towards this functionality, a set 
+	of parameters are added under this category: "GPS_BFB_"*. The whole functionality is controlled using 
+	"GPS_BFB_MODE" parameter. 
+	"GPS_BFB_MODE" : =0 disables this functionality
+					 >1 enables this functionality
+						 Range is [0, 2]
+	Note: This only works for NMEA-based GNSS modules
+
+Parameters:
+1. Added:
+	 Common: GPS_BFB_DBCE -> 3
+			 GPS_BFB_EXT_PER -> 3
+			 GPS_BFB_EXT_THR -> 100
+			 GPS_BFB_MOD_WAIT -> 1
+			 GPS_BFB_MODE -> 2
+			 GPS_BFB_PRAT_THR -> 1600
+			 GPS_BFB_RAT_THR -> 450
+			 GPS_BFB_REC_WAIT -> 10
+			 GPS_BFB_EXT_RTHR -> 500
+			 GPS_BFB_FIL_ALP -> 0.4
+			 EK3_GPS_YAW_PROT -> 1
+2. Modified: 
+	 Common: WS_ENABLE -> 1
+			 WS_PIT_EXT_H_THR -> 3100
+
+
 GA Copter 4.1.1 v18
 ------------------------------------------------------------------------------------------------------------
 Functionality:
