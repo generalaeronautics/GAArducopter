@@ -147,8 +147,8 @@ public:
         // user-defined parameters
         uint16_t allowed_alt_change_cm_per_sec = 450;  // rate of change threshold (default 450 = 125% of the actual possible speed)
         uint16_t allowed_pos_change_cm_per_sec = 1600; // rate of change threshold (default 1600 = 125% of the actual possible speed)
-        uint8_t exit_alt_diff_threshold_cm = 100;      // altitude difference threshold for exit
-        uint8_t max_rate_diff_exit_cm_per_sec = 200;   // maximum alt rate difference allowed between GPS & Baro for recovery/exit
+        uint8_t exit_alt_diff_threshold_cm = 150;      // altitude difference threshold for exit
+        uint8_t max_rate_diff_exit_cm_per_sec = 500;   // maximum alt rate difference allowed between GPS & Baro for recovery/exit
         uint16_t fallback_max_wait_ms = 10000;         // maximum fallback time before LAND
         uint16_t guided_mode_delay_ms = 1000;          // delay before switching to GUIDED mode
         uint16_t exit_persistence_ms = 3000;           // persistence time for exit condition
