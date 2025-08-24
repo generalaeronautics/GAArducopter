@@ -2039,6 +2039,7 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
                     sum += gps_baro_fallback.offset_samples[i];
                 }
                 gps_baro_fallback.baro_gps_offset = sum / gps_baro_fallback.offset_sample_count;
+                gps_baro_fallback.fallback_alt = gps_baro_fallback.baro_alt_cm + gps_baro_fallback.baro_gps_offset;
             }
             
             // Check debounce period - prevent re-entry too soon after exit
@@ -2122,13 +2123,14 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
                     gps_baro_fallback.exit_condition_start_ms = now;
                 } else {
                     // During persistence check - validate GPS rate is also stable
-                    bool rate_validation_passed = false;
-                    if (gps_baro_fallback.last_updated_gps_at_ms > 0) {
+                    bool rate_validation_passed = true;
+                    if ((gps_baro_fallback.last_updated_gps_at_ms > 0) && (gps_baro_fallback.max_rate_diff_exit_cm_per_sec != 0)) {
+                        rate_validation_passed = false;
                         uint32_t time_diff_ms = now - gps_baro_fallback.last_updated_gps_at_ms;
                         if (time_diff_ms > 50) {
                             rate_validation_passed = true;
                             float gps_current_rate = (float)(new_altitude - prev_altitude) * 1000.0f / (float)time_diff_ms;
-                            float baro_current_rate = (float)(gps_baro_fallback.baro_alt_cm - gps_baro_fallback.prev_baro_alt_cm) * 1000.0f / (float)time_diff_ms;
+                            float baro_current_rate = (float)(gps_baro_fallback.smoothed_baro_alt_cm - gps_baro_fallback.prev_smoothed_baro_alt_cm) * 1000.0f / (float)time_diff_ms;
                             float rate_difference = abs(gps_current_rate - baro_current_rate);
                             // Use a more conservative rate difference threshold during exit validation
                             if (rate_difference > gps_baro_fallback.max_rate_diff_exit_cm_per_sec) {

@@ -616,10 +616,12 @@ protected:
     AP_Int16 _baro_fallback_threshold;
     AP_Int16 _baro_fallback_pos_rate_threshold;
     AP_Int16 _baro_fallback_exit_threshold;
+    AP_Int16 _baro_fallback_exit_rate_threshold;
     AP_Int8 _baro_fallback_max_wait;
     AP_Float _baro_fallback_guided_delay;
     AP_Float _baro_fallback_persistence;
     AP_Float _baro_fallback_debounce;
+    AP_Float _baro_alpha;
 
 #if GPS_MAX_RECEIVERS > 1 && HAL_ENABLE_LIBUAVCAN_DRIVERS
     AP_Int32 _node_id[GPS_MAX_RECEIVERS];

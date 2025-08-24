@@ -461,7 +461,7 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @Range: 50 500
     // @Increment: 10
     // @User: Advanced
-    AP_GROUPINFO("_BFB_EXT_THR", 42, AP_GPS, _baro_fallback_exit_threshold, 100),
+    AP_GROUPINFO("_BFB_EXT_THR", 42, AP_GPS, _baro_fallback_exit_threshold, 150),
 
     // @Param: _BFB_REC_WAIT
     // @DisplayName: Maximum fallback duration
@@ -507,6 +507,24 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @Increment: 50
     // @User: Advanced
     AP_GROUPINFO("_BFB_PRAT_THR", 47, AP_GPS, _baro_fallback_pos_rate_threshold, 1600),
+
+    // @Param: _BFB_EXT_RTHR
+    // @DisplayName: GPS altitude recovery altitude-rate threshold
+    // @Description: GPS and barometer altitude rate difference threshold for exiting fallback mode, to check for alt-cycles/oscillation in GPS Alt
+    // @Units: cm
+    // @Range: 200 1500
+    // @Increment: 10
+    // @User: Advanced
+    AP_GROUPINFO("_BFB_EXT_RTHR", 48, AP_GPS, _baro_fallback_exit_rate_threshold, 500),
+
+    // @Param: _BFB_FILT_ALP
+    // @DisplayName: Baro fallback - filter for baro data
+    // @Description: Baro fallback - filter's alpha data for baro data
+    // @Units: cm
+    // @Range: 0 1
+    // @Increment: 0.1
+    // @User: Advanced
+    AP_GROUPINFO("_BFB_FIL_ALP", 49, AP_GPS, _baro_alpha, 0.4f),
 
     AP_GROUPEND
 };
@@ -2324,10 +2342,22 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning, b
                     drivers[i]->gps_baro_fallback.allowed_pos_change_cm_per_sec = baro_fallback_pos_rate_threshold;
                 }
 
-                // Exit threshold (50-500 cm)
+                // Exit Alt threshold (50-500 cm)
                 const uint16_t baro_fallback_exit_threshold = constrain_int16(_baro_fallback_exit_threshold, 50, 500);
                 if (drivers[i]->gps_baro_fallback.exit_alt_diff_threshold_cm != baro_fallback_exit_threshold) {
                     drivers[i]->gps_baro_fallback.exit_alt_diff_threshold_cm = baro_fallback_exit_threshold;
+                }
+
+                // Filter for Baro data (0-1)
+                const uint16_t baro_alpha = constrain_float(_baro_alpha, 0.0f, 1.0f);
+                if (drivers[i]->gps_baro_fallback.filt_alpha != baro_alpha) {
+                    drivers[i]->gps_baro_fallback.filt_alpha = baro_alpha;
+                }
+
+                // Exit Alt rate threshold (200-1500 cm)
+                const uint16_t baro_fallback_exit_rate_threshold = constrain_int16(_baro_fallback_exit_rate_threshold, 200, 1500);
+                if (drivers[i]->gps_baro_fallback.max_rate_diff_exit_cm_per_sec != baro_fallback_exit_rate_threshold) {
+                    drivers[i]->gps_baro_fallback.max_rate_diff_exit_cm_per_sec = baro_fallback_exit_rate_threshold;
                 }
 
                 // Maximum wait time (5-300 seconds -> milliseconds)
@@ -2371,6 +2401,7 @@ void AP_GPS::update_baro_for_fallback(int32_t baro_alt_cm) {
     for (uint8_t i=0; i<num_instances; i++) {
         if (drivers[i] != nullptr) {
             drivers[i]->gps_baro_fallback.baro_alt_cm = baro_alt_cm;
+            drivers[i]->update_baro_data();
         }
     }
 }
@@ -2451,10 +2482,10 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
     if (other_logging_required) {
         if (drivers[i]->gps_baro_fallback.fallback_mode) {
             const auto &fb = drivers[i]->gps_baro_fallback;
-            AP::logger().Write( "GPBF", "TimeUS,I,Allow,Status,AltRate,Dur,ExtDur,ADiff,FBAlt,Off",
-                                "s#--nssmmm",
-                                "F---------",
-                                "QBBBffffff",
+            AP::logger().Write( "GPBF", "TimeUS,I,Allow,Status,AltRate,Dur,ExtDur,ADiff,FBAlt,Off,SBaro",
+                                "s#--nssmmmm",
+                                "F----------",
+                                "QBBBfffffff",
                                 AP_HAL::micros64(),
                                 i,
                                 (uint8_t)fb.allowed,
@@ -2464,7 +2495,8 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
                                 (float)fb.exit_duration / 1000.0f,     // Convert ms to s
                                 (float)fb.alt_diff * 0.01f,            // Convert cm to m
                                 (float)fb.fallback_alt * 0.01f,        // Convert cm to m
-                                (float)fb.baro_gps_offset * 0.01f      // Convert cm to m
+                                (float)fb.baro_gps_offset * 0.01f,     // Convert cm to m
+                                (float)fb.smoothed_baro_alt_cm * 0.01f // Convert cm to m
                                 );
         }
         if (drivers[i]->gsof_msg_num[8]) {
