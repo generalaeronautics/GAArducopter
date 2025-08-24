@@ -461,7 +461,7 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @Range: 50 500
     // @Increment: 10
     // @User: Advanced
-    AP_GROUPINFO("_BFB_EXT_THR", 42, AP_GPS, _baro_fallback_exit_threshold, 100),
+    AP_GROUPINFO("_BFB_EXT_THR", 42, AP_GPS, _baro_fallback_exit_threshold, 150),
 
     // @Param: _BFB_REC_WAIT
     // @DisplayName: Maximum fallback duration
@@ -507,6 +507,15 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @Increment: 50
     // @User: Advanced
     AP_GROUPINFO("_BFB_PRAT_THR", 47, AP_GPS, _baro_fallback_pos_rate_threshold, 1600),
+
+    // @Param: _BFB_EXT_RTHR
+    // @DisplayName: GPS altitude recovery altitude-rate threshold
+    // @Description: GPS and barometer altitude rate difference threshold for exiting fallback mode, to check for alt-cycles/oscillation in GPS Alt
+    // @Units: cm
+    // @Range: 200 1500
+    // @Increment: 10
+    // @User: Advanced
+    AP_GROUPINFO("_BFB_EXT_RTHR", 48, AP_GPS, _baro_fallback_exit_rate_threshold, 500),
 
     AP_GROUPEND
 };
@@ -2324,10 +2333,16 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning, b
                     drivers[i]->gps_baro_fallback.allowed_pos_change_cm_per_sec = baro_fallback_pos_rate_threshold;
                 }
 
-                // Exit threshold (50-500 cm)
+                // Exit Alt threshold (50-500 cm)
                 const uint16_t baro_fallback_exit_threshold = constrain_int16(_baro_fallback_exit_threshold, 50, 500);
                 if (drivers[i]->gps_baro_fallback.exit_alt_diff_threshold_cm != baro_fallback_exit_threshold) {
                     drivers[i]->gps_baro_fallback.exit_alt_diff_threshold_cm = baro_fallback_exit_threshold;
+                }
+
+                // Exit Alt rate threshold (200-1500 cm)
+                const uint16_t baro_fallback_exit_rate_threshold = constrain_int16(_baro_fallback_exit_rate_threshold, 200, 1500);
+                if (drivers[i]->gps_baro_fallback.max_rate_diff_exit_cm_per_sec != baro_fallback_exit_rate_threshold) {
+                    drivers[i]->gps_baro_fallback.max_rate_diff_exit_cm_per_sec = baro_fallback_exit_rate_threshold;
                 }
 
                 // Maximum wait time (5-300 seconds -> milliseconds)
