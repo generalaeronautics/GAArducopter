@@ -157,6 +157,7 @@ public:
         // smoothing baro data
         int32_t prev_smoothed_baro_alt_cm = 0;
         int32_t smoothed_baro_alt_cm = 0;
+        float filt_alpha = 0.4;
         bool baro_smoothing_initialized = false;
 
         // logging/debug parameters
@@ -173,7 +174,7 @@ public:
     } gps_baro_fallback;
 
     void update_baro_data() {
-        const float alpha = 0.4f;
+        float alpha = gps_baro_fallback.filt_alpha;
 
         if (!gps_baro_fallback.baro_smoothing_initialized) {
             gps_baro_fallback.smoothed_baro_alt_cm = gps_baro_fallback.baro_alt_cm;

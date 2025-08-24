@@ -621,6 +621,7 @@ protected:
     AP_Float _baro_fallback_guided_delay;
     AP_Float _baro_fallback_persistence;
     AP_Float _baro_fallback_debounce;
+    AP_Float _baro_alpha;
 
 #if GPS_MAX_RECEIVERS > 1 && HAL_ENABLE_LIBUAVCAN_DRIVERS
     AP_Int32 _node_id[GPS_MAX_RECEIVERS];
