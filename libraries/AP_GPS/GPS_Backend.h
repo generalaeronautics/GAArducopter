@@ -172,20 +172,7 @@ public:
         uint32_t exit_duration = 0;                    // exit persistence duration (0 when not active)
         int32_t alt_diff = 0;                          // GPS vs fallback altitude difference (0 when not active)
     } gps_baro_fallback;
-
-    void update_baro_data() {
-        float alpha = gps_baro_fallback.filt_alpha;
-
-        if (!gps_baro_fallback.baro_smoothing_initialized) {
-            gps_baro_fallback.smoothed_baro_alt_cm = gps_baro_fallback.baro_alt_cm;
-            gps_baro_fallback.baro_smoothing_initialized = true;
-        } else {
-            // EMA with alpha = 0.4 (adjust between 0.1-0.5 for more/less smoothing)
-            gps_baro_fallback.prev_smoothed_baro_alt_cm = gps_baro_fallback.smoothed_baro_alt_cm;
-            gps_baro_fallback.smoothed_baro_alt_cm = 
-                (int32_t)(alpha * gps_baro_fallback.baro_alt_cm + (1 - alpha) * gps_baro_fallback.smoothed_baro_alt_cm);
-        }
-    }
+    virtual void update_baro_data() {}
 
     bool mode_changed = false;
     bool mode_change_requested = false;

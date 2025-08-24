@@ -515,7 +515,7 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @Range: 200 1500
     // @Increment: 10
     // @User: Advanced
-    AP_GROUPINFO("_BFB_EXT_RTHR", 48, AP_GPS, _baro_fallback_exit_rate_threshold, 500),
+    AP_GROUPINFO("_BFB_EXT_RTHR", 48, AP_GPS, _baro_fallback_exit_rate_threshold, 700),
 
     // @Param: _BFB_FILT_ALP
     // @DisplayName: Baro fallback - filter for baro data
@@ -2350,7 +2350,7 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning, b
 
                 // Filter for Baro data (0-1)
                 const uint16_t baro_alpha = constrain_float(_baro_alpha, 0.0f, 1.0f);
-                if (drivers[i]->gps_baro_fallback.filt_alpha != baro_alpha) {
+                if (is_zero(drivers[i]->gps_baro_fallback.filt_alpha - baro_alpha)) {
                     drivers[i]->gps_baro_fallback.filt_alpha = baro_alpha;
                 }
 
