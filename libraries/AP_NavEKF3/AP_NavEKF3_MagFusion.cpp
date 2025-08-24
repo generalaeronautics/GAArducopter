@@ -1,4 +1,5 @@
 #include <AP_HAL/AP_HAL.h>
+#include <AP_Math/AP_Math.h>
 
 #include "AP_NavEKF3.h"
 #include "AP_NavEKF3_core.h"
@@ -1164,6 +1165,8 @@ bool NavEKF3_core::fuseEulerYaw(yawFusionMethod method)
     // calculate the innovation test ratio
     yawTestRatio = sq(innovYaw) / (sq(MAX(0.01f * (ftype)frontend->_yawInnovGate, 1.0f)) * varInnov);
 
+    updateGPSYawHealthMonitor();
+
     // Declare the magnetometer unhealthy if the innovation test fails
     if (yawTestRatio > 1.0f) {
         magHealth = false;
@@ -1534,6 +1537,18 @@ bool NavEKF3_core::learnMagBiasFromGPS(void)
 // Reset states using yaw from EKF-GSF and velocity and position from GPS
 bool NavEKF3_core::EKFGSF_resetMainFilterYaw(bool emergency_reset)
 {
+    // Block GSF reset if GPS yaw is healthy
+    if ((frontend->_gps_yaw_protection > 0) && 
+        (frontend->sources.getYawSource() == AP_NavEKF_Source::SourceYaw::GPS ||
+        frontend->sources.getYawSource() == AP_NavEKF_Source::SourceYaw::GPS_COMPASS_FALLBACK)) {
+        
+        if (yaw_health_monitor.yaw_consistently_healthy) {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "EKF3 IMU%u GSF reset blocked - GPS yaw healthy (%.2f)", 
+                          (unsigned)imu_index, yawTestRatio);
+            return false;  // No reset at all
+        }
+    }
+
     // Don't do a reset unless permitted by the EK3_GSF_USE and EK3_GSF_RUN parameter masks
     if ((yawEstimator == nullptr)
         || !(frontend->_gsfUseMask & (1U<<core_index))) {
@@ -1559,9 +1574,9 @@ bool NavEKF3_core::EKFGSF_resetMainFilterYaw(bool emergency_reset)
 
         if ((frontend->sources.getYawSource() == AP_NavEKF_Source::SourceYaw::GSF) ||
             !use_compass() || (dal.compass().get_num_enabled() == 0)) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "EKF3 IMU%u yaw aligned using GPS",(unsigned)imu_index);
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "EKF3 IMU%u yaw aligned using GSF",(unsigned)imu_index);
         } else {
-            GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "EKF3 IMU%u emergency yaw reset",(unsigned)imu_index);
+            GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "EKF3 IMU%u emergency yaw reset using GSF",(unsigned)imu_index);
         }
 
         // Fail the magnetomer so it doesn't get used and pull the yaw away from the correct value
@@ -1652,4 +1667,59 @@ void NavEKF3_core::resetQuatStateYawOnly(ftype yaw, ftype yawVariance, rotationO
     gpsYawResetRequest = false;
     magYawResetRequest = false;
     
+}
+
+void NavEKF3_core::updateGPSYawHealthMonitor()
+{
+    // Only monitor GPS yaw sources
+    if ((frontend->_gps_yaw_protection <= 0) ||
+        (frontend->sources.getYawSource() != AP_NavEKF_Source::SourceYaw::GPS &&
+         frontend->sources.getYawSource() != AP_NavEKF_Source::SourceYaw::GPS_COMPASS_FALLBACK)) {
+        return;
+    }
+    
+    // Use the actual yawTestRatio calculated in fuseEulerYaw()
+    float current_yaw_test_ratio = yawTestRatio;
+    const float yaw_health_threshold = frontend->_yawInnovGate;
+    
+    // Update history array
+    yaw_health_monitor.yaw_test_ratio_history[yaw_health_monitor.history_index] = current_yaw_test_ratio;
+    yaw_health_monitor.history_index = (yaw_health_monitor.history_index + 1) % 10;
+    
+    // Mark as initialized after first full cycle
+    if (yaw_health_monitor.history_index == 0 && !yaw_health_monitor.initialized) {
+        yaw_health_monitor.initialized = true;
+    }
+    
+    // Update health tracking
+    if (current_yaw_test_ratio < yaw_health_threshold) {
+        yaw_health_monitor.last_good_yaw_ms = imuSampleTime_ms;
+    } else {
+        yaw_health_monitor.last_bad_yaw_ms = imuSampleTime_ms;
+    }
+    
+    // Track recent maximum with decay
+    yaw_health_monitor.recent_max_yaw_test_ratio = 
+        MAX(yaw_health_monitor.recent_max_yaw_test_ratio * 0.95f, current_yaw_test_ratio);
+    
+    // Calculate health status
+    const uint32_t health_period_ms = 2000; // 2 seconds of good health required
+    bool time_based_healthy = (imuSampleTime_ms - yaw_health_monitor.last_bad_yaw_ms) > health_period_ms;
+    
+    // History-based health check (require 80% of recent measurements to be good)
+    bool history_based_healthy = false;
+    if (yaw_health_monitor.initialized) {
+        uint8_t good_count = 0;
+        for (uint8_t i = 0; i < 10; i++) {
+            if (yaw_health_monitor.yaw_test_ratio_history[i] < yaw_health_threshold) {
+                good_count++;
+            }
+        }
+        history_based_healthy = (good_count >= 8); // 80% threshold
+    }
+    
+    // Combined health assessment
+    yaw_health_monitor.yaw_consistently_healthy = time_based_healthy && 
+                                                  (history_based_healthy || !yaw_health_monitor.initialized) &&
+                                                  yaw_health_monitor.recent_max_yaw_test_ratio < (yaw_health_threshold * 1.2f);
 }

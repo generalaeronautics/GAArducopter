@@ -100,8 +100,8 @@ const StorageManager::StorageArea StorageManager::layout[STORAGE_NUM_AREAS] = {
     { StorageFence,   4048,    48}, // 6 fence points
 #if STORAGE_NUM_AREAS >= 8
     { StorageParam,   4096,  1280},
-    { StorageRally,   5376,   300},
-    { StorageFence,   5676,   256},
+    { StorageRally,   5376,   56},
+    { StorageFence,   5432,   500},
     { StorageMission, 5932,  2132},
     { StorageKeys,    8064,    64}, 
     { StorageBindInfo,8128,    56},
@@ -116,8 +116,8 @@ const StorageManager::StorageArea StorageManager::layout[STORAGE_NUM_AREAS] = {
 #endif
 #if STORAGE_NUM_AREAS >= 13
     { StorageParam,    8192,  1280},
-    { StorageRally,    9472,   300},
-    { StorageFence,    9772,   256},
+    { StorageRally,    9472,   56},
+    { StorageFence,    9528,   500},
     { StorageMission,  10028,  5204}, // leave 128 byte gap for expansion
     { StorageCANDNA,   15232,  1024},
     // 128 byte gap at end of first 16k

@@ -558,7 +558,7 @@ public:
         DoNotChange = 2,
     };
 
-    void setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning);
+    void setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning, bool allow_baro_fallback);
     void status_shift_decaying_setup(bool value);
 
     // Query GPS failsafe status
@@ -569,6 +569,11 @@ public:
 
     // Query GNSS satellites and accuracy status
     void write_GNSS_stats(uint8_t instance);
+
+    // update the baro alt for GPS fallback logic
+    void update_baro_for_fallback(int32_t baro_alt_cm);
+    void update_vehicle_mode_number(uint8_t mode_number);
+    bool set_mode(uint8_t &mode, uint8_t &reason, bool &spray_status);
 
     uint16_t gps_raw_lognum[GPS_MAX_RECEIVERS];
 
@@ -605,6 +610,16 @@ protected:
     AP_Int8 _prearm_comp_yaw_error;          // Allowed yaw error between Compass & GNSS heading values (+/- 35)
     AP_Int8 _enable_bd992_messages;          // enable_bd992_messages
     AP_Int16 _gnss_heading_offset;           // GNSS Heading/Yaw offset with respect to system/flight forward
+
+    // GPS-Baro Fallback Parameters
+    AP_Int8 _baro_fallback_mode;
+    AP_Int16 _baro_fallback_threshold;
+    AP_Int16 _baro_fallback_pos_rate_threshold;
+    AP_Int16 _baro_fallback_exit_threshold;
+    AP_Int8 _baro_fallback_max_wait;
+    AP_Float _baro_fallback_guided_delay;
+    AP_Float _baro_fallback_persistence;
+    AP_Float _baro_fallback_debounce;
 
 #if GPS_MAX_RECEIVERS > 1 && HAL_ENABLE_LIBUAVCAN_DRIVERS
     AP_Int32 _node_id[GPS_MAX_RECEIVERS];
