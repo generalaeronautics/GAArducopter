@@ -2130,7 +2130,7 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
                         if (time_diff_ms > 50) {
                             rate_validation_passed = true;
                             float gps_current_rate = (float)(new_altitude - prev_altitude) * 1000.0f / (float)time_diff_ms;
-                            float baro_current_rate = (float)(gps_baro_fallback.baro_alt_cm - gps_baro_fallback.prev_baro_alt_cm) * 1000.0f / (float)time_diff_ms * 0.5f; // 0.5f because baro data is very noisy
+                            float baro_current_rate = (float)(gps_baro_fallback.smoothed_baro_alt_cm - gps_baro_fallback.prev_smoothed_baro_alt_cm) * 1000.0f / (float)time_diff_ms;
                             float rate_difference = abs(gps_current_rate - baro_current_rate);
                             // Use a more conservative rate difference threshold during exit validation
                             if (rate_difference > gps_baro_fallback.max_rate_diff_exit_cm_per_sec) {

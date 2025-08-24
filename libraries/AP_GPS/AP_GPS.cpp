@@ -2386,6 +2386,7 @@ void AP_GPS::update_baro_for_fallback(int32_t baro_alt_cm) {
     for (uint8_t i=0; i<num_instances; i++) {
         if (drivers[i] != nullptr) {
             drivers[i]->gps_baro_fallback.baro_alt_cm = baro_alt_cm;
+            drivers[i]->update_baro_data();
         }
     }
 }
