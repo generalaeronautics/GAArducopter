@@ -2492,21 +2492,22 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
     if (other_logging_required) {
         if (drivers[i]->gps_baro_fallback.fallback_mode) {
             const auto &fb = drivers[i]->gps_baro_fallback;
-            AP::logger().Write( "GPBF", "TimeUS,I,Allow,Status,AltRate,Dur,ExtDur,ADiff,FBAlt,Off,SBaro",
-                                "s#--nssmmmm",
-                                "F----------",
-                                "QBBBfffffff",
+            AP::logger().Write( "GPBF", "TimeUS,I,Allow,Status,AltRate,Dur,ExtDur,ADiff,FBAlt,Off,SB,SBR",
+                                "s#--nssmmmmn",
+                                "F-----------",
+                                "QBBBffffffff",
                                 AP_HAL::micros64(),
                                 i,
                                 (uint8_t)fb.allowed,
                                 fb.fallback_status,
-                                fb.detected_alt_change_rate * 0.01f,   // Convert cm/s to m/s
-                                (float)fb.fallback_duration / 1000.0f, // Convert ms to s
-                                (float)fb.exit_duration / 1000.0f,     // Convert ms to s
-                                (float)fb.alt_diff * 0.01f,            // Convert cm to m
-                                (float)fb.fallback_alt * 0.01f,        // Convert cm to m
-                                (float)fb.baro_gps_offset * 0.01f,     // Convert cm to m
-                                (float)fb.smoothed_baro_alt_cm * 0.01f // Convert cm to m
+                                fb.detected_alt_change_rate * 0.01f,    // Convert cm/s to m/s
+                                (float)fb.fallback_duration / 1000.0f,  // Convert ms to s
+                                (float)fb.exit_duration / 1000.0f,      // Convert ms to s
+                                (float)fb.alt_diff * 0.01f,             // Convert cm to m
+                                (float)fb.fallback_alt * 0.01f,         // Convert cm to m
+                                (float)fb.baro_gps_offset * 0.01f,      // Convert cm to m
+                                (float)fb.smoothed_baro_alt_cm * 0.01f, // Convert cm to m
+                                fb.smoothed_rate_difference * 0.01f     // Convert cm to m
                                 );
         }
         if (drivers[i]->gsof_msg_num[8]) {

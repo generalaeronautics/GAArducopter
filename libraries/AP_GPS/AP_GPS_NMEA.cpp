@@ -2021,6 +2021,8 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
         state.location.delta_alt = 0;
         gps_baro_fallback.detected_pos_change_rate = 0.0f;
         gps_baro_fallback.detected_alt_change_rate = 0.0f;
+        gps_baro_fallback.baro_current_rate = 0.0f;
+        gps_baro_fallback.smoothed_rate_difference = 0.0f;
 
     // GPS/BARO altitude fallback logic with Position glitch detection
     } else if (gps_baro_fallback.fallback_mode > 0) {
@@ -2028,6 +2030,21 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
         // Check debounce period - prevent re-entry too soon after exit
         bool debounce_active = (gps_baro_fallback.last_exit_ms > 0) && ((now - gps_baro_fallback.last_exit_ms) < gps_baro_fallback.reentry_debounce_ms);
         uint32_t time_diff_ms = now - gps_baro_fallback.last_updated_gps_at_ms;
+
+        if (time_diff_ms > 50) {
+            float gps_current_rate = (float)(new_altitude - prev_altitude) * 1000.0f / (float)time_diff_ms;
+            gps_baro_fallback.detected_alt_change_rate = gps_current_rate; // for logging GPS Alt rate during fallback
+
+            float baro_alpha = gps_baro_fallback.filt_alpha * 0.5f;
+            if (now - gps_baro_fallback.fallback_start_ms <= 500) {
+                baro_alpha = gps_baro_fallback.filt_alpha * 2;
+            }
+            baro_alpha = constrain_float(baro_alpha, 0.1f, 0.9f);
+
+            float baro_current_rate = (float)(gps_baro_fallback.smoothed_baro_alt_cm - gps_baro_fallback.prev_smoothed_baro_alt_cm) * 1000.0f / (float)time_diff_ms;
+            gps_baro_fallback.baro_current_rate = (float)(baro_alpha * baro_current_rate + (1 - baro_alpha) * gps_baro_fallback.baro_current_rate);
+            gps_baro_fallback.smoothed_rate_difference = gps_current_rate - gps_baro_fallback.baro_current_rate;
+        }
 
         // Pos glitch detection - runs regardless of altitude fallback state
         if (!debounce_active && !gps_baro_fallback.pos_glitch_detected) {
@@ -2134,15 +2151,9 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
                     // During persistence check - validate GPS rate is also stable
                     bool rate_validation_passed = true;
                     if ((gps_baro_fallback.last_updated_gps_at_ms > 0) && (gps_baro_fallback.max_rate_diff_exit_cm_per_sec != 0)) {
-                        if (time_diff_ms > 50) {                           
-                            float gps_current_rate = (float)(new_altitude - prev_altitude) * 1000.0f / (float)time_diff_ms;
-                            gps_baro_fallback.detected_alt_change_rate = gps_current_rate; // for logging GPS Alt rate during fallback
-                            
-                            float baro_current_rate = (float)(gps_baro_fallback.smoothed_baro_alt_cm - gps_baro_fallback.prev_smoothed_baro_alt_cm) * 1000.0f / (float)time_diff_ms;
-                            float rate_difference = abs(gps_current_rate - baro_current_rate);
-                            
+                        if (time_diff_ms > 50) {
                             // Use a more conservative rate difference threshold during exit validation
-                            if (rate_difference > gps_baro_fallback.max_rate_diff_exit_cm_per_sec) {
+                            if (abs(gps_baro_fallback.smoothed_rate_difference) > gps_baro_fallback.max_rate_diff_exit_cm_per_sec) {
                                 rate_validation_passed = false;
                             }
                         }
@@ -2229,7 +2240,6 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
         gps_baro_fallback.alt_diff = gps_baro_fallback.in_fallback ? 
                                         (new_altitude - gps_baro_fallback.fallback_alt) : 0;
     }
-    gps_baro_fallback.prev_baro_alt_cm = gps_baro_fallback.baro_alt_cm;
 }
 
 void AP_GPS_NMEA::set_mode(uint8_t mode, uint8_t reason, bool spray_status) {

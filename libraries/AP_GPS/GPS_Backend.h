@@ -131,7 +131,8 @@ public:
         
         // processing parameters
         int32_t baro_alt_cm = 0;                       // baro altitude
-        int32_t prev_baro_alt_cm = 0;                  // previous baro altitude
+        float smoothed_rate_difference = 0.0f;         // difference between GPS Alt change and Baro alt change
+        float baro_current_rate = 0.0f;
         int32_t baro_gps_offset = 0;                   // altitude difference between baro & gps
         uint32_t last_updated_gps_at_ms = 0;           // GPS alt was last updated at time
         uint32_t last_exit_ms = 0;                     // timestamp when last exited fallback
