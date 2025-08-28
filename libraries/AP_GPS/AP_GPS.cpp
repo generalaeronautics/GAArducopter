@@ -2455,12 +2455,22 @@ bool AP_GPS::gps_data_status(uint8_t instance, size_t buflen, char * buffer) con
 uint8_t AP_GPS::gps_failsafe_status(void) const
 {
     uint8_t fs_status = 0;
-
     for (uint8_t i=0; i<num_instances; i++) {
         fs_status = MAX(fs_status, drivers[i]->gps_fs_trigger);
     }
 
     return fs_status;
+}
+
+// check GPS emergency triggered status (only for NMEA GPS)
+bool AP_GPS::gps_fallback_failsafe_triggered(void) const
+{
+    bool emergency_triggered = false;
+    for (uint8_t i=0; i<num_instances; i++) {
+        emergency_triggered = emergency_triggered || drivers[i]->gps_baro_fallback.failsafe_mode_triggered;
+    }
+
+    return emergency_triggered;
 }
 
 // check GNSS satellites and accuracy status

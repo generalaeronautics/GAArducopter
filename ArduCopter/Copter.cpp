@@ -478,11 +478,7 @@ void Copter::update_batt_compass(void)
         sent_countdown = 3;
     }
     if (sent_countdown > 0) {
-        if (spray_status) {
-            gcs().instruct_that("SPRAY_STATUS_VAL", "1");
-        } else {
-            gcs().instruct_that("SPRAY_STATUS_VAL", "0");
-        }
+        gcs().instruct_that("SPRAY_STATUS_VAL", spray_status ? "1" : "0");
         sent_countdown --;
     }
 }
