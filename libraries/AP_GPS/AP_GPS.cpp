@@ -2350,7 +2350,7 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning, b
 
                 // Filter for Baro data (0-1)
                 const uint16_t baro_alpha = constrain_float(_baro_alpha, 0.0f, 1.0f);
-                if (is_zero(drivers[i]->gps_baro_fallback.filt_alpha - baro_alpha)) {
+                if (!is_zero(drivers[i]->gps_baro_fallback.filt_alpha - baro_alpha)) {
                     drivers[i]->gps_baro_fallback.filt_alpha = baro_alpha;
                 }
 
