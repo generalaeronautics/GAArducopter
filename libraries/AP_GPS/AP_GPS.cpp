@@ -515,7 +515,7 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @Range: 200 1500
     // @Increment: 10
     // @User: Advanced
-    AP_GROUPINFO("_BFB_EXT_RTHR", 48, AP_GPS, _baro_fallback_exit_rate_threshold, 500),
+    AP_GROUPINFO("_BFB_EXT_RTHR", 48, AP_GPS, _baro_fallback_exit_rate_threshold, 700),
 
     // @Param: _BFB_FILT_ALP
     // @DisplayName: Baro fallback - filter for baro data
@@ -2350,7 +2350,7 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning, b
 
                 // Filter for Baro data (0-1)
                 const uint16_t baro_alpha = constrain_float(_baro_alpha, 0.0f, 1.0f);
-                if (drivers[i]->gps_baro_fallback.filt_alpha != baro_alpha) {
+                if (!is_zero(drivers[i]->gps_baro_fallback.filt_alpha - baro_alpha)) {
                     drivers[i]->gps_baro_fallback.filt_alpha = baro_alpha;
                 }
 
@@ -2455,12 +2455,22 @@ bool AP_GPS::gps_data_status(uint8_t instance, size_t buflen, char * buffer) con
 uint8_t AP_GPS::gps_failsafe_status(void) const
 {
     uint8_t fs_status = 0;
-
     for (uint8_t i=0; i<num_instances; i++) {
         fs_status = MAX(fs_status, drivers[i]->gps_fs_trigger);
     }
 
     return fs_status;
+}
+
+// check GPS emergency triggered status (only for NMEA GPS)
+bool AP_GPS::gps_fallback_failsafe_triggered(void) const
+{
+    bool emergency_triggered = false;
+    for (uint8_t i=0; i<num_instances; i++) {
+        emergency_triggered = emergency_triggered || drivers[i]->gps_baro_fallback.failsafe_mode_triggered;
+    }
+
+    return emergency_triggered;
 }
 
 // check GNSS satellites and accuracy status
@@ -2482,21 +2492,22 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
     if (other_logging_required) {
         if (drivers[i]->gps_baro_fallback.fallback_mode) {
             const auto &fb = drivers[i]->gps_baro_fallback;
-            AP::logger().Write( "GPBF", "TimeUS,I,Allow,Status,AltRate,Dur,ExtDur,ADiff,FBAlt,Off,SBaro",
-                                "s#--nssmmmm",
-                                "F----------",
-                                "QBBBfffffff",
+            AP::logger().Write( "GPBF", "TimeUS,I,Allow,Status,AltRate,Dur,ExtDur,ADiff,FBAlt,Off,SB,SBR",
+                                "s#--nssmmmmn",
+                                "F-----------",
+                                "QBBBffffffff",
                                 AP_HAL::micros64(),
                                 i,
                                 (uint8_t)fb.allowed,
                                 fb.fallback_status,
-                                fb.detected_alt_change_rate * 0.01f,   // Convert cm/s to m/s
-                                (float)fb.fallback_duration / 1000.0f, // Convert ms to s
-                                (float)fb.exit_duration / 1000.0f,     // Convert ms to s
-                                (float)fb.alt_diff * 0.01f,            // Convert cm to m
-                                (float)fb.fallback_alt * 0.01f,        // Convert cm to m
-                                (float)fb.baro_gps_offset * 0.01f,     // Convert cm to m
-                                (float)fb.smoothed_baro_alt_cm * 0.01f // Convert cm to m
+                                fb.detected_alt_change_rate * 0.01f,    // Convert cm/s to m/s
+                                (float)fb.fallback_duration / 1000.0f,  // Convert ms to s
+                                (float)fb.exit_duration / 1000.0f,      // Convert ms to s
+                                (float)fb.alt_diff * 0.01f,             // Convert cm to m
+                                (float)fb.fallback_alt * 0.01f,         // Convert cm to m
+                                (float)fb.baro_gps_offset * 0.01f,      // Convert cm to m
+                                (float)fb.smoothed_baro_alt_cm * 0.01f, // Convert cm to m
+                                fb.smoothed_rate_difference * 0.01f     // Convert cm to m
                                 );
         }
         if (drivers[i]->gsof_msg_num[8]) {

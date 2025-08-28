@@ -468,7 +468,7 @@ void Copter::update_batt_compass(void)
     copter.barometer.rfnd_alt = copter.surface_tracking.get_valid_rangefinder_alt();
 
     // GPS Baro fallback
-    copter.gps.update_baro_for_fallback(AP::baro().get_processed_baro_alt(0));
+    copter.gps.update_baro_for_fallback(AP::baro().get_altitude(0));
     uint8_t mode;
     uint8_t reason;
     static bool spray_status;
@@ -478,11 +478,7 @@ void Copter::update_batt_compass(void)
         sent_countdown = 3;
     }
     if (sent_countdown > 0) {
-        if (spray_status) {
-            gcs().instruct_that("SPRAY_STATUS_VAL", "1");
-        } else {
-            gcs().instruct_that("SPRAY_STATUS_VAL", "0");
-        }
+        gcs().instruct_that("SPRAY_STATUS_VAL", spray_status ? "1" : "0");
         sent_countdown --;
     }
 }

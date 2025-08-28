@@ -563,6 +563,7 @@ public:
 
     // Query GPS failsafe status
     uint8_t gps_failsafe_status(void) const;
+    bool gps_fallback_failsafe_triggered(void) const;
 
     // Query GPS data status (after checking GPS data)
     bool gps_data_status(uint8_t instance, size_t buflen, char * buffer) const;
