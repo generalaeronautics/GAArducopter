@@ -11,7 +11,8 @@ void AP_Arming_Copter::update(void)
     static uint8_t pre_arm_display_counter = PREARM_DISPLAY_PERIOD/2;
     pre_arm_display_counter++;
     bool display_fail = false;
-    if (pre_arm_display_counter >= PREARM_DISPLAY_PERIOD) {
+    // Don't post any failure messages until 2-minutes of power-ON
+    if ((pre_arm_display_counter >= PREARM_DISPLAY_PERIOD) && (AP_HAL::millis() > 120000)) {
         display_fail = true;
         pre_arm_display_counter = 0;
     }

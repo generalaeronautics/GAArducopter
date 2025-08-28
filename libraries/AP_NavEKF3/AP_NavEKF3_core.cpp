@@ -57,9 +57,9 @@ bool NavEKF3_core::setup_core(uint8_t _imu_index, uint8_t _core_index)
                 lastInitFailReport_ms = now;
                 // provide an escalating series of messages
                 MAV_SEVERITY severity = MAV_SEVERITY_INFO;
-                if (now > 30000) {
+                if (now > 120000) {
                     severity = MAV_SEVERITY_ERROR;
-                } else if (now > 15000) {
+                } else if (now > 90000) {
                     severity = MAV_SEVERITY_WARNING;
                 }
                 GCS_SEND_TEXT(severity, "EKF3 waiting for GPS config data");
