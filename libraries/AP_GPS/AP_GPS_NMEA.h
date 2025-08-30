@@ -238,8 +238,6 @@ private:
     bool _model_no_updated = false;
     bool _serial_no_updated = false;
 
-    void update_baro_data() override;
-
     /// @name	Init strings
     ///			In ::init, an attempt is made to configure the GPS
     ///			unit to send just the messages that we are interested

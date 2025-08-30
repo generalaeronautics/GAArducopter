@@ -468,7 +468,7 @@ void Copter::update_batt_compass(void)
     copter.barometer.rfnd_alt = copter.surface_tracking.get_valid_rangefinder_alt();
 
     // GPS Baro fallback
-    copter.gps.update_baro_for_fallback(AP::baro().get_altitude(0));
+    copter.gps.update_baro_for_fallback((int32_t)(AP::baro().get_altitude(0)*100));
     uint8_t mode;
     uint8_t reason;
     static bool spray_status;

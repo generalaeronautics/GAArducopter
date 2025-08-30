@@ -622,3 +622,16 @@ void AP_GPS_Backend::remove_gps_raw_logs(uint8_t instance, char* _log_dir, uint1
     }
 }
 #endif // AP_GPS_DEBUG_LOGGING_ENABLED
+
+void AP_GPS_Backend::update_baro_data() {
+    float alpha = gps_baro_fallback.filt_alpha;
+
+    if (!gps_baro_fallback.baro_smoothing_initialized) {
+        gps_baro_fallback.smoothed_baro_alt_cm = gps_baro_fallback.baro_alt_cm;
+        gps_baro_fallback.baro_smoothing_initialized = true;
+    } else {
+        // EMA with alpha = 0.4 (adjust between 0.1-0.5 for more/less smoothing)
+        gps_baro_fallback.prev_smoothed_baro_alt_cm = gps_baro_fallback.smoothed_baro_alt_cm;
+        gps_baro_fallback.smoothed_baro_alt_cm = (int32_t)(alpha * (float)gps_baro_fallback.baro_alt_cm + (1 - alpha) * (float)gps_baro_fallback.smoothed_baro_alt_cm);
+    }
+}

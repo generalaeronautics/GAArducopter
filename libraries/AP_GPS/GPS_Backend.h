@@ -173,7 +173,7 @@ public:
         uint32_t exit_duration = 0;                    // exit persistence duration (0 when not active)
         int32_t alt_diff = 0;                          // GPS vs fallback altitude difference (0 when not active)
     } gps_baro_fallback;
-    virtual void update_baro_data() {}
+    void update_baro_data();
 
     bool mode_changed = false;
     bool mode_change_requested = false;
