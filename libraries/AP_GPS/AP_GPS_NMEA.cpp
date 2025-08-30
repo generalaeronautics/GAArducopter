@@ -2096,11 +2096,8 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
             if (!debounce_active) {
                 // Check for altitude glitch (excessive rate of change) - with 50ms minimum threshold
                 if (gps_baro_fallback.last_updated_gps_at_ms > 0) {
-                    if (time_diff_ms > 50) {  // Minimum 50ms between samples
-                        int32_t alt_diff_cm = abs(new_altitude - prev_altitude);
-                        float alt_change_rate = (float)alt_diff_cm * 1000.0f / (float)time_diff_ms; // cm per second
-                        
-                        if (alt_change_rate > gps_baro_fallback.allowed_alt_change_cm_per_sec) {
+                    if (time_diff_ms > 50) {  // Minimum 50ms between samples                       
+                        if (abs(gps_baro_fallback.detected_alt_change_rate) > gps_baro_fallback.allowed_alt_change_cm_per_sec) {
                             // Altitude glitch detected - enter fallback mode
                             gps_baro_fallback.in_fallback = true;
                             gps_baro_fallback.fallback_start_ms = now;
@@ -2110,8 +2107,7 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
                             gps_baro_fallback.exit_condition_start_ms = 0;
                             gps_baro_fallback.fallback_entry_count++;
                             
-                            gps_baro_fallback.detected_alt_change_rate = alt_change_rate;
-                            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS Alt glitch (%.1fm/s), BARO fallback", alt_change_rate/100);
+                            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS Alt glitch (%.1fm/s), BARO fallback", gps_baro_fallback.detected_alt_change_rate/100);
                         }
                     }
                 }
@@ -2270,17 +2266,4 @@ float AP_GPS_NMEA::distance_m(int32_t _lat1, int32_t _lat2, int32_t _lon1, int32
     double y = dlat_rad;
     
     return R * sqrt(x * x + y * y) * 1000;
-}
-
-void AP_GPS_NMEA::update_baro_data() {
-    float alpha = gps_baro_fallback.filt_alpha;
-
-    if (!gps_baro_fallback.baro_smoothing_initialized) {
-        gps_baro_fallback.smoothed_baro_alt_cm = gps_baro_fallback.baro_alt_cm;
-        gps_baro_fallback.baro_smoothing_initialized = true;
-    } else {
-        // EMA with alpha = 0.4 (adjust between 0.1-0.5 for more/less smoothing)
-        gps_baro_fallback.prev_smoothed_baro_alt_cm = gps_baro_fallback.smoothed_baro_alt_cm;
-        gps_baro_fallback.smoothed_baro_alt_cm = (int32_t)(alpha * gps_baro_fallback.baro_alt_cm + (1 - alpha) * gps_baro_fallback.smoothed_baro_alt_cm);
-    }
 }
