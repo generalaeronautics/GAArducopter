@@ -158,7 +158,7 @@ public:
         // smoothing baro data
         int32_t prev_smoothed_baro_alt_cm = 0;
         int32_t smoothed_baro_alt_cm = 0;
-        float filt_alpha = 0.4;
+        float filt_alpha = 0.4f;
         bool baro_smoothing_initialized = false;
 
         // logging/debug parameters
