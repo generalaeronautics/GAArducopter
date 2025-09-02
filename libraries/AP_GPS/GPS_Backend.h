@@ -122,11 +122,13 @@ public:
         uint8_t fallback_mode = 0;                     // 0=disabled, 1=switch to GUIDED, 2=No mode switch
         bool allowed = false;                          // controls whether the fallback logic is allowed now
         bool in_fallback = false;                      // flag to indicate if currently in fallback mode
+        bool recovered_from_fallback = false;          // flag to indicate if recovered from fallback mode
         bool guided_mode_switched = false;             // flag to track if GUIDED mode was already switched
         bool failsafe_mode_triggered = false;
         uint32_t fallback_start_ms = 0;                // timestamp when fallback started
         uint32_t exit_condition_start_ms = 0;          // timestamp when exit condition first met
         bool exit_condition_active = false;            // flag indicating exit condition is being checked
+        uint8_t condition_inactive_wait_counter = 0;   // counter ignoring specific samples when exit condition is not met, but was active before
         bool pos_glitch_detected = false;              // flag indicating position glitch is identified
         
         // processing parameters
