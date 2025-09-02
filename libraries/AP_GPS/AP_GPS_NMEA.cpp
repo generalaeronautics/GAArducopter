@@ -2023,6 +2023,8 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
         gps_baro_fallback.detected_alt_change_rate = 0.0f;
         gps_baro_fallback.baro_current_rate = 0.0f;
         gps_baro_fallback.smoothed_rate_difference = 0.0f;
+        gps_baro_fallback.condition_inactive_wait_counter = 0;
+        gps_baro_fallback.recovered_from_fallback = false;
 
     // GPS/BARO altitude fallback logic with Position glitch detection
     } else if (gps_baro_fallback.fallback_mode > 0) {
@@ -2073,10 +2075,41 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
         }
 
         // GPS/BARO altitude fallback logic
-        if (!gps_baro_fallback.in_fallback) { // Normal operation - update offset calculation and check for altitude glitch                           
+        if (!gps_baro_fallback.in_fallback) { // Normal operation - update offset calculation and check for altitude glitch                                      
+            if (!debounce_active) {
+                // Check for altitude glitch (excessive rate of change) - with 50ms minimum threshold
+                if (gps_baro_fallback.last_updated_gps_at_ms > 0) {
+                    if (time_diff_ms > 50) {  // Minimum 50ms between samples                       
+                        if (abs(gps_baro_fallback.detected_alt_change_rate) > gps_baro_fallback.allowed_alt_change_cm_per_sec) {
+
+                            if (gps_baro_fallback.recovered_from_fallback) {
+                                // Incorporate the persistent delta_alt into the offset calculation, when a glitch happens again after recovery
+                                gps_baro_fallback.baro_gps_offset -= state.location.delta_alt;
+                                state.location.delta_alt = 0;  // Reset delta
+                                gps_baro_fallback.fallback_alt = gps_baro_fallback.baro_alt_cm + gps_baro_fallback.baro_gps_offset;
+                            }
+
+                            // Altitude glitch detected - enter fallback mode
+                            gps_baro_fallback.in_fallback = true;
+                            gps_baro_fallback.fallback_start_ms = now;
+                            gps_baro_fallback.guided_mode_switched = false;
+                            gps_baro_fallback.failsafe_mode_triggered = false;
+                            gps_baro_fallback.exit_condition_active = false;
+                            gps_baro_fallback.exit_condition_start_ms = 0;
+                            gps_baro_fallback.condition_inactive_wait_counter = 0;
+                            gps_baro_fallback.fallback_entry_count++;
+                            gps_baro_fallback.recovered_from_fallback = false;
+                            
+                            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS Alt glitch (%.1fm/s), BARO fallback", gps_baro_fallback.detected_alt_change_rate/100);
+                        }
+                    }
+                }
+            }
+
             // Calculate current offset between GPS and BARO
             int32_t current_offset = new_altitude - gps_baro_fallback.baro_alt_cm;
-            if (gps_baro_fallback.offset_sample_index < GPS_BARO_OFFSET_SAMPLES) {
+            if (!gps_baro_fallback.in_fallback && 
+                (gps_baro_fallback.offset_sample_index < GPS_BARO_OFFSET_SAMPLES)) {
                 gps_baro_fallback.offset_samples[gps_baro_fallback.offset_sample_index] = current_offset;
                 gps_baro_fallback.offset_sample_index = (gps_baro_fallback.offset_sample_index + 1) % GPS_BARO_OFFSET_SAMPLES;
 
@@ -2091,26 +2124,6 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
                 }
                 gps_baro_fallback.baro_gps_offset = sum / gps_baro_fallback.offset_sample_count;
                 gps_baro_fallback.fallback_alt = gps_baro_fallback.baro_alt_cm + gps_baro_fallback.baro_gps_offset;
-            }
-            
-            if (!debounce_active) {
-                // Check for altitude glitch (excessive rate of change) - with 50ms minimum threshold
-                if (gps_baro_fallback.last_updated_gps_at_ms > 0) {
-                    if (time_diff_ms > 50) {  // Minimum 50ms between samples                       
-                        if (abs(gps_baro_fallback.detected_alt_change_rate) > gps_baro_fallback.allowed_alt_change_cm_per_sec) {
-                            // Altitude glitch detected - enter fallback mode
-                            gps_baro_fallback.in_fallback = true;
-                            gps_baro_fallback.fallback_start_ms = now;
-                            gps_baro_fallback.guided_mode_switched = false;
-                            gps_baro_fallback.failsafe_mode_triggered = false;
-                            gps_baro_fallback.exit_condition_active = false;
-                            gps_baro_fallback.exit_condition_start_ms = 0;
-                            gps_baro_fallback.fallback_entry_count++;
-                            
-                            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS Alt glitch (%.1fm/s), BARO fallback", gps_baro_fallback.detected_alt_change_rate/100);
-                        }
-                    }
-                }
             }
 
         } else if (gps_baro_fallback.pos_glitch_detected) { // in baro fallback & pos glitch is detected
@@ -2139,6 +2152,7 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
             gps_baro_fallback.fallback_alt = gps_baro_fallback.baro_alt_cm + gps_baro_fallback.baro_gps_offset;
             if (abs(new_altitude - gps_baro_fallback.fallback_alt) <= gps_baro_fallback.exit_alt_diff_threshold_cm) {
                 // Exit condition is met - also validate rate during persistence
+                gps_baro_fallback.condition_inactive_wait_counter = 0;
                 if (!gps_baro_fallback.exit_condition_active) {
                     // First time condition is met - start persistence timer
                     gps_baro_fallback.exit_condition_active = true;
@@ -2179,6 +2193,8 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
                                 // Resume normal GPS altitude usage (delta_alt should be reset below)
                                 GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS Alt recovered, exiting fallback");
                             }
+                            state.location.delta_alt = new_altitude - gps_baro_fallback.fallback_alt;
+                            gps_baro_fallback.recovered_from_fallback = true;
                             gps_baro_fallback.should_restore_mode = false;
                         }
                     }
@@ -2187,15 +2203,18 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
             } else {
                 // Exit condition is NOT met - reset persistence timer if it was active
                 if (gps_baro_fallback.exit_condition_active) {
-                    gps_baro_fallback.exit_condition_active = false;
-                    gps_baro_fallback.exit_condition_start_ms = 0;
+                    gps_baro_fallback.condition_inactive_wait_counter++;
+                    if (gps_baro_fallback.condition_inactive_wait_counter >= 3) {
+                        gps_baro_fallback.exit_condition_active = false;
+                        gps_baro_fallback.exit_condition_start_ms = 0;
+                        gps_baro_fallback.condition_inactive_wait_counter = 0;
+                    }
                 }
                 
                 // Check timeout condition only when not in exit persistence check
-                if (!gps_baro_fallback.exit_condition_active) {
+                if ((now - gps_baro_fallback.fallback_start_ms) > gps_baro_fallback.fallback_max_wait_ms) {
                     uint8_t current_mode_is_althold = (gps_baro_fallback.current_flight_mode == (uint8_t)ALTHOLD_MODE);
-                    if (!gps_baro_fallback.failsafe_mode_triggered &&
-                        (now - gps_baro_fallback.fallback_start_ms) > gps_baro_fallback.fallback_max_wait_ms) {
+                    if (!gps_baro_fallback.failsafe_mode_triggered) {
                         // Timeout exceeded - trigger Emergency mode
                         gps_baro_fallback.failsafe_mode_triggered = true;
                         gps_baro_fallback.should_restore_mode = false; // Cancel mode restoration on timeout
@@ -2211,7 +2230,9 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
         // Apply altitude correction using delta_alt (instead of modifying new_altitude)
         if (gps_baro_fallback.in_fallback) {
             state.location.delta_alt = new_altitude - gps_baro_fallback.fallback_alt;  // Adjust delta so final result uses fallback altitude
-        } else {
+        } else if (gps_baro_fallback.recovered_from_fallback) {
+            // retain the the delta_alt between new_altitude & gps_baro_fallback.fallback_alt at the time of recovery
+        }else {
             // Reset delta_alt when not in fallback
             state.location.delta_alt = 0;
         }
@@ -2224,7 +2245,8 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
                                             (gps_baro_fallback.exit_condition_active << 2) |        // Bit 2: Exit condition is active
                                             (gps_baro_fallback.guided_mode_switched << 3) |         // Bit 3: Switched to Guided mode
                                             (gps_baro_fallback.failsafe_mode_triggered << 4) |      // Bit 4: Switched to AltHold mode
-                                            (in_debounce << 5);                                     // Bit 5: Debounce active
+                                            (gps_baro_fallback.recovered_from_fallback << 5) |      // Bit 5: Recovered from fallback
+                                            (in_debounce << 6);                                     // Bit 6: Debounce active
 
         gps_baro_fallback.fallback_duration = gps_baro_fallback.in_fallback ? 
                                                 (now - gps_baro_fallback.fallback_start_ms) : 0;
