@@ -2021,7 +2021,6 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
         state.location.delta_alt = 0;
         gps_baro_fallback.detected_pos_change_rate = 0.0f;
         gps_baro_fallback.detected_alt_change_rate = 0.0f;
-        gps_baro_fallback.baro_current_rate = 0.0f;
         gps_baro_fallback.smoothed_rate_difference = 0.0f;
         gps_baro_fallback.condition_inactive_wait_counter = 0;
         gps_baro_fallback.recovered_from_fallback = false;
@@ -2044,8 +2043,8 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
             baro_alpha = constrain_float(baro_alpha, 0.1f, 0.9f);
 
             float baro_current_rate = (float)(gps_baro_fallback.smoothed_baro_alt_cm - gps_baro_fallback.prev_smoothed_baro_alt_cm) * 1000.0f / (float)time_diff_ms;
-            gps_baro_fallback.baro_current_rate = (float)(baro_alpha * baro_current_rate + (1 - baro_alpha) * gps_baro_fallback.baro_current_rate);
-            gps_baro_fallback.smoothed_rate_difference = gps_current_rate - gps_baro_fallback.baro_current_rate;
+            float current_rate = gps_current_rate - baro_current_rate;
+            gps_baro_fallback.smoothed_rate_difference = (float)(baro_alpha * current_rate + (1 - baro_alpha) * gps_baro_fallback.smoothed_rate_difference);
         }
 
         // Pos glitch detection - runs regardless of altitude fallback state
