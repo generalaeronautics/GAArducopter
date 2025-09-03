@@ -2492,7 +2492,7 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
     if (other_logging_required) {
         if (drivers[i]->gps_baro_fallback.fallback_mode) {
             const auto &fb = drivers[i]->gps_baro_fallback;
-            AP::logger().Write( "GPBF", "TimeUS,I,Allow,Status,AltRate,Dur,ExtDur,ADiff,FBAlt,Off,SB,SBR",
+            AP::logger().Write( "GPBF", "TimeUS,I,Allow,Status,AltRate,Dur,ExtDur,ADiff,FBAlt,Off,SB,SR",
                                 "s#--nssmmmmn",
                                 "F-----------",
                                 "QBBBffffffff",

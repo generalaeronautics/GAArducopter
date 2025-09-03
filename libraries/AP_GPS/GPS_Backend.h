@@ -132,6 +132,7 @@ public:
         bool pos_glitch_detected = false;              // flag indicating position glitch is identified
         
         // processing parameters
+        int32_t prev_altitude = 0;
         int32_t baro_alt_cm = 0;                       // baro altitude
         float smoothed_rate_difference = 0.0f;         // difference between GPS Alt change and Baro alt change
         int32_t baro_gps_offset = 0;                   // altitude difference between baro & gps

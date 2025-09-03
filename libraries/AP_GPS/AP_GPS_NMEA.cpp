@@ -1276,7 +1276,7 @@ bool AP_GPS_NMEA::_term_complete()
                         }
                     }
 
-                    gps_baro_fallback_process(now, _new_altitude, _last_pos_alt, _new_latitude, _last_pos_lat, _new_longitude, _last_pos_lng);
+                    gps_baro_fallback_process(now, _new_altitude, _new_latitude, _last_pos_lat, _new_longitude, _last_pos_lng);
                     gps_baro_fallback.last_updated_gps_at_ms = now;
 
                     // Update the final altitude values
@@ -2006,7 +2006,7 @@ bool AP_GPS_NMEA::isLeapYear(int year) {
 }
 
 // GPS - Baro Alt fallback logic processsing
-void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, int32_t prev_altitude, int32_t new_lat, int32_t prev_lat, int32_t new_lng, int32_t prev_lng) {
+void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, int32_t new_lat, int32_t prev_lat, int32_t new_lng, int32_t prev_lng) {
 
     // Reset fallback logic when it is not allowed (i.e. when landed)
     if (!gps_baro_fallback.allowed) {
@@ -2033,7 +2033,7 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
         uint32_t time_diff_ms = now - gps_baro_fallback.last_updated_gps_at_ms;
 
         if (time_diff_ms > 50) {
-            float gps_current_rate = (float)(new_altitude - prev_altitude) * 1000.0f / (float)time_diff_ms;
+            float gps_current_rate = (float)(new_altitude - gps_baro_fallback.prev_altitude) * 1000.0f / (float)time_diff_ms;
             gps_baro_fallback.detected_alt_change_rate = gps_current_rate; // for logging GPS Alt rate during fallback
 
             float baro_alpha = gps_baro_fallback.filt_alpha * 0.5f;
@@ -2106,9 +2106,9 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
             }
 
             // Calculate current offset between GPS and BARO
-            int32_t current_offset = new_altitude - gps_baro_fallback.baro_alt_cm;
             if (!gps_baro_fallback.in_fallback && 
                 (gps_baro_fallback.offset_sample_index < GPS_BARO_OFFSET_SAMPLES)) {
+                int32_t current_offset = new_altitude - gps_baro_fallback.baro_alt_cm;
                 gps_baro_fallback.offset_samples[gps_baro_fallback.offset_sample_index] = current_offset;
                 gps_baro_fallback.offset_sample_index = (gps_baro_fallback.offset_sample_index + 1) % GPS_BARO_OFFSET_SAMPLES;
 
@@ -2122,6 +2122,9 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
                     sum += gps_baro_fallback.offset_samples[i];
                 }
                 gps_baro_fallback.baro_gps_offset = sum / gps_baro_fallback.offset_sample_count;
+                gps_baro_fallback.fallback_alt = gps_baro_fallback.baro_alt_cm + gps_baro_fallback.baro_gps_offset;
+            } else if (gps_baro_fallback.in_fallback && gps_baro_fallback.offset_sample_count == 0) {
+                gps_baro_fallback.baro_gps_offset = gps_baro_fallback.prev_altitude - gps_baro_fallback.baro_alt_cm;
                 gps_baro_fallback.fallback_alt = gps_baro_fallback.baro_alt_cm + gps_baro_fallback.baro_gps_offset;
             }
 
@@ -2257,6 +2260,7 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
         gps_baro_fallback.alt_diff = gps_baro_fallback.in_fallback ? 
                                         (new_altitude - gps_baro_fallback.fallback_alt) : 0;
     }
+    gps_baro_fallback.prev_altitude = new_altitude;
 }
 
 void AP_GPS_NMEA::set_mode(uint8_t mode, uint8_t reason, bool spray_status) {
