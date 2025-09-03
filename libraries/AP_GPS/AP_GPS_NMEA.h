@@ -172,7 +172,7 @@ private:
     uint8_t daysInMonth(uint8_t month, uint16_t year);
     bool isLeapYear(int year);
 
-    void gps_baro_fallback_process(uint32_t now, int32_t new_altitude, int32_t prev_altitude, int32_t new_latitude, int32_t prev_lat, int32_t new_longitude, int32_t prev_lng);
+    void gps_baro_fallback_process(uint32_t now, int32_t new_altitude, int32_t new_latitude, int32_t prev_lat, int32_t new_longitude, int32_t prev_lng);
     void set_mode(uint8_t mode, uint8_t reason, bool spray_status);
     float distance_m(int32_t _lat1, int32_t _lat2, int32_t _lon1, int32_t _lon2);
 
