@@ -9,6 +9,184 @@ This document includes highlights of custom changes done over and above 4.1.1 fo
 ============================================================================================================
 
 
+GA Copter 4.1.1 v18b
+------------------------------------------------------------------------------------------------------------
+Functionality:
+1. Fence polygon exclusion points increased from exiting 65 to 120. Some of the memory allocated for 
+	Rally points is used for Fence now.
+
+Controls:	
+1. EKF variance triggering a Yaw-reset currently used GSF (as GPS is considered unhealthy). But now that is
+	overridden with GPS-yaw provided EKF.IYAW (Yaw variance) is good. This yaw reset using Yaw-variance and
+	GPS-Yaw is controlled using the "GPS_YAW_PROT" parameter.
+	"GPS_YAW_PROT" : =0 disables this functionality and reverts to GSF based Yaw
+					 =1 enables this functionality
+						 Range is [0, 1]
+2. Fixed the Guided mode edge-case in Well-snubber functionality.
+3. Well snubber minor performance while Hovering and some logging improvements.
+4. If GPS Alt glitches happen, then the controller automatically switches to GUIDED mode and waits for glitch 
+	recovery. If the glitch does not recover even after waiting for "GPS_BFB_REC_WAIT" seconds then AltHold mode
+	is triggered. During this time it reverts to Barometer-based-Altitude. Towards this functionality, a set 
+	of parameters are added under this category: "GPS_BFB_"*. The whole functionality is controlled using 
+	"GPS_BFB_MODE" parameter. 
+	"GPS_BFB_MODE" : =0 disables this functionality
+					 >1 enables this functionality
+						 Range is [0, 2]
+	Note: This only works for NMEA-based GNSS modules
+
+Parameters:
+1. Added:
+	 Common: GPS_BFB_DBCE -> 3
+			 GPS_BFB_EXT_PER -> 3
+			 GPS_BFB_EXT_THR -> 100
+			 GPS_BFB_MOD_WAIT -> 1
+			 GPS_BFB_MODE -> 2
+			 GPS_BFB_PRAT_THR -> 1600
+			 GPS_BFB_RAT_THR -> 450
+			 GPS_BFB_REC_WAIT -> 10
+			 GPS_BFB_EXT_RTHR -> 500
+			 GPS_BFB_FIL_ALP -> 0.4
+			 EK3_GPS_YAW_PROT -> 1
+2. Modified: 
+	 Common: WS_ENABLE -> 1
+			 WS_PIT_EXT_H_THR -> 3100
+
+
+GA Copter 4.1.1 v18
+------------------------------------------------------------------------------------------------------------
+Functionality:
+1. Preventing unintended climbs due to glitches at the takeoff point (when within 0.5m radius) by 
+	calculating the altimeter value using EKF altitude and offset between these values before the glitch.
+2. MAVLink Heartbeat packets are now logged under HRBT to track connected devices and connected duration.
+3. After Power-on/disarm, the system displays “Ready to Arm!” notification (3 times, every 30s) once 
+	all pre-arm & arming checks pass. A 'GA_SET_PARAM' message is also broadcasted indicating this status.
+	In this 'GA_SET_PARAM' message, the param key = "READY_TO_ARM"
+										param value = '0', if it is not ready to arm
+													= '1', if it is ready to arm
+	Note: Logging checks are not done, as logging starts only after arming the system.
+4. Added arming check to verify whether minimum number of GNSS satellites requirement is met. This check
+	is controlled using the "ARMING_MIN_NSATS" parameter, which defines the minimum satellite value.
+	"ARMING_MIN_NSATS" : =0 disables this arming check
+						 Range is [0, 50]
+5. Added arming check to verify whether HDOP is less than value defined in "GPS_HDOP_GOOD" parameter.
+	This parameter determines the maximum HDOP allowed, beyond which the drone will not arm.
+	"GPS_HDOP_GOOD" : =0 disables the arming check
+					  Range is [0, 150]
+6. Fixed Watchdog-resets happening in 'GPS raw logger' thread due to file-access delays.
+7. Added handling of K827 GNSS data with its INS enabled. Towards this, added logging particular status 
+	info like dead-reckoing mode, IMU initialized/calibrated, Station-ID under 'GPKI'.
+8. Added sending GA_SET_PARAM:'IMX_TIME_UPD' message to sync the IMX7 time with ArduPilot's time.
+9. MAVFTP lists files along with their last modified date-time. 
+	Note: Actual filename remains the same, only the way it is shown while listing is changed.
+10. MAVFTP throughput improvements
+11. Other minor fixes and also modifications to bring in code uniformity.
+12. Following MAVLink messages are removed/added/modified (in the MAVLink submodule linked to GA’s MAVLink repo):
+	a. Added:    Message ID = 7019; Name = GA_SET_PARAM_EXT
+	b. Added:    Message ID = 7020; Name = GA_PARAM_EXT
+	c. Added:    Message ID = 8805; Name = FCS_LOG_DATA_TEXT	
+	d. Modified: Message ID = 7006; Name = GA_GET_PARAM_EXT
+	e. Modified: Message ID = 8801; Name = FCS_LOG_DATA_FLOAT
+	f. Modified: Message ID = 8802; Name = FCS_LOG_DATA_INT
+	g. Modified: Message ID = 8803; Name = FCS_LOG_DATA_FLAGS
+
+Controls:
+1. Revised the following motor-misalignment detection parameters to prevent false warnings:
+	a. MOT_MISALGN_YOUT = 0.21
+	b. MOT_MISALGN_YI = 0.10
+2. Added a new parameter "SUGARCANE_ENABLE" which controls the rangefinder glitch logic. That is,
+	"SUGARCANE_ENABLE" : =0 disables the functionality
+						 =1 disables the -ve glitches detection
+						 =2 disables the +ve glitches detection
+						 =3 disables both the +ve & -ve glitches detection
+						 Range is [0, 5]
+3. Added correcting for GPS position offsets as North & East corrections. This correction will automatically 
+	be made to the Lat/Long of the Auto-mission/Guided-commands. This offset info is provided by the 
+	Pilot App using 'GA_SET_PARAM_EXT' MAVLink message with "GNSS_CAL_NE_ERROR" param key. Adding these 
+	offsets only to specific flight modes can be controlled using the "WPNAV_OFFS_MODE" parameter.
+	"WPNAV_OFFS_MODE" : =0 disables adding offset corrections
+						bit0=1 enables it for AUTO mode
+						bit1=1 enables it for GUIDED mode
+						Range is [0, 2]
+4. Fixed switching to Guided mode causing reset of position-offset. Now the position offset is retained until
+	any	GUIDED command is received. This mainly fixes the bug in Well snubber functionality, caused due to the 
+	position offset reset happening in GUIDED mode.
+
+Parameters:
+1. Added:
+	 Common: SUGARCANE_ENABLE -> 0
+	 		 WPNAV_OFFS_MODE -> 0
+	 	 1i: ARMING_MIN_NSATS -> 11
+ 2i (BD992): ARMING_MIN_NSATS -> 14
+  2i (K827): ARMING_MIN_NSATS -> 25
+     V1, V2: ARMING_MIN_NSATS -> 10
+2. Modified: 
+	 Common: SYS_PARM_FWVER -> 18
+			 MOT_MISALGN_YOUT -> 0.21
+			 MOT_MISALGN_YI -> 0.10
+	 1i, 2i: AUTO_TKOFF_WAIT -> 3.5
+	 	 2i: GPS_HDOP_GOOD -> 80
+
+
+GA Copter 4.1.1 v17
+------------------------------------------------------------------------------------------------------------
+Functionality:
+1. Decoding and logging some more BD992 GSOF messages under,
+	a. GSCP: Clock information
+	b. GSCP: Position Type
+	c. GSLB: L-Band status information
+2. Decoding and logging K827 YBM data, which also contains velocity information.
+3. Fixed the velocity multiplier for K827-YBM data.
+4. Fixed GPS Failsafe on-ground, where-in if the system is on-ground in AltHold mode, it will not trigger
+	the Failsafe. Now, fixed the logic to include on-ground condition to trigger GPS Failsafe.
+5. After the Fence-Polygon breach, if the Pilot continues to fly inside the polygon-exclusion fence,
+	"Crossed Obstacle boundary!" warnings will be shown at an interval of 6.5-seconds.
+6. Added GUIDED mode as a FENCE_ACTION option.
+	It can be done by setting the parameter FENCE_ACTION = 6
+7. Improved description of "Config error" messages, for troubleshooting.
+8. Added GPS no-data timeout warning, for troubleshooting, indicating that no data is received from the 
+	GPS serial port.
+9. Added identification and logging of UBLOX GNSS module types.
+10. Added support for the new Metallic CubeOrangePlus.
+11. Revised the Motor misalignment logic (& parameter values), to prevent false warnings.
+12. Improved Log-rotation code, to accomodate for roll-over happening after 500-logs.
+	The code also retains extra logs (max. limited to 20-logs), whose count is equal to the number of 
+	mini-logs (i.e. log-size < 1MB) found within the LOG_FILES_LIM value defined.
+13. Fixed the log-listing issue happening due to the roll-over happening after 500-logs.
+14. Fixed GPS raw logs not generating due to "Internal error". 
+	It was because of filename clash with an existing file.
+15. Added log-rotation for GPS raw logs also. Retains the latest 40 logs.
+16. Reduced the delay value that is present during system-info printing/requests, on-arming.
+
+Controls:
+1. The rangefinder glitch detection threshold (a constant value in the FCS code, =2m) is causing issue with 
+	tall crops like Sugarcane/Maize. When the drone flies over the crop (about 4m tall), it is accidentally 
+	triggering the glitch logic causing severe maneuvers during post-glitch-recovery. Therefore, this constant 
+	(in the FCS code) is now converted into "RFND_GLITCH_ALT" parameter, which maybe user/crop configurable.
+	"RFND_GLITCH_ALT" : Range is [1, 10]metes.
+		Note: This functionality/parameter cannot be disabled
+
+Parameters:
+1. Added delta param file for K2i-K827 (2iK) configuration
+			 ARMING_BOOT_WAIT -> 0
+			 ARMING_CHECK_RTX -> 4
+			 GPS_BD992_MSG_EN -> 0
+			 SERIAL4_BAUD -> 115
+2. Added:
+	 Common: RFND_GLITCH_ALT -> 300
+3. Modified: 
+	 Common: LOG_FILES_LIM -> 135
+	 		 SYS_PARM_FWVER -> 17
+			 MOT_MISALGN_YOUT -> 0.2
+ V1, V2, 2i: GPS_RAW_LOGS_EN -> 1
+     V1, V2: AVOID_ENABLE -> 1
+	 		 FENCE_MARGIN -> 2
+	 1i, 2i: PSC_JERK_Z -> 2
+	 	     AVOID_ENABLE -> 3
+			 FENCE_MARGIN -> 2.5
+			 INS_ENABLE_MASK -> 1
+	     V2: INS_ENABLE_MASK -> 45
+
+
 GA Copter 4.1.1 v16
 ------------------------------------------------------------------------------------------------------------
 Functionality:
