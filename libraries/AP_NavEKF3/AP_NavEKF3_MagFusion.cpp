@@ -1543,8 +1543,7 @@ bool NavEKF3_core::EKFGSF_resetMainFilterYaw(bool emergency_reset)
         frontend->sources.getYawSource() == AP_NavEKF_Source::SourceYaw::GPS_COMPASS_FALLBACK)) {
         
         if (yaw_health_monitor.yaw_consistently_healthy) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "EKF3 IMU%u GSF reset blocked - GPS yaw healthy (%.2f)", 
-                          (unsigned)imu_index, yawTestRatio);
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "EKF3 IMU%u GSF reset blocked: ratio = %.2f", (unsigned)imu_index, yawTestRatio);
             return false;  // No reset at all
         }
     }
