@@ -12,6 +12,31 @@ This document includes highlights of custom changes done over and above 4.1.1 fo
 GA Copter 4.1.1 v18b
 ------------------------------------------------------------------------------------------------------------
 Functionality:
+1. All Pre-arm warnings are hidden until 2-minutes since Power-ON/boot-up.
+
+Controls:	
+1. GPS-Baro Alt fallback functionality improvements:
+	a. Added auto-recovery logic, which exits the Baro-fallback logic when the GPS-based-Altitude returns 
+		within a specific threshold of the current estimated altitude.
+	b. In recovery logic, filtered baro-altitude is used since raw value is very noisy.
+	c. Added GPS position glitch detection. On detection, system automatically switches to AltHold mode. 
+		Altitude data falls back to Baro-based altitude. Auto-recovery does not happen, but this Position 
+		glitch status resets after landing/disarming.
+	d. Only Failsafes that trigger Land mode is allowed when the system is in GPS-Altitude/Position failure.
+		Note: Pilot can still switch to any flight mode. Switching to RTL due to any failsafe is blocked.
+	e. All the above detection and recovery thresholds are controlled using parameter.
+
+Parameters:
+1. Modified: 
+	 Common: GPS_BFB_EXT_THR -> 150
+			 GPS_BFB_EXT_RTHR -> 700
+			 GPS_BFB_FIL_ALP -> 0.3
+			 GPS_BFB_RAT_THR -> 500
+
+
+GA Copter 4.1.1 v18a
+------------------------------------------------------------------------------------------------------------
+Functionality:
 1. Fence polygon exclusion points increased from exiting 65 to 120. Some of the memory allocated for 
 	Rally points is used for Fence now.
 
@@ -24,7 +49,7 @@ Controls:
 						 Range is [0, 1]
 2. Fixed the Guided mode edge-case in Well-snubber functionality.
 3. Well snubber minor performance while Hovering and some logging improvements.
-4. If GPS Alt glitches happen, then the controller automatically switches to GUIDED mode and waits for glitch 
+4. If GPS Alt glitches happen, then the controller automatically switches to Guided mode and waits for glitch 
 	recovery. If the glitch does not recover even after waiting for "GPS_BFB_REC_WAIT" seconds then AltHold mode
 	is triggered. During this time it reverts to Barometer-based-Altitude. Towards this functionality, a set 
 	of parameters are added under this category: "GPS_BFB_"*. The whole functionality is controlled using 
@@ -78,7 +103,7 @@ Functionality:
 8. Added sending GA_SET_PARAM:'IMX_TIME_UPD' message to sync the IMX7 time with ArduPilot's time.
 9. MAVFTP lists files along with their last modified date-time. 
 	Note: Actual filename remains the same, only the way it is shown while listing is changed.
-10. MAVFTP throughput improvements
+10. MAVFTP throughput improvements (~15% during direct-serial communication)
 11. Other minor fixes and also modifications to bring in code uniformity.
 12. Following MAVLink messages are removed/added/modified (in the MAVLink submodule linked to GA’s MAVLink repo):
 	a. Added:    Message ID = 7019; Name = GA_SET_PARAM_EXT
