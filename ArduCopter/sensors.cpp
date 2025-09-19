@@ -163,6 +163,7 @@ void Copter::read_rangefinder(void)
                 break;
         }
 
+        int16_t alt_cm_for_gcs = rf_state.alt_cm;
         // Well solution works in all modes if well_snubber_enable=1, and works only in AUTO mode if well_snubber_enable=2
         process_well_snubber = (well_snubber_enable == 1) || ((well_snubber_enable == 2) && autonomous_mode);
         if (process_rfnd_down && process_well_snubber) {
@@ -211,6 +212,7 @@ void Copter::read_rangefinder(void)
                 del_alt_delrf_delekf_before_glitch = rf_state.alt_cm_glitch_protected - delta.alt;
             }
             was_in_glitch_state = in_glitch_state;
+            alt_cm_for_gcs = rf_state.alt_cm_glitch_protected;
         }
 
         if (abs(rf_state.glitch_count) != 0) {
@@ -231,6 +233,7 @@ void Copter::read_rangefinder(void)
             } else {
                 rf_state.alt_cm_glitch_protected = rf_state.alt_cm;
             }
+            alt_cm_for_gcs = rf_state.alt_cm_glitch_protected;
             rf_state.glitch_cleared_ms = AP_HAL::millis();
         }
 
@@ -258,9 +261,10 @@ void Copter::read_rangefinder(void)
             } else {
                 rf_state.alt_cm_filt.apply(rf_state.alt_cm, 0.05f);
             }
+            alt_cm_for_gcs = rf_state.alt_cm_glitch_protected;
             rf_state.last_healthy_ms = now;
         }
-        rangefinder.set_distance_glitch_prot_cm_orient(rf_orient, (uint16_t)rf_state.alt_cm_glitch_protected);
+        rangefinder.set_distance_glitch_prot_cm_orient(rf_orient, (uint16_t)alt_cm_for_gcs);
 
         // send downward facing lidar altitude and health to the libraries that require it
         if (rf_orient == ROTATION_PITCH_270) {
