@@ -163,54 +163,63 @@ void Copter::read_rangefinder(void)
                 break;
         }
 
-        // Well solution works in all modes if well_snubber_enable=1, and works only in AUTO mode if well_snubber_enable=2
-        process_well_snubber = (well_snubber_enable == 1) || ((well_snubber_enable == 2) && autonomous_mode);
-        if (process_rfnd_down && process_well_snubber) {
-            well_snubber(inertial_nav.get_position(), inertial_nav.get_altitude(), rf_state.alt_cm); // rf_state.alt_cm is modified by this function
+        int16_t alt_cm_for_gcs = rf_state.alt_cm;
+        // glitch handling.  rangefinder readings more than rangefinder_glitch_alt_cm from the last good reading
+        // are considered a glitch and glitch_count becomes non-zero
+        // glitches clear after rangefinder_glitch_num_samples samples in a row.
+        // glitch_cleared_ms is set so surface tracking (or other consumers) can trigger a target reset
+        bool in_glitch_state = false;
+        const uint16_t rangefinder_glitch_alt_cm = MIN(1000, MAX(100, abs(copter.g2.rfnd_glitch_max_alt_cm)));
+        const bool sugarcane_function_enable = copter.g2.sugarcane_enable > 0;
+        bool pos_glitch_enabled = true; // +ve glitch detection is enabled
+        bool neg_glitch_enabled = true; // -ve glitch detection is enabled
+        if (sugarcane_function_enable) {
+            switch ((uint8_t)copter.g2.sugarcane_enable) {
+                case 1:
+                    pos_glitch_enabled = true;
+                    neg_glitch_enabled = false;
+                    break;
+                case 2:
+                    pos_glitch_enabled = false;
+                    neg_glitch_enabled = true;
+                    break;
+                case 3:
+                    pos_glitch_enabled = false;
+                    neg_glitch_enabled = false;
+                    break;
+            }
+        }
+        const int32_t glitch_cm = rf_state.alt_cm - rf_state.alt_cm_glitch_protected;
+        if ((glitch_cm >= rangefinder_glitch_alt_cm) && pos_glitch_enabled) {
+            rf_state.glitch_count = MAX(rf_state.glitch_count+1, 1);
+            in_glitch_state = true;
+        } else if ((glitch_cm <= -rangefinder_glitch_alt_cm) && neg_glitch_enabled) {
+            rf_state.glitch_count = MIN(rf_state.glitch_count-1, -1);
+            in_glitch_state = true;
+        } else {
             rf_state.glitch_count = 0;
             rf_state.alt_cm_glitch_protected = rf_state.alt_cm;
-        } else {
-            // glitch handling.  rangefinder readings more than rangefinder_glitch_alt_cm from the last good reading
-            // are considered a glitch and glitch_count becomes non-zero
-            // glitches clear after rangefinder_glitch_num_samples samples in a row.
-            // glitch_cleared_ms is set so surface tracking (or other consumers) can trigger a target reset
-            bool in_glitch_state = false;
-            const uint16_t rangefinder_glitch_alt_cm = MIN(1000, MAX(100, abs(copter.g2.rfnd_glitch_max_alt_cm)));
-            const bool sugarcane_function_enable = copter.g2.sugarcane_enable > 0;
-            bool pos_glitch_enabled = true; // +ve glitch detection is enabled
-            bool neg_glitch_enabled = true; // -ve glitch detection is enabled
-            if (sugarcane_function_enable) {
-                switch ((uint8_t)copter.g2.sugarcane_enable) {
-                    case 1:
-                        pos_glitch_enabled = true;
-                        neg_glitch_enabled = false;
-                        break;
-                    case 2:
-                        pos_glitch_enabled = false;
-                        neg_glitch_enabled = true;
-                        break;
-                    case 3:
-                        pos_glitch_enabled = false;
-                        neg_glitch_enabled = false;
-                        break;
-                }
-            }
-            const int32_t glitch_cm = rf_state.alt_cm - rf_state.alt_cm_glitch_protected;
-            if ((glitch_cm >= rangefinder_glitch_alt_cm) && pos_glitch_enabled) {
-                rf_state.glitch_count = MAX(rf_state.glitch_count+1, 1);
-                in_glitch_state = true;
-            } else if ((glitch_cm <= -rangefinder_glitch_alt_cm) && neg_glitch_enabled) {
-                rf_state.glitch_count = MIN(rf_state.glitch_count-1, -1);
-                in_glitch_state = true;
-            } else {
-                rf_state.glitch_count = 0;
-                rf_state.alt_cm_glitch_protected = rf_state.alt_cm;
-            }
+        }
 
+        if (process_rfnd_down) {
             if (!was_in_glitch_state && in_glitch_state) {
                 del_alt_delrf_delekf_before_glitch = rf_state.alt_cm_glitch_protected - delta.alt;
             }
             was_in_glitch_state = in_glitch_state;
+        }
+        alt_cm_for_gcs = rf_state.alt_cm_glitch_protected;
+
+        // Well solution works in all modes if well_snubber_enable=1, and works only in AUTO mode if well_snubber_enable=2
+        process_well_snubber = (well_snubber_enable == 1) || ((well_snubber_enable == 2) && autonomous_mode);
+        if (process_rfnd_down && process_well_snubber) {
+            int16_t orig_alt_cm = rf_state.alt_cm;
+            well_snubber(inertial_nav.get_position(), inertial_nav.get_altitude(), rf_state.alt_cm); // rf_state.alt_cm is modified by this function
+            if (!do_rfnd_glitch_rejection_tkoff) {
+                rf_state.glitch_count = 0;
+                rf_state.alt_cm_glitch_protected = rf_state.alt_cm;
+            } else {
+                rf_state.alt_cm = orig_alt_cm;
+            }
         }
 
         if (abs(rf_state.glitch_count) != 0) {
@@ -231,6 +240,7 @@ void Copter::read_rangefinder(void)
             } else {
                 rf_state.alt_cm_glitch_protected = rf_state.alt_cm;
             }
+            alt_cm_for_gcs = rf_state.alt_cm_glitch_protected;
             rf_state.glitch_cleared_ms = AP_HAL::millis();
         }
 
@@ -258,9 +268,10 @@ void Copter::read_rangefinder(void)
             } else {
                 rf_state.alt_cm_filt.apply(rf_state.alt_cm, 0.05f);
             }
+            alt_cm_for_gcs = rf_state.alt_cm_glitch_protected;
             rf_state.last_healthy_ms = now;
         }
-        rangefinder.set_distance_glitch_prot_cm_orient(rf_orient, (uint16_t)rf_state.alt_cm_glitch_protected);
+        rangefinder.set_distance_glitch_prot_cm_orient(rf_orient, (uint16_t)alt_cm_for_gcs);
 
         // send downward facing lidar altitude and health to the libraries that require it
         if (rf_orient == ROTATION_PITCH_270) {

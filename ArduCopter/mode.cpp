@@ -600,7 +600,7 @@ void Mode::land_run_vertical_control(bool pause_descent)
         if (terrain_undul_var >= 0) {
             if (land_status_txt_en[0]) {
                 if (copter.well_detected) {
-                    GCS_SEND_TEXT(MAV_SEVERITY_WARNING,"Warning: Triggering land over Well");
+                    // GCS_SEND_TEXT(MAV_SEVERITY_WARNING,"Warning: Triggering land over Well");
                 }
                 GCS_SEND_TEXT(MAV_SEVERITY_INFO,"Landing (using rangefinder)");
                 land_status_txt_en[0] = false;
