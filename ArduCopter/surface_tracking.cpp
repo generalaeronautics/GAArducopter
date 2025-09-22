@@ -105,14 +105,15 @@ void Copter::SurfaceTracking::log_surface_tracking()
     // log surface tracking related info
     if (copter.rangefinder_state.enabled && copter.rangefinder.has_orientation(ROTATION_PITCH_270)) {
             RangeFinderState &rf_state = copter.rangefinder_state;
-            AP::logger().Write( "SURF", "TimeUS, Type, Hlt, Gli, SAltFilt, ETerr, valT, Pzo, Vzo, Azo",
-                "s---mmsmno",
+            RangeFinderState &rf_tmp_state = copter.rangefinder_tmp_state;
+            AP::logger().Write( "SURF", "TimeUS, Hlt, Gli, SAltG, SAltFilt, ETerr, valT, Pzo, Vzo, Azo",
+                "s--mmmsmno",
                 "F-----C---",
-                "QBBbffIfff",
+                "QBbfffIfff",
                 AP_HAL::micros64(),
-                (uint8_t)surface,
                 (uint8_t)rf_state.alt_healthy,
-                rf_state.glitch_count,
+                rf_tmp_state.glitch_count,
+                (rf_tmp_state.alt_cm_glitch_protected * 0.01f),
                 (rf_state.alt_cm_filt.get() * 0.01f),
                 (copter.flightmode->get_alt_above_ground_cm_from_alt_type(2) * 0.01f),
                 copter.last_valid_rfnd_meas_ms,
@@ -139,7 +140,7 @@ void Copter::SurfaceTracking::log_surface_tracking()
                     "F---------",
                     "QBffffffff",
                     AP_HAL::micros64(),
-                    uint8_t(copter.enable_well_detect) + (is_zero(copter.add_alt_offset) ? 2 : 0),
+                    uint8_t(copter.enable_well_detect) + (is_zero(copter.add_alt_offset) ? 0 : 2),
                     copter.actual_salt * 0.01f,
                     uint8_t(copter.well_detected) * (copter.well_terr * 0.01f),
                     uint8_t(copter.l_step_detected) * (copter.l_step_terr * 0.01f),  
