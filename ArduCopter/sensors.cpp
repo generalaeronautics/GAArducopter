@@ -212,14 +212,15 @@ void Copter::read_rangefinder(void)
                 break;
         }
 
+        rf_state.glitch_count = rf_tmp_state.glitch_count;
+        rf_state.alt_cm_glitch_protected = rf_tmp_state.alt_cm_glitch_protected;
+
         // Well solution works in all modes if well_snubber_enable=1, and works only in AUTO mode if well_snubber_enable=2
         process_well_snubber = (well_snubber_enable == 1) || ((well_snubber_enable == 2) && autonomous_mode);
         if (process_rfnd_down && process_well_snubber) {
             well_snubber(inertial_nav.get_position(), inertial_nav.get_altitude(), rf_state.alt_cm); // rf_state.alt_cm is modified by this function
             if (do_rfnd_glitch_rejection_tkoff) {
                 rf_state.alt_cm = rf_tmp_state.alt_cm;
-                rf_state.glitch_count = rf_tmp_state.glitch_count;
-                rf_state.alt_cm_glitch_protected = rf_tmp_state.alt_cm_glitch_protected;
             } else {
                 // rf_state.alt_cm is updated by well_snubber()
                 rf_state.glitch_count = 0;
