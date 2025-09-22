@@ -9,6 +9,30 @@ This document includes highlights of custom changes done over and above 4.1.1 fo
 ============================================================================================================
 
 
+GA Copter 4.1.1 v18c
+------------------------------------------------------------------------------------------------------------
+Functionality:
+1. "RC3 not neutral" pre-arm warning is renamed as "RC3 not zero"
+2. Altimeter glitch handling is done irrespective of whether Well-snubber logic is enabled or not. 
+	Well-snubber processed data is used throughout the flight except for the takeoff-phase.
+3. Modified the altimeter data sent using RANGEFINDER MAVLink message (ID=173). The data sent is the Altimeter 
+	reading which is glitch handled but not well-snubber processed. This is to avoid well-snubber corrections 
+	done for controller-action to not get reflected in the GCS/CC data and thus, reflects the actual AGL data. 
+
+Parameters:
+1. Added delta param file for KV2-K827 (V2K) configuration
+			 ARMING_BOOT_WAIT -> 0
+			 ARMING_CHECK_RTX -> 4
+			 GPS_BD992_MSG_EN -> 0
+			 ARMING_MIN_NSATS -> 25
+			 SERIAL4_BAUD -> 460
+2. Modified: 
+	 Common: WS_PIT_DET_SLOPE -> 10
+	 1i, 2i: LAND_ALT_LOW -> 300
+			 LAND_SPEED -> 20
+ V2, 1i, 2i: RFND_GLITCH_TIME -> 3.0
+
+
 GA Copter 4.1.1 v18b
 ------------------------------------------------------------------------------------------------------------
 Functionality:
