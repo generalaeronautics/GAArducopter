@@ -473,6 +473,7 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
                             well_pos = ws_ref.pos;
                             well_terr = prev_actual_terr;
                             if (l_step_detected) {
+                                well_terr = l_step_terr;
                                 l_step_detected = false;
                             }
                             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well detected");
