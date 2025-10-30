@@ -46,10 +46,12 @@ definitions:
           - python3 ./waf configure --board CubeOrangePlus
           - python3 ./waf copter
           - echo " >> Creating parameter files from version-generic parameters list"
-          - cat ArduCopter/param_generic.param ArduCopter/param_file_KrishakV1.param > Ardupilot_$RELEASE_NAME/Parameters/${PARAM_FNAME}_KAS.param
-          - cat ArduCopter/param_generic.param ArduCopter/param_file_KrishakV2.param > Ardupilot_$RELEASE_NAME/Parameters/${PARAM_FNAME}_KEN.param
-          - cat ArduCopter/param_generic.param ArduCopter/param_file_Krishak1i.param > Ardupilot_$RELEASE_NAME/Parameters/${PARAM_FNAME}_K1i.param
-          - cat ArduCopter/param_generic.param ArduCopter/param_file_Krishak2i.param > Ardupilot_$RELEASE_NAME/Parameters/${PARAM_FNAME}_K2i.param
+          - python3 create_output_params.py
+          - mv ArduCopter/param_out/KV1.param Ardupilot_$RELEASE_NAME/Parameters/${PARAM_FNAME}_KAS.param
+          - mv ArduCopter/param_out/KV2.param Ardupilot_$RELEASE_NAME/Parameters/${PARAM_FNAME}_KEN.param
+          - mv ArduCopter/param_out/K1i.param Ardupilot_$RELEASE_NAME/Parameters/${PARAM_FNAME}_K1i.param
+          - mv ArduCopter/param_out/K2i.param Ardupilot_$RELEASE_NAME/Parameters/${PARAM_FNAME}_K2i_BD992.param
+          - mv ArduCopter/param_out/K2i_K827.param Ardupilot_$RELEASE_NAME/Parameters/${PARAM_FNAME}_K2i_K827.param
           - mv ArduCopter/*.param Ardupilot_$RELEASE_NAME/Archived/System_specific_params/
           - cp -R build/CubeOrange/bin/* Ardupilot_$RELEASE_NAME/Archived/CubeOrange
           - cp -R build/CubeOrangePlus/bin/* Ardupilot_$RELEASE_NAME/Archived/CubeOrangePlus
@@ -72,6 +74,8 @@ definitions:
           - mv Ardupilot_$RELEASE_NAME.zip arti
           - cp arti/Ardupilot_$RELEASE_NAME/*.apj arti/S3_release/firmwares/
           - cp arti/Ardupilot_$RELEASE_NAME/Parameters/*.param arti/S3_release/parameters/
+          - echo " >> Renaming CubeOrangePlus as CubePlus only for S3 release"
+          - mv arti/S3_release/firmwares/${FILE_NAME}_CubeOrangePlus.apj arti/S3_release/firmwares/${FILE_NAME}_CubePlus.apj
         artifacts:
             - arti/**
     - step: &UploadBuildToBitbucketDownloads

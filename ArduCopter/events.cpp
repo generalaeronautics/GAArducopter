@@ -599,7 +599,13 @@ bool Copter::should_disarm_on_failsafe() {
 }
 
 
-void Copter::do_failsafe_action(Failsafe_Action action, ModeReason reason){
+void Copter::do_failsafe_action(Failsafe_Action action, ModeReason reason) {
+
+    // If in GPS fallback failsafe (AltHold mode) & Failsafe action required is not Land mode then do nothing
+    if (copter.gps.gps_fallback_failsafe_triggered() && (action != Failsafe_Action_Land)) {
+        gcs().send_text(MAV_SEVERITY_WARNING, "RTL blocked - in GPS Emergency mode");
+        return;
+    }
 
     // Execute the specified desired_action
     switch (action) {

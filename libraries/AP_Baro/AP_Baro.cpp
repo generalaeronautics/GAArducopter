@@ -916,6 +916,16 @@ void AP_Baro::update(void)
 #endif
 }
 
+// Get the processed barometer altitude in cm
+int32_t AP_Baro::get_processed_baro_alt(uint8_t i) {
+    if (i < _num_sensors) {
+        if (sensors[i].healthy) {
+            return (int32_t)(baro_data[i].altitude * 100);
+        }
+    }
+    return 0;
+}
+
 /*
   call accumulate on all drivers
  */

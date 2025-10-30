@@ -455,17 +455,32 @@ void Copter::update_batt_compass(void)
         copter.ahrs.get_relative_position_D_home(posD);
         if ((-posD > 3.0f) || (now - on_land_time_ms > 10000) || latch_it) {
             latch_it = true;
-            copter.gps.setup_nmea_gps_timeout(true, true && enable_gps_warnings);
+            copter.gps.setup_nmea_gps_timeout(true, true && enable_gps_warnings, true);
         } else {
-            copter.gps.setup_nmea_gps_timeout(false, true && enable_gps_warnings);
+            copter.gps.setup_nmea_gps_timeout(false, true && enable_gps_warnings, false);
         }
     } else {
         on_land_time_ms = now;
         latch_it = false;
-        copter.gps.setup_nmea_gps_timeout(true, false);
+        copter.gps.setup_nmea_gps_timeout(true, false, false);
     }
 
     copter.barometer.rfnd_alt = copter.surface_tracking.get_valid_rangefinder_alt();
+
+    // GPS Baro fallback
+    copter.gps.update_baro_for_fallback((int32_t)(AP::baro().get_altitude(0)*100));
+    uint8_t mode;
+    uint8_t reason;
+    static bool spray_status;
+    static uint8_t sent_countdown = 0;
+    if (copter.gps.set_mode(mode, reason, spray_status)) {
+        set_mode((Mode::Number)mode, (ModeReason)reason);
+        sent_countdown = 3;
+    }
+    if (sent_countdown > 0) {
+        gcs().instruct_that("SPRAY_STATUS_VAL", spray_status ? "1" : "0");
+        sent_countdown --;
+    }
 }
 
 // Full rate logging of attitude, rate and pid loops
@@ -859,14 +874,14 @@ void Copter::toggle_gain_reduc()
 void Copter::one_hz_check()
 {
     if (copter.mode_auto.mission.notify_flight_plan_received > 0) {
-        gcs().notify_that((char*)"FLIGHT_PLAN", (char*)"RECEIVED");
+        gcs().notify_that("FLIGHT_PLAN", "RECEIVED");
         copter.mode_auto.mission.notify_flight_plan_received--;
     }
 
     if (copter.misalign_notify_all > 0) {
         char misalgn_cat[10];
         snprintf(misalgn_cat, sizeof(misalgn_cat), "%u", copter.misalign_category);
-        gcs().notify_that((char*)"MOTOR_MISALIGNED", misalgn_cat);
+        gcs().notify_that("MOTOR_MISALIGNED", misalgn_cat);
         copter.misalign_notify_all--;
     }
 
@@ -922,7 +937,7 @@ void Copter::one_hz_check()
     }
     ws_pit_slope_threshold = (uint16_t)g2.pit_threshold;
 
-    check_val = constrain_int16(g2.pit_hexit_threshold.get(), 100, 5000); // well-snubber pit horizontal-exit threshold
+    check_val = constrain_int16(g2.pit_hexit_threshold.get(), 100, 50000); // well-snubber pit horizontal-exit threshold
     if (check_val != (int16_t)g2.pit_hexit_threshold.get()) {
         // setting the parameter back within contraints if greater than the range defined
         g2.pit_hexit_threshold.set_and_notify(check_val);

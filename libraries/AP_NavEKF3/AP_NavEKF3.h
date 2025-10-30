@@ -436,6 +436,7 @@ private:
     AP_Int8 _primary_core;          // initial core number
 
     AP_Int8 _ga_debug ; //GA debugger for EKF params
+    AP_Int8 _gps_yaw_protection; // parameter to prevent GSF based yaw reset when GPS yaw is healthy
 
 // Possible values for _flowUse
 #define FLOW_USE_NONE    0
