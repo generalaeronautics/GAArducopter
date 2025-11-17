@@ -667,6 +667,8 @@ AP_Int16 rfnd_glitch_max_alt_cm;
 // Crop_type
 AP_Int8 sugarcane_enable;
 
+AP_Int16 angle_max_althold;   // cdeg; 0 => inherit ANGLE_MAX
+
 // Well snubber functionality parameters
 AP_Int8 ws_enable;
 AP_Int16 pit_threshold;;

@@ -31,9 +31,17 @@ void ModeAltHold::run()
     // apply SIMPLE mode transform to pilot inputs
     update_simple_mode();
 
-    // get pilot desired lean angles
+    // choose AltHold-specific lean limit if set, else fallback
+    const int16_t angle_max_cdeg =
+        (copter.g2.angle_max_althold.get() > 0) ? copter.g2.angle_max_althold.get() : copter.aparm.angle_max;
+
+    // get pilot desired lean angles (use angle_max_cdeg)
     float target_roll, target_pitch;
-    get_pilot_desired_lean_angles(target_roll, target_pitch, copter.aparm.angle_max, attitude_control->get_althold_lean_angle_max());
+    gcs().send_text(MAV_SEVERITY_INFO,
+                        "AltHold: angle_max used=%d ",
+                        (int)angle_max_cdeg);
+
+    get_pilot_desired_lean_angles(target_roll, target_pitch, angle_max_cdeg, attitude_control->get_althold_lean_angle_max());
 
     // get pilot's desired yaw rate
     float target_yaw_rate = get_pilot_desired_yaw_rate(channel_yaw->get_control_in());
