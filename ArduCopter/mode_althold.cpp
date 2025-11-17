@@ -37,10 +37,6 @@ void ModeAltHold::run()
 
     // get pilot desired lean angles (use angle_max_cdeg)
     float target_roll, target_pitch;
-    gcs().send_text(MAV_SEVERITY_INFO,
-                        "AltHold: angle_max used=%d ",
-                        (int)angle_max_cdeg);
-
     get_pilot_desired_lean_angles(target_roll, target_pitch, angle_max_cdeg, attitude_control->get_althold_lean_angle_max());
 
     // get pilot's desired yaw rate
@@ -89,7 +85,7 @@ void ModeAltHold::run()
 
 #if AC_AVOID_ENABLED == ENABLED
         // apply avoidance
-        copter.avoid.adjust_roll_pitch(target_roll, target_pitch, copter.aparm.angle_max);
+        copter.avoid.adjust_roll_pitch(target_roll, target_pitch, angle_max_cdeg);
 #endif
 
         // get avoidance adjusted climb rate
