@@ -31,13 +31,34 @@ void ModeAltHold::run()
     // apply SIMPLE mode transform to pilot inputs
     update_simple_mode();
 
-    // choose AltHold-specific lean limit if set, else fallback
-    const int16_t angle_max_cdeg =
-        (copter.g2.angle_max_althold.get() > 0) ? copter.g2.angle_max_althold.get() : copter.aparm.angle_max;
+    // ---- angle handling with normalization ----
 
-    // get pilot desired lean angles (use angle_max_cdeg)
+    // global max lean angle
+    const int16_t global_angle_max_cdeg = copter.aparm.angle_max;
+
+    // AltHold-specific lean limit if set, else fallback to global
+    const int16_t althold_angle_max_cdeg =
+        (copter.g2.angle_max_althold.get() > 0) ?
+            copter.g2.angle_max_althold.get() :
+            global_angle_max_cdeg;
+
+    // get pilot desired lean angles using the global max
     float target_roll, target_pitch;
-    get_pilot_desired_lean_angles(target_roll, target_pitch, angle_max_cdeg, attitude_control->get_althold_lean_angle_max());
+    get_pilot_desired_lean_angles(
+        target_roll,
+        target_pitch,
+        global_angle_max_cdeg,
+        attitude_control->get_althold_lean_angle_max()
+    );
+
+    // min-max normalize from [-global, +global] to [-althold, +althold]
+    if ((althold_angle_max_cdeg > 0) &&
+        (althold_angle_max_cdeg < global_angle_max_cdeg)) {
+
+        const float scale = (float)althold_angle_max_cdeg / (float)global_angle_max_cdeg;
+        target_roll  *= scale;
+        target_pitch *= scale;
+    }
 
     // get pilot's desired yaw rate
     float target_yaw_rate = get_pilot_desired_yaw_rate(channel_yaw->get_control_in());
@@ -85,7 +106,7 @@ void ModeAltHold::run()
 
 #if AC_AVOID_ENABLED == ENABLED
         // apply avoidance
-        copter.avoid.adjust_roll_pitch(target_roll, target_pitch, angle_max_cdeg);
+        copter.avoid.adjust_roll_pitch(target_roll, target_pitch, althold_angle_max_cdeg);
 #endif
 
         // get avoidance adjusted climb rate
