@@ -3783,6 +3783,14 @@ void GCS_MAVLINK::handle_ga_set_param(const mavlink_message_t &msg)
         if ((packet_ext.target_system == mavlink_system.sysid && packet_ext.target_component == mavlink_system.compid) ||
             (packet_ext.target_system == BROADCAST_SYS_ID  && packet_ext.target_component == BROADCAST_COMP_ID)) {
 
+            char *set_value;
+            if (asprintf(&set_value, "%s", packet_ext.param_aux_id1) == -1) {
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GA_SET_PARAM_EXT (%u, %u) : %s failed", msg.sysid, msg.compid, packet_ext.param_id);
+                return;
+            } else {
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GA_SET_PARAM_EXT (%u, %u) : %s", msg.sysid, msg.compid, packet_ext.param_id);
+            }
+
             if (strcmp(packet_ext.param_id, "GNSS_CAL_NE_ERROR") == 0) {
                 // store the offset values
                 gcs()._gps_offset_info.gps_offset_north = atoi(packet_ext.param_aux_id1);
