@@ -75,6 +75,7 @@ void AP_RangeFinder_Backend_Serial::update(void)
         if ((tnow - state.last_reading_ms) >= 10000 && (tnow - last_notified_time) >= 300000 && 
             (hal.util->get_soft_armed() && (tnow - hal.util->get_last_armed_change()) > 30000)) {
             gcs().send_text(MAV_SEVERITY_WARNING, "RangeFinder: timeout %u sec", (uint16_t)((tnow - state.last_reading_ms)/1000));
+            gcs().send_error_code("0x1205", "RangeFinder: timeout %u sec", (uint16_t)((tnow - state.last_reading_ms)/1000));
             last_notified_time = tnow;
         }
     }

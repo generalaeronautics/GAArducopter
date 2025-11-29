@@ -5813,3 +5813,56 @@ GCS &gcs()
 {
     return *GCS::get_singleton();
 }
+
+void GCS::send_error_code(const char *error_code, const char *fmt, ...)
+{
+    char msg[256];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(msg, sizeof(msg), fmt, ap);
+    va_end(ap);
+
+    uint8_t mask = statustext_send_channel_mask();
+    if (!update_send_has_been_called) {
+        mask = (1<<_num_gcs)-1;
+    }
+    for (uint8_t i=0; i<num_gcs(); i++) {
+        if ((mask & (1U<<i)) && _chan[i] != nullptr) {
+            _chan[i]->send_error_code(error_code, msg);
+        }
+    }
+}
+
+void GCS_MAVLINK::send_error_code(const char *error_code, const char *error_msg)
+{
+    if (!HAVE_PAYLOAD_SPACE(chan, GA_SET_PARAM_EXT)) {
+        return;
+    }
+
+    char timestamp_str[50];
+    uint64_t utc_usec;
+    if (AP::rtc().get_utc_usec(utc_usec)) {
+        snprintf(timestamp_str, sizeof(timestamp_str), "%llu", (unsigned long long)utc_usec);
+    } else {
+        snprintf(timestamp_str, sizeof(timestamp_str), "%lu", (unsigned long)AP_HAL::millis());
+    }
+
+    char param_id[50] {};
+    strncpy(param_id, "ERROR_CODE", sizeof(param_id)-1);
+
+    char error_code_buf[50] {};
+    strncpy(error_code_buf, error_code, sizeof(error_code_buf)-1);
+
+    char error_msg_buf[50] {};
+    strncpy(error_msg_buf, error_msg, sizeof(error_msg_buf)-1);
+
+    mavlink_msg_ga_set_param_ext_send(
+        chan,
+        0, // target_system (broadcast)
+        0, // target_component (broadcast)
+        param_id, // param_id
+        timestamp_str, // param_aux_id1
+        error_code_buf, // param_aux_id2
+        error_msg_buf // param_aux_id3
+    );
+}

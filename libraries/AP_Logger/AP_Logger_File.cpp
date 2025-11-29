@@ -145,9 +145,13 @@ void AP_Logger_File::periodic_1Hz()
 
     if (!io_thread_alive()) {
         if (io_thread_warning_decimation_counter == 0 && _initialised) {
-            // we don't print this error unless we did initialise. When _initialised is set to true
-            // we register the IO timer callback
-            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: stuck thread (%s) %0.1fs", last_io_operation, ((float)(AP_HAL::millis() - _io_timer_heartbeat))/1000.0f);
+            // log IO thread health
+            static uint32_t last_io_health_log_ms = 0;
+            if (AP_HAL::millis() - last_io_health_log_ms > 5000) {
+                gcs().send_text(MAV_SEVERITY_CRITICAL, "Logger: stuck thread (%s) %0.1fs", last_io_operation, (AP_HAL::millis() - _io_timer_heartbeat)/1000.0f);
+                gcs().send_error_code("0x3E00", "Logger: stuck thread (%s) %0.1fs", last_io_operation, (AP_HAL::millis() - _io_timer_heartbeat)/1000.0f);
+                last_io_health_log_ms = AP_HAL::millis();
+            }
         }
         if (io_thread_warning_decimation_counter++ > 30) {
             io_thread_warning_decimation_counter = 0;
@@ -158,7 +162,12 @@ void AP_Logger_File::periodic_1Hz()
         not_writing_warning_counter++;
         if (not_writing_warning_counter % 15 == 0) {
             // notify every 15 seconds, if file write did not happen for the past 10 seconds
-            GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: data not getting logged");
+            static uint32_t last_notified_ms = 0;
+            if ((AP_HAL::millis() - last_notified_ms) >= 5000) {
+                gcs().send_text(MAV_SEVERITY_CRITICAL, "Logger: data not getting logged");
+                gcs().send_error_code("0x3E01", "Logger: data not getting logged");
+                last_notified_ms = AP_HAL::millis();
+            }
         }
     }
 }
@@ -1480,6 +1489,7 @@ bool AP_Logger_File::io_thread_alive() const
     if (!hal.scheduler->is_system_initialized()) {
         // the system has long pauses during initialisation, assume still OK
         GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Scheduler: Not initialised");
+        gcs().send_error_code("0x3001", "Scheduler: Not initialised");
         return true;
     }
     // if the io thread hasn't had a heartbeat in a while then it is
@@ -1536,6 +1546,7 @@ bool AP_Logger_File::logging_failed() const
     if (!_initialised) {
         if (++counter[0] > counter_limit) {
             GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: not initialised %s", last_io_operation);
+            gcs().send_error_code("0x3002", "Logger: not initialised %s", last_io_operation);
         }
         return true;
     }
@@ -1543,6 +1554,7 @@ bool AP_Logger_File::logging_failed() const
     if (recent_open_error()) {
         if (++counter[1] > counter_limit) {
             GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: open error %s", last_io_operation);
+            gcs().send_error_code("0x3E02", "Logger: open error %s", last_io_operation);
         }
         return true;
     }
@@ -1552,9 +1564,11 @@ bool AP_Logger_File::logging_failed() const
         if ((tnow_ms - _io_timer_heartbeat) >= 20000) {
             // Print IO thread is dead only after 20 seconds of inactivity
             GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: IO thread dead %s", last_io_operation);
+            gcs().send_error_code("0x3E03", "Logger: IO thread dead %s", last_io_operation);
         }
         if (++counter[2] > counter_limit) {
             GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: IO thread dead (%u) %s", (uint8_t)((tnow_ms - _io_timer_heartbeat)/1000), last_io_operation);
+            gcs().send_error_code("0x3E04", "Logger: IO thread dead (%u) %s", (uint8_t)((tnow_ms - _io_timer_heartbeat)/1000), last_io_operation);
         }
         return true;
     }
@@ -1562,6 +1576,7 @@ bool AP_Logger_File::logging_failed() const
     if (_last_write_failed) {
         if (++counter[3] > counter_limit) {
             GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "Logger: write failed %s", last_io_operation);
+            gcs().send_error_code("0x3E05", "Logger: write failed %s", last_io_operation);
         }
         return true;
     }

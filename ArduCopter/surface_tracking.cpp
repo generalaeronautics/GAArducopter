@@ -163,6 +163,7 @@ void Copter::SurfaceTracking::set_surface(Surface new_surface)
     // check we have a range finder in the correct direction
     if ((new_surface == Surface::GROUND) && !copter.rangefinder.has_orientation(ROTATION_PITCH_270)) {
         copter.gcs().send_text(MAV_SEVERITY_WARNING, "SurfaceTracking: no downward rangefinder");
+        copter.gcs().send_error_code("0x1203", "SurfaceTracking: no downward rangefinder");
         AP_Notify::events.user_mode_change_failed = 1;
         return;
     }

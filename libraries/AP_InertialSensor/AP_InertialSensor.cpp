@@ -684,6 +684,7 @@ bool AP_InertialSensor::register_gyro(uint8_t &instance, uint16_t raw_sample_rat
 {
     if (_gyro_count == INS_MAX_INSTANCES) {
         gcs().send_text(MAV_SEVERITY_WARNING, "Failed to register gyro id %u %u", unsigned(id), _gyro_count);
+        gcs().send_error_code("0x1304", "Failed to register gyro id %u %u", unsigned(id), _gyro_count);
         return false;
     } else {
         gcs().send_text(MAV_SEVERITY_WARNING, "Registered gyro id %u %u", unsigned(id), _gyro_count);
@@ -722,6 +723,7 @@ bool AP_InertialSensor::register_accel(uint8_t &instance, uint16_t raw_sample_ra
 {
     if (_accel_count == INS_MAX_INSTANCES) {
         gcs().send_text(MAV_SEVERITY_WARNING, "Failed to register accel id %u", unsigned(id));
+        gcs().send_error_code("0x1306", "Failed to register accel id %u", unsigned(id));
         return false;
     } else {
         gcs().send_text(MAV_SEVERITY_WARNING, "Registered accel id %u", unsigned(id));
@@ -813,6 +815,7 @@ bool AP_InertialSensor::set_gyro_window_size(uint16_t size) {
         for (uint8_t j = 0; j < XYZ_AXIS_COUNT; j++) {
             if (!_gyro_window[i][j].set_size(size)) {
                 gcs().send_text(MAV_SEVERITY_WARNING, "Failed to allocate window for INS");
+                gcs().send_error_code("0x1008", "Failed to allocate window for INS");
                 // clean up whatever we have currently allocated
                 for (uint8_t ii = 0; ii <= i; ii++) {
                     for (uint8_t jj = 0; jj < j; jj++) {

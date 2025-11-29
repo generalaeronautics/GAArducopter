@@ -672,6 +672,7 @@ void AP_UAVCAN_DNA_Server::handleAllocation(uint8_t driver_index, uint8_t node_i
                 }
             } else {
                 GCS_SEND_TEXT(MAV_SEVERITY_ERROR, "UC Node Alloc Failed!");
+                gcs().send_error_code("0x2007", "UC Node Alloc Failed!");
             }
         } else {
             msg.node_id = resp_node_id;

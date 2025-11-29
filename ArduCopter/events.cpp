@@ -42,32 +42,38 @@ void Copter::failsafe_radio_on_event()
     if (should_disarm_on_failsafe()) {
         // should immediately disarm when we're on the ground
         gcs().send_text(MAV_SEVERITY_WARNING, "Radio Failsafe - Disarming");
+        gcs().send_error_code("0x1509", "Radio Failsafe - Disarming");
         arming.disarm(AP_Arming::Method::RADIOFAILSAFE);
         desired_action = Failsafe_Action_None;
 
     } else if (flightmode->is_landing() && ((battery.has_failsafed() && battery.get_highest_failsafe_priority() <= FAILSAFE_LAND_PRIORITY))) {
         // Allow landing to continue when battery failsafe requires it (not a user option)
         gcs().send_text(MAV_SEVERITY_WARNING, "Radio + Battery Failsafe - Continuing Landing");
+        gcs().send_error_code("0x150A", "Radio + Battery Failsafe - Continuing Landing");
         desired_action = Failsafe_Action_Land;
 
     } else if (flightmode->is_landing() && failsafe_option(FailsafeOption::CONTINUE_IF_LANDING)) {
         // Allow landing to continue when FS_OPTIONS is set to continue landing
         gcs().send_text(MAV_SEVERITY_WARNING, "Radio Failsafe - Continuing Landing");
+        gcs().send_error_code("0x150B", "Radio Failsafe - Continuing Landing");
         desired_action = Failsafe_Action_Land;
 
     } else if (flightmode->mode_number() == Mode::Number::AUTO && failsafe_option(FailsafeOption::RC_CONTINUE_IF_AUTO)) {
         // Allow mission to continue when FS_OPTIONS is set to continue mission
-        gcs().send_text(MAV_SEVERITY_WARNING, "Radio Failsafe - Continuing Auto Mode");       
+        gcs().send_text(MAV_SEVERITY_WARNING, "Radio Failsafe - Continuing Auto Mode");
+        gcs().send_error_code("0x150C", "Radio Failsafe - Continuing Auto Mode");       
         desired_action = Failsafe_Action_None;
 
     } else if ((flightmode->in_guided_mode()) &&
       (failsafe_option(FailsafeOption::RC_CONTINUE_IF_GUIDED)) && (g.failsafe_gcs != FS_GCS_DISABLED)) {
         // Allow guided mode to continue when FS_OPTIONS is set to continue in guided mode.  Only if the GCS failsafe is enabled.
         gcs().send_text(MAV_SEVERITY_WARNING, "Radio Failsafe - Continuing Guided Mode");
+        gcs().send_error_code("0x150D", "Radio Failsafe - Continuing Guided Mode");
         desired_action = Failsafe_Action_None;
 
     } else {
         gcs().send_text(MAV_SEVERITY_WARNING, "Radio Failsafe");
+        gcs().send_error_code("0x150E", "Radio Failsafe");
     }
 
     // Call the failsafe action handler
@@ -81,6 +87,7 @@ void Copter::failsafe_radio_off_event()
     // user can now override roll, pitch, yaw and throttle and even use flight mode switch to restore previous flight mode
     AP::logger().Write_Error(LogErrorSubsystem::FAILSAFE_RADIO, LogErrorCode::FAILSAFE_RESOLVED);
     gcs().send_text(MAV_SEVERITY_WARNING, "Radio Failsafe Cleared");
+    gcs().send_error_code("0x150F", "Radio Failsafe Cleared");
 }
 
 void Copter::handle_battery_failsafe(const char *type_str, const int8_t action)
@@ -95,13 +102,16 @@ void Copter::handle_battery_failsafe(const char *type_str, const int8_t action)
         arming.disarm(AP_Arming::Method::BATTERYFAILSAFE);
         desired_action = Failsafe_Action_None;
         gcs().send_text(MAV_SEVERITY_WARNING, "Battery Failsafe - Disarming");
+        gcs().send_error_code("0x1510", "Battery Failsafe - Disarming");
 
     } else if (flightmode->is_landing() && failsafe_option(FailsafeOption::CONTINUE_IF_LANDING) && desired_action != Failsafe_Action_None) {
         // Allow landing to continue when FS_OPTIONS is set to continue when landing
         desired_action = Failsafe_Action_Land;
         gcs().send_text(MAV_SEVERITY_WARNING, "Battery Failsafe - Continuing Landing");
+        gcs().send_error_code("0x1511", "Battery Failsafe - Continuing Landing");
     } else {
         gcs().send_text(MAV_SEVERITY_WARNING, "Battery Failsafe");
+        gcs().send_error_code("0x1512", "Battery Failsafe");
     }
 
     // Battery FS options already use the Failsafe_Options enum. So use them directly.
@@ -179,34 +189,41 @@ void Copter::failsafe_gcs_on_event(void)
     if (!motors->armed()) {
         desired_action = Failsafe_Action_None;
         gcs().send_text(MAV_SEVERITY_WARNING, "GCS Failsafe");
+        gcs().send_error_code("0x1513", "GCS Failsafe");
 
     } else if (should_disarm_on_failsafe()) {
         // should immediately disarm when we're on the ground
         arming.disarm(AP_Arming::Method::GCSFAILSAFE);
         desired_action = Failsafe_Action_None;
         gcs().send_text(MAV_SEVERITY_WARNING, "GCS Failsafe - Disarming");
+        gcs().send_error_code("0x1514", "GCS Failsafe - Disarming");
 
     } else if (flightmode->is_landing() && ((battery.has_failsafed() && battery.get_highest_failsafe_priority() <= FAILSAFE_LAND_PRIORITY))) {
         // Allow landing to continue when battery failsafe requires it (not a user option)
         gcs().send_text(MAV_SEVERITY_WARNING, "GCS + Battery Failsafe - Continuing Landing");
+        gcs().send_error_code("0x1515", "GCS + Battery Failsafe - Continuing Landing");
         desired_action = Failsafe_Action_Land;
 
     } else if (flightmode->is_landing() && failsafe_option(FailsafeOption::CONTINUE_IF_LANDING)) {
         // Allow landing to continue when FS_OPTIONS is set to continue landing
         gcs().send_text(MAV_SEVERITY_WARNING, "GCS Failsafe - Continuing Landing");
+        gcs().send_error_code("0x1516", "GCS Failsafe - Continuing Landing");
         desired_action = Failsafe_Action_Land;
 
     } else if (flightmode->mode_number() == Mode::Number::AUTO && failsafe_option(FailsafeOption::GCS_CONTINUE_IF_AUTO)) {
         // Allow mission to continue when FS_OPTIONS is set to continue mission
         gcs().send_text(MAV_SEVERITY_WARNING, "GCS Failsafe - Continuing Auto Mode");
+        gcs().send_error_code("0x1517", "GCS Failsafe - Continuing Auto Mode");
         desired_action = Failsafe_Action_None;
 
     } else if (failsafe_option(FailsafeOption::GCS_CONTINUE_IF_PILOT_CONTROL) && !flightmode->is_autopilot()) {
         // should continue when in a pilot controlled mode because FS_OPTIONS is set to continue in pilot controlled modes
         gcs().send_text(MAV_SEVERITY_WARNING, "GCS Failsafe - Continuing Pilot Control");
+        gcs().send_error_code("0x1518", "GCS Failsafe - Continuing Pilot Control");
         desired_action = Failsafe_Action_None;
     } else {
         gcs().send_text(MAV_SEVERITY_WARNING, "GCS Failsafe");
+        gcs().send_error_code("0x1519", "GCS Failsafe");
     }
 
     // Call the failsafe action handler
@@ -217,6 +234,7 @@ void Copter::failsafe_gcs_on_event(void)
 void Copter::failsafe_gcs_off_event(void)
 {
     gcs().send_text(MAV_SEVERITY_WARNING, "GCS Failsafe Cleared");
+    gcs().send_error_code("0x151A", "GCS Failsafe Cleared");
     AP::logger().Write_Error(LogErrorSubsystem::FAILSAFE_GCS, LogErrorCode::FAILSAFE_RESOLVED);
 }
 
@@ -295,25 +313,30 @@ void Copter::failsafe_cc_on_event(void)
     if (!motors->armed()) {
         desired_action = Failsafe_Action_None;
         gcs().send_text(MAV_SEVERITY_WARNING, "Payload system Failsafe");
+        gcs().send_error_code("0x151B", "Payload system Failsafe");
 
     } else if (should_disarm_on_failsafe()) {
         // should immediately disarm when we're on the ground
         arming.disarm(AP_Arming::Method::CCFAILSAFE);
         desired_action = Failsafe_Action_None;
         gcs().send_text(MAV_SEVERITY_WARNING, "Payload system Failsafe -> Disarming");
+        gcs().send_error_code("0x151C", "Payload system Failsafe -> Disarming");
 
     } else if (flightmode->is_landing() && ((battery.has_failsafed() && battery.get_highest_failsafe_priority() <= FAILSAFE_LAND_PRIORITY))) {
         // Allow landing to continue when battery failsafe requires it (not a user option)
         gcs().send_text(MAV_SEVERITY_WARNING, "Payload system + Battery Failsafe -> Continuing Landing");
+        gcs().send_error_code("0x151D", "Payload system + Battery Failsafe -> Continuing Landing");
         desired_action = Failsafe_Action_Land;
 
     } else if (flightmode->is_landing() && failsafe_option(FailsafeOption::CONTINUE_IF_LANDING)) {
         // Allow landing to continue when FS_OPTIONS is set to continue landing
         gcs().send_text(MAV_SEVERITY_WARNING, "Payload system Failsafe -> Continuing Landing");
+        gcs().send_error_code("0x151E", "Payload system Failsafe -> Continuing Landing");
         desired_action = Failsafe_Action_Land;
 
     } else {
         gcs().send_text(MAV_SEVERITY_WARNING, "Payload system Failsafe");
+        gcs().send_error_code("0x151F", "Payload system Failsafe");
     }
 
     // Call the failsafe action handler
@@ -326,6 +349,7 @@ void Copter::failsafe_cc_on_event(void)
 void Copter::failsafe_cc_off_event(void)
 {
     gcs().send_text(MAV_SEVERITY_WARNING, "Payload system Failsafe Cleared");
+    gcs().send_error_code("0x1520", "Payload system Failsafe Cleared");
     AP::logger().Write_Error(LogErrorSubsystem::FAILSAFE_CC, LogErrorCode::FAILSAFE_RESOLVED);
 }
 
@@ -425,25 +449,30 @@ void Copter::failsafe_gps_on_event(uint8_t failsafe_type)
     if (!motors->armed()) {
         desired_action = Failsafe_Action_None;
         gcs().send_text(MAV_SEVERITY_CRITICAL, "GPS (%s) Failsafe", fs_category);
+        gcs().send_error_code("0x3502", "GPS (%s) Failsafe", fs_category);
 
     } else if (should_disarm_on_failsafe()) {
         // should immediately disarm when we're on the ground
         arming.disarm(AP_Arming::Method::GPSFAILSAFE);
         desired_action = Failsafe_Action_None;
         gcs().send_text(MAV_SEVERITY_CRITICAL, "GPS (%s) Failsafe -> Disarming", fs_category);
+        gcs().send_error_code("0x3503", "GPS (%s) Failsafe -> Disarming", fs_category);
 
     } else if (flightmode->is_landing() && ((battery.has_failsafed() && battery.get_highest_failsafe_priority() <= FAILSAFE_LAND_PRIORITY))) {
         // Allow landing to continue when battery failsafe requires it (not a user option)
         gcs().send_text(MAV_SEVERITY_CRITICAL, "GPS (%s) + Battery Failsafe -> Continuing Landing", fs_category);
+        gcs().send_error_code("0x3504", "GPS (%s) + Battery Failsafe -> Continuing Landing", fs_category);
         desired_action = Failsafe_Action_Land;
 
     } else if (flightmode->is_landing() && failsafe_option(FailsafeOption::CONTINUE_IF_LANDING)) {
         // Allow landing to continue when FS_OPTIONS is set to continue landing
         gcs().send_text(MAV_SEVERITY_CRITICAL, "GPS (%s) Failsafe -> Continuing Landing", fs_category);
+        gcs().send_error_code("0x3505", "GPS (%s) Failsafe -> Continuing Landing", fs_category);
         desired_action = Failsafe_Action_Land;
 
     } else {
         gcs().send_text(MAV_SEVERITY_CRITICAL, "GPS (%s) Failsafe", fs_category);
+        gcs().send_error_code("0x3506", "GPS (%s) Failsafe", fs_category);
     }
 
     // Call the failsafe action handler
@@ -456,6 +485,7 @@ void Copter::failsafe_gps_on_event(uint8_t failsafe_type)
 void Copter::failsafe_gps_off_event(void)
 {
     gcs().send_text(MAV_SEVERITY_WARNING, "GPS Failsafe Cleared");
+    gcs().send_error_code("0x1521", "GPS Failsafe Cleared");
     AP::logger().Write_Error(LogErrorSubsystem::FAILSAFE_GPS, LogErrorCode::FAILSAFE_RESOLVED);
 }
 
@@ -503,7 +533,8 @@ void Copter::failsafe_terrain_set_status(bool data_ok)
 void Copter::failsafe_terrain_on_event()
 {
     failsafe.terrain = true;
-    gcs().send_text(MAV_SEVERITY_CRITICAL,"Failsafe: Terrain data missing");
+    gcs().send_text(MAV_SEVERITY_CRITICAL, "Failsafe: Terrain data missing");
+    gcs().send_error_code("0x3507", "Failsafe: Terrain data missing");
     AP::logger().Write_Error(LogErrorSubsystem::FAILSAFE_TERRAIN, LogErrorCode::FAILSAFE_OCCURRED);
 
     if (should_disarm_on_failsafe()) {
@@ -529,10 +560,12 @@ void Copter::gpsglitch_check()
         ap.gps_glitching = gps_glitching;
         if (gps_glitching) {
             AP::logger().Write_Error(LogErrorSubsystem::GPS, LogErrorCode::GPS_GLITCH);
-            gcs().send_text(MAV_SEVERITY_CRITICAL,"GPS Glitch");
+            gcs().send_text(MAV_SEVERITY_CRITICAL, "GPS Glitch");
+            gcs().send_error_code("0x3600", "GPS Glitch");
         } else {
             AP::logger().Write_Error(LogErrorSubsystem::GPS, LogErrorCode::ERROR_RESOLVED);
-            gcs().send_text(MAV_SEVERITY_CRITICAL,"GPS Glitch cleared");
+            gcs().send_text(MAV_SEVERITY_CRITICAL, "GPS Glitch cleared");
+            gcs().send_error_code("0x3601", "GPS Glitch cleared");
         }
     }
 }
@@ -604,6 +637,7 @@ void Copter::do_failsafe_action(Failsafe_Action action, ModeReason reason) {
     // If in GPS fallback failsafe (AltHold mode) & Failsafe action required is not Land mode then do nothing
     if (copter.gps.gps_fallback_failsafe_triggered() && (action != Failsafe_Action_Land)) {
         gcs().send_text(MAV_SEVERITY_WARNING, "RTL blocked - in GPS Emergency mode");
+        gcs().send_error_code("0x1804", "RTL blocked - in GPS Emergency mode");
         return;
     }
 

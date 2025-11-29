@@ -520,6 +520,8 @@ void AP_InertialSensor_Invensense::_check_register_change(void)
         if (v != reg_value[next_reg]) {
             GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "change[%02x] 0x%02x -> 0x%02x",
                           next_reg, reg_value[next_reg], v);
+            gcs().send_error_code("0x1309", "change[%02x] 0x%02x -> 0x%02x",
+                          next_reg, reg_value[next_reg], v);
             reg_value[next_reg] = v;
         }
     }

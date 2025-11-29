@@ -364,6 +364,7 @@ void NavEKF3_core::setAidingMode()
             // We have ceased aiding
             dal.gps().set_initialised_with_gps_yaw(selected_gps, false);
             GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "EKF3 IMU%u stopped aiding",(unsigned)imu_index);
+            gcs().send_error_code("0x130F", "EKF3 IMU%u stopped aiding",(unsigned)imu_index);
             // When not aiding, estimate orientation & height fusing synthetic constant position and zero velocity measurement to constrain tilt errors
             posTimeout = true;
             velTimeout = true;

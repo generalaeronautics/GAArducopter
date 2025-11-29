@@ -2112,6 +2112,7 @@ bool AP_Mission::jump_to_landing_sequence(void)
     }
 
     gcs().send_text(MAV_SEVERITY_WARNING, "Unable to start landing sequence");
+    gcs().send_error_code("0x1904", "Unable to start landing sequence");
     return false;
 }
 
@@ -2153,6 +2154,7 @@ bool AP_Mission::jump_to_abort_landing_sequence(void)
     }
 
     gcs().send_text(MAV_SEVERITY_WARNING, "Unable to start find a landing abort sequence");
+    gcs().send_error_code("0x1905", "Unable to start find a landing abort sequence");
     return false;
 }
 

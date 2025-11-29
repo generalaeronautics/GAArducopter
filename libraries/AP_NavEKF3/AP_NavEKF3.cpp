@@ -793,6 +793,7 @@ bool NavEKF3::InitialiseFilter(void)
         // check if there is enough memory to create the EKF cores
         if (AP::dal().available_memory() < sizeof(NavEKF3_core)*num_cores + 4096) {
             GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "EKF3 not enough memory");
+            gcs().send_error_code("0x3703", "EKF3 not enough memory");
             _enable.set(0);
             return false;
         }
@@ -802,6 +803,7 @@ bool NavEKF3::InitialiseFilter(void)
         if (core == nullptr) {
             _enable.set(0);
             GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "EKF3 allocation failed");
+            gcs().send_error_code("0x3704", "EKF3 allocation failed");
             return false;
         }
 
@@ -974,6 +976,7 @@ void NavEKF3::UpdateFilter(void)
             primary = newPrimaryIndex;
             lastLaneSwitch_ms = AP::dal().millis();
             GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "EKF3 lane switch %u", primary);
+            gcs().send_error_code("0x3705", "EKF3 lane switch %u", primary);
         }       
     }
 
@@ -1034,6 +1037,7 @@ void NavEKF3::checkLaneSwitch(void)
         primary = newPrimaryIndex;
         lastLaneSwitch_ms = now;
         GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "EKF3 lane switch %u", primary);
+        gcs().send_error_code("0x3706", "EKF3 lane switch %u", primary);
     }
 }
 
@@ -1378,6 +1382,7 @@ bool NavEKF3::setOriginLLH(const Location &loc)
         // This is to prevent accidental setting of EKF origin with an
         // invalid position or height or causing upsets from a shifting origin.
         GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "EKF3 refusing set origin");
+        gcs().send_error_code("0x1708", "EKF3 refusing set origin");
         return false;
     }
     bool ret = false;

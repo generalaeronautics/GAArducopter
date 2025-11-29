@@ -83,7 +83,8 @@ void Copter::ekf_check()
                 AP::logger().Write_Error(LogErrorSubsystem::EKFCHECK, LogErrorCode::EKFCHECK_BAD_VARIANCE);
                 // send message to gcs
                 if ((AP_HAL::millis() - ekf_check_state.last_warn_time) > EKF_CHECK_WARNING_TIME) {
-                    gcs().send_text(MAV_SEVERITY_CRITICAL,"EKF variance");
+                    gcs().send_text(MAV_SEVERITY_CRITICAL, "EKF variance");
+                    gcs().send_error_code("0x3700", "EKF variance");
                     ekf_check_state.last_warn_time = AP_HAL::millis();
                 }
                 failsafe_ekf_event();
@@ -195,6 +196,7 @@ void Copter::failsafe_ekf_event()
     // set true if ekf action is triggered
     AP_Notify::flags.failsafe_ekf = true;
     gcs().send_text(MAV_SEVERITY_CRITICAL, "EKF Failsafe: changed to %s Mode", flightmode->name());
+    gcs().send_error_code("0x3500", "EKF Failsafe: changed to %s Mode", flightmode->name());
 }
 
 // failsafe_ekf_off_event - actions to take when EKF failsafe is cleared
@@ -209,6 +211,7 @@ void Copter::failsafe_ekf_off_event(void)
     if (AP_Notify::flags.failsafe_ekf) {
         AP_Notify::flags.failsafe_ekf = false;
         gcs().send_text(MAV_SEVERITY_CRITICAL, "EKF Failsafe Cleared");
+        gcs().send_error_code("0x3501", "EKF Failsafe Cleared");
     }
     AP::logger().Write_Error(LogErrorSubsystem::FAILSAFE_EKFINAV, LogErrorCode::FAILSAFE_RESOLVED);
 }
@@ -232,6 +235,7 @@ void Copter::check_ekf_reset()
         ekf_primary_core = ahrs.get_primary_core_index();
         AP::logger().Write_Error(LogErrorSubsystem::EKF_PRIMARY, LogErrorCode(ekf_primary_core));
         gcs().send_text(MAV_SEVERITY_WARNING, "EKF primary changed:%d", (unsigned)ekf_primary_core);
+        gcs().send_error_code("0x1707", "EKF primary changed:%d", (unsigned)ekf_primary_core);
     }
 #endif
 }
@@ -295,6 +299,7 @@ void Copter::check_vibration()
             pos_control->set_vibe_comp(true);
             AP::logger().Write_Error(LogErrorSubsystem::FAILSAFE_VIBE, LogErrorCode::FAILSAFE_OCCURRED);
             gcs().send_text(MAV_SEVERITY_CRITICAL, "Vibration compensation ON");
+            gcs().send_error_code("0x3701", "Vibration compensation ON");
         }
     } else {
         // initialise timer
@@ -310,6 +315,7 @@ void Copter::check_vibration()
             vibration_check.clear_ms = 0;
             AP::logger().Write_Error(LogErrorSubsystem::FAILSAFE_VIBE, LogErrorCode::FAILSAFE_RESOLVED);
             gcs().send_text(MAV_SEVERITY_CRITICAL, "Vibration compensation OFF");
+            gcs().send_error_code("0x3702", "Vibration compensation OFF");
         }
     }
 

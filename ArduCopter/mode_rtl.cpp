@@ -34,7 +34,8 @@ void ModeRTL::restart_without_terrain()
     terrain_following_allowed = false;
     _state = SubMode::STARTING;
     _state_complete = true;
-    gcs().send_text(MAV_SEVERITY_CRITICAL,"Restarting RTL - Terrain data missing");
+    gcs().send_text(MAV_SEVERITY_CRITICAL, "Restarting RTL - Terrain data missing");
+    gcs().send_error_code("0x3508", "Restarting RTL - Terrain data missing");
 }
 
 ModeRTL::RTLAltType ModeRTL::get_alt_type() const
@@ -122,7 +123,8 @@ void ModeRTL::climb_start()
     // set the destination
     if (!wp_nav->set_wp_destination_loc(rtl_path.climb_target) || !wp_nav->set_wp_destination_next_loc(rtl_path.return_target)) {
         // this should not happen because rtl_build_path will have checked terrain data was available
-        gcs().send_text(MAV_SEVERITY_CRITICAL,"RTL: unexpected error setting climb target");
+        gcs().send_text(MAV_SEVERITY_CRITICAL, "RTL: unexpected error setting climb target");
+        gcs().send_error_code("0x3801", "RTL: unexpected error setting climb target");
         AP::logger().Write_Error(LogErrorSubsystem::NAVIGATION, LogErrorCode::FAILED_TO_SET_DESTINATION);
         copter.set_mode(Mode::Number::LAND, ModeReason::TERRAIN_FAILSAFE);
         return;
@@ -456,6 +458,7 @@ void ModeRTL::compute_return_target()
             alt_type = ReturnTargetAltType::RELATIVE;
             AP::logger().Write_Error(LogErrorSubsystem::NAVIGATION, LogErrorCode::RTL_MISSING_RNGFND);
             gcs().send_text(MAV_SEVERITY_CRITICAL, "RTL: no terrain data, using alt-above-home");
+            gcs().send_error_code("0x3802", "RTL: no terrain data, using alt-above-home");
             break;
         case AC_WPNav::TerrainSource::TERRAIN_FROM_RANGEFINDER:
             alt_type = ReturnTargetAltType::RANGEFINDER;
@@ -475,6 +478,7 @@ void ModeRTL::compute_return_target()
             // fallback to relative alt and warn user
             alt_type = ReturnTargetAltType::RELATIVE;
             gcs().send_text(MAV_SEVERITY_CRITICAL, "RTL: rangefinder unhealthy, using alt-above-home");
+            gcs().send_error_code("0x3200", "RTL: rangefinder unhealthy, using alt-above-home");
             AP::logger().Write_Error(LogErrorSubsystem::NAVIGATION, LogErrorCode::RTL_MISSING_RNGFND);
         }
     }
@@ -493,6 +497,7 @@ void ModeRTL::compute_return_target()
             alt_type = ReturnTargetAltType::RELATIVE;
             AP::logger().Write_Error(LogErrorSubsystem::TERRAIN, LogErrorCode::MISSING_TERRAIN_DATA);
             gcs().send_text(MAV_SEVERITY_CRITICAL, "RTL: no terrain data, using alt-above-home");
+            gcs().send_error_code("0x3803", "RTL: no terrain data, using alt-above-home");
         }
     }
 
@@ -502,6 +507,7 @@ void ModeRTL::compute_return_target()
             // this should never happen but just in case
             rtl_path.return_target.set_alt_cm(0, Location::AltFrame::ABOVE_HOME);
             gcs().send_text(MAV_SEVERITY_WARNING, "RTL: unexpected error calculating target alt");
+            gcs().send_error_code("0x180E", "RTL: unexpected error calculating target alt");
         }
     }
 

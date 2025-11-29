@@ -446,6 +446,7 @@ void GPIO::timer_tick()
             // INTERNAL_ERROR() to get the reporting mechanism
 #ifndef HAL_NO_UARTDRIVER
             GCS_SEND_TEXT(MAV_SEVERITY_ERROR,"ISR flood on pin %u", _gpio_tab[i].pin_num);
+            gcs().send_error_code("0x2006", "ISR flood on pin %u");
 #endif
             INTERNAL_ERROR(AP_InternalError::error_t::gpio_isr);
         }

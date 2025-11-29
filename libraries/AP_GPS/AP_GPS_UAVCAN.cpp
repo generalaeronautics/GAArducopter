@@ -139,6 +139,7 @@ AP_GPS_Backend* AP_GPS_UAVCAN::probe(AP_GPS &_gps, AP_GPS::GPS_State &_state)
             }
             if (bad_override_config) {
                 GCS_SEND_TEXT(MAV_SEVERITY_ERROR, "Same Node Id %lu set for multiple GPS", (unsigned long int)_gps._override_node_id[i].get());
+                gcs().send_error_code("0x2005", "Same Node Id %lu set for multiple GPS", (unsigned long int)_gps._override_node_id[i].get());
                 last_match = i;
             }
 

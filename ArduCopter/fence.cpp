@@ -38,8 +38,10 @@ void Copter::fence_check()
 
         if (!copter.ap.land_complete) {
             GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "Fence Breached%s", breach_info);
+            gcs().send_error_code("0x1B00", "Fence Breached%s", breach_info);
         } else {
             GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "Out of Fence%s", breach_info);
+            gcs().send_error_code("0x1B01", "Out of Fence%s", breach_info);
         }
 
         // if the user wants some kind of response and motors are armed
