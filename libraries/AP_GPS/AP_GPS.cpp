@@ -54,6 +54,7 @@
 #endif
 #define GPS_BAUD_TIME_MS 1200
 #define GPS_TIMEOUT_MS 4000u
+#define GPS_NO_DRIVER_FALLBACK_TIMEOUT_MS 200000
 
 // defines used to specify the mask position for use of different accuracy metrics in the blending algorithm
 #define BLEND_MASK_USE_HPOS_ACC     1
@@ -439,8 +440,8 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
 
     // @Param: _BFB_MODE
     // @DisplayName: GPS-Baro altitude fallback mode
-    // @Description: Controls GPS altitude fallback behavior when GPS altitude glitches are detected. 0=Disabled, 1=Switch to GUIDED mode, 2=Use barometer without mode change
-    // @Values: 0:Disabled, 1:Silent fallback, 2:Switch to GUIDED, 
+    // @Description: Controls GPS altitude fallback behavior when GPS altitude glitches are detected. Mode 0=Disabled. Mode 1=Full recovery enabled (both altitude and position glitch recovery). Mode 2=Altitude recovery only (position glitch triggers permanent ALTHOLD).
+    // @Values: 0:Disabled, 1:Full Recovery, 2:Altitude Recovery Only
     // @User: Advanced
     // @RebootRequired: False
     AP_GROUPINFO("_BFB_MODE", 40, AP_GPS, _baro_fallback_mode, 2),
@@ -464,26 +465,26 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     AP_GROUPINFO("_BFB_EXT_THR", 42, AP_GPS, _baro_fallback_exit_threshold, 150),
 
     // @Param: _BFB_REC_WAIT
-    // @DisplayName: Maximum fallback duration
-    // @Description: Maximum time to wait in fallback mode before triggering LAND mode
+    // @DisplayName: Maximum altitude glitch recovery time
+    // @Description: Maximum time allowed for altitude glitch recovery. If > 0, ALTHOLD mode is triggered after this timeout and recovery must complete within this period. If =0, then no timeout (fallback recovery possible anytime) and ALTHOLD mode is never-triggered at all.
     // @Units: s
-    // @Range: 5 300
+    // @Range: 0 300
     // @Increment: 1
     // @User: Advanced
-    AP_GROUPINFO("_BFB_REC_WAIT", 43, AP_GPS, _baro_fallback_max_wait, 10),
+    AP_GROUPINFO("_BFB_REC_WAIT", 43, AP_GPS, _baro_fallback_recovery_max_wait, 10),
 
-    // @Param: _BFB_MOD_WAIT
-    // @DisplayName: GUIDED mode switch delay
-    // @Description: Delay before switching to GUIDED mode after entering fallback
+    // @Param: _BFB_GUI_WAIT
+    // @DisplayName: GUIDED mode switch delay for altitude glitch
+    // @Description: Delay before switching to GUIDED mode after altitude glitch fallback starts. If > 0, switches to GUIDED after this delay. If = 0, no GUIDED mode switch (silent fallback).
     // @Units: s
-    // @Range: 0.5 5
+    // @Range: 0 5
     // @Increment: 0.1
     // @User: Advanced
-    AP_GROUPINFO("_BFB_MOD_WAIT", 44, AP_GPS, _baro_fallback_guided_delay, 1.0f),
+    AP_GROUPINFO("_BFB_GUI_WAIT", 44, AP_GPS, _baro_fallback_guided_delay, 1.0f),
 
     // @Param: _BFB_EXT_PER
     // @DisplayName: Exit condition persistence time
-    // @Description: Time GPS must remain stable before exiting fallback mode
+    // @Description: Time GPS altitude must remain stable before exiting fallback mode
     // @Units: s
     // @Range: 1 15
     // @Increment: 0.5
@@ -501,7 +502,7 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
 
     // @Param: _BFB_PRAT_THR
     // @DisplayName: GPS position change rate threshold
-    // @Description: Maximum allowed GPS position change rate in cm/s before triggering AltHold mode
+    // @Description: Maximum allowed GPS position change rate in cm/s before triggering ALTHOLD mode
     // @Units: cm/s
     // @Range: 100 3000
     // @Increment: 50
@@ -509,18 +510,18 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     AP_GROUPINFO("_BFB_PRAT_THR", 47, AP_GPS, _baro_fallback_pos_rate_threshold, 1600),
 
     // @Param: _BFB_EXT_RTHR
-    // @DisplayName: GPS altitude recovery altitude-rate threshold
+    // @DisplayName: GPS altitude recovery rate threshold
     // @Description: GPS and barometer altitude rate difference threshold for exiting fallback mode, to check for alt-cycles/oscillation in GPS Alt
-    // @Units: cm
+    // @Units: cm/s
     // @Range: 200 1500
     // @Increment: 10
     // @User: Advanced
     AP_GROUPINFO("_BFB_EXT_RTHR", 48, AP_GPS, _baro_fallback_exit_rate_threshold, 700),
 
     // @Param: _BFB_FILT_ALP
-    // @DisplayName: Baro fallback - filter for baro data
-    // @Description: Baro fallback - filter's alpha data for baro data
-    // @Units: cm
+    // @DisplayName: Baro fallback filter alpha for baro data
+    // @Description: Exponential smoothing filter alpha value for barometer altitude data (0=no filtering, 1=no smoothing)
+    // @Units: 
     // @Range: 0 1
     // @Increment: 0.1
     // @User: Advanced
@@ -540,6 +541,12 @@ AP_GPS::AP_GPS()
     if (_singleton != nullptr) {
         AP_HAL::panic("AP_GPS must be singleton");
     }
+
+    for (uint8_t i = 0; i < GPS_MAX_RECEIVERS; i++) {
+        memset(&preserved_fallback[i], 0, sizeof(preserved_fallback[i]));
+        _gps_fallback_enabled[i] = false;
+    }
+
     _singleton = this;
 }
 
@@ -893,6 +900,43 @@ found_gps:
         timing[instance].last_message_time_ms = now;
         timing[instance].delta_time_ms = GPS_TIMEOUT_MS;
         new_gps->broadcast_gps_type();
+        
+        // Restore preserved fallback, if within the restoring timeout and is a NMEA-type GNSS
+        auto& pf = preserved_fallback[instance];
+        if (pf.was_in_fallback && ((now - pf.preserved_at_ms) < GPS_NO_DRIVER_FALLBACK_TIMEOUT_MS) && (_type[instance] == pf.instance_type)) {
+            auto& fb = new_gps->gps_baro_fallback;
+            
+            // Restore essentials only
+            fb.allowed = true;
+            fb.in_fallback = true;
+            fb.offset_sample_count = 1;
+            fb.baro_gps_offset = pf.baro_gps_offset;
+            fb.fallback_alt = pf.fallback_alt;
+            fb.glitch_type = static_cast<GlitchType>(pf.glitch_type);
+            fb.previous_flight_mode = pf.previous_flight_mode;
+            fb.should_restore_mode = pf.should_restore_mode;
+            fb.fallback_start_ms = pf.fallback_start_ms;
+            fb.failsafe_mode_triggered = pf.failsafe_triggered;
+            fb.guided_mode_switched = true;  // Already switched during power loss
+            
+            // Reset degraded accuracy values from power-loss freeze
+            // NMEA GPS doesn't provide accuracy, so these would persist forever otherwise
+            // EKF will use default accuracy parameters (have_*_accuracy = false)
+            state[instance].have_horizontal_accuracy = false;
+            state[instance].have_vertical_accuracy = false;
+            state[instance].have_speed_accuracy = false;
+            
+            // Start fresh recovery validation
+            fb.in_recovery_validation = false;
+            fb.recovery_validation_start_ms = 0;
+            fb.in_recovery_wait = false;
+            fb.exit_condition_active = false;
+            fb.exit_condition_start_ms = 0;
+            
+            // Clear preserved state
+            memset(&pf, 0, sizeof(pf));
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %u: Driver restored, resuming fallback", instance + 1);
+        }
     }
 }
 
@@ -965,22 +1009,118 @@ void AP_GPS::update_instance(uint8_t instance)
     // detection to run again
     bool data_should_be_logged = false;
     if (!result) {
-        if (tnow - timing[instance].last_message_time_ms > GPS_TIMEOUT_MS) {
-            memset((void *)&state[instance], 0, sizeof(state[instance]));
-            state[instance].instance = instance;
+        uint32_t no_data_ms = tnow - timing[instance].last_message_time_ms;
+        
+        // Detect power loss and upgrade glitch type
+        if ((no_data_ms > 500) && (no_data_ms < GPS_TIMEOUT_MS) && (drivers[instance] != nullptr) && is_fallback_enabled(instance)) {  // Only if takeoff detected
+            
+            // Upgrade to power loss glitch
+            auto& fb = drivers[instance]->gps_baro_fallback;           
+            if (fb.allowed && fb.glitch_type != GLITCH_POWER_LOSS) {
+                GlitchType old_type = fb.glitch_type;
+                fb.glitch_type = GLITCH_POWER_LOSS;
+                
+                // If wasn't in fallback yet, enter now
+                if (!fb.in_fallback) {
+                    fb.in_fallback = true;
+                    fb.fallback_start_ms = tnow;
+                    fb.fallback_alt = fb.baro_alt_cm + fb.baro_gps_offset;
+                }
+                
+                if (fb.current_flight_mode != ALTHOLD_MODE) {
+                    // Switch to ALTHOLD
+                    fb.should_restore_mode = true;
+
+                    // Request mode change by setting driver flags
+                    drivers[instance]->mode_changed = false;
+                    drivers[instance]->mode_change_requested = true;
+                    drivers[instance]->change_mode_to = ALTHOLD_MODE;
+                    drivers[instance]->mode_reason = GPS_GLITCH_REASON;
+                    drivers[instance]->spray_on_off = false;
+                    
+                    GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "GPS Power fail, triggering Emergency");
+                } else {
+                    // Already in ALTHOLD
+                    fb.should_restore_mode = false;
+                    GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "GPS Power fail, stay in Emergency");
+                }
+
+                fb.previous_flight_mode = GUIDED_MODE;
+                fb.guided_mode_switched = true;
+                fb.failsafe_mode_triggered = true;
+            }
+        }
+        
+        // Existing timeout check modified
+        if (no_data_ms > GPS_TIMEOUT_MS) {
+            // Preserve state before deletion
+            if (drivers[instance] != nullptr && is_fallback_enabled(instance)) {
+                auto& fb = drivers[instance]->gps_baro_fallback;
+                if (fb.allowed && fb.in_fallback) {
+                    auto& pf = preserved_fallback[instance];
+                    
+                    // Preserve only essentials
+                    pf.instance_type = _type[instance];
+                    pf.was_in_fallback = true;
+                    pf.baro_gps_offset = fb.baro_gps_offset;
+                    pf.fallback_alt = fb.baro_alt_cm + fb.baro_gps_offset;
+                    pf.glitch_type = static_cast<uint8_t>(fb.glitch_type);
+                    pf.previous_flight_mode = fb.previous_flight_mode;
+                    pf.should_restore_mode = fb.should_restore_mode;
+                    pf.fallback_start_ms = fb.fallback_start_ms;
+                    pf.failsafe_triggered = fb.failsafe_mode_triggered;
+                    pf.preserved_at_ms = tnow;
+                    
+                    // Keep GPS state valid for EKF (freeze position, update altitude)
+                    state[instance].location.alt = pf.fallback_alt;
+                    Location preserved_loc = state[instance].location;
+                    Vector3f preserved_vel = state[instance].velocity;
+                    uint8_t preserved_sats = state[instance].num_sats;
+                    
+                    memset((void *)&state[instance], 0, sizeof(state[instance]));
+                    state[instance].instance = instance;
+                    state[instance].location = preserved_loc;
+                    state[instance].velocity.zero();
+                    state[instance].status = GPS_OK_FIX_3D_DGPS;  // Keep valid for EKF
+                    state[instance].num_sats = 5;  // Moderate confidence (1.4x noise scaler)
+                    
+                    // Set accuracy to distrust position but trust altitude
+                    state[instance].have_horizontal_accuracy = true;
+                    state[instance].horizontal_accuracy = 100.0f;  // Maximum uncertainty
+                    state[instance].have_vertical_accuracy = true;
+                    state[instance].vertical_accuracy = 2.0f;      // Good accuracy for baro fallback
+                    
+                    GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "GPS %u: Driver timeout, state preserved", instance + 1);
+                } else {
+                    // Not in fallback - normal deletion
+                    memset((void *)&state[instance], 0, sizeof(state[instance]));
+                    state[instance].instance = instance;
+                    state[instance].status = NO_GPS;
+                    GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "GPS %u: Driver timeout, state deleted", instance + 1);
+                }
+            } else {
+                // Normal deletion (fallback not enabled or not in fallback)
+                memset((void *)&state[instance], 0, sizeof(state[instance]));
+                state[instance].instance = instance;
+                state[instance].status = NO_GPS;
+            }
+            
+            // Existing deletion code
             state[instance].hdop = GPS_UNKNOWN_DOP;
             state[instance].vdop = GPS_UNKNOWN_DOP;
             timing[instance].last_message_time_ms = tnow;
             timing[instance].delta_time_ms = GPS_TIMEOUT_MS;
-            // do not try to detect again if type is MAV or UAVCAN
-            if (_type[instance] == GPS_TYPE_MAV || _type[instance] == GPS_TYPE_UAVCAN) {
-                state[instance].status = NO_FIX;
-            } else {
+            
+            if (_type[instance] != GPS_TYPE_MAV && _type[instance] != GPS_TYPE_UAVCAN) {
                 // free the driver before we run the next detection, so we
                 // don't end up with two allocated at any time
                 delete drivers[instance];
                 drivers[instance] = nullptr;
-                state[instance].status = NO_GPS;
+                if (!preserved_fallback[instance].was_in_fallback) {
+                    state[instance].status = NO_GPS;
+                }
+            } else {
+                state[instance].status = NO_FIX;
             }
             // log this data as a "flag" that the GPS is no longer
             // valid (see PR#8144)
@@ -2308,6 +2448,17 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning, b
 
                 if (drivers[i]->gps_baro_fallback.allowed != allow_baro_fallback) {
                     drivers[i]->gps_baro_fallback.allowed = allow_baro_fallback; // fallback is allowed only when GPS failsafes are enabled & flying
+                    enable_fallback_for_flight(i, allow_baro_fallback);
+                    
+                    // Reset degraded accuracy values when disabling fallback (on landing)
+                    // This prevents degraded values from persisting into next flight without power cycle
+                    if (!allow_baro_fallback && state[i].have_horizontal_accuracy && state[i].horizontal_accuracy >= 100.0f) {
+                        // Reset if currently using degraded accuracy values (100m indicates power-loss freeze)
+                        state[i].have_horizontal_accuracy = false;
+                        state[i].have_vertical_accuracy = false;
+                        state[i].have_speed_accuracy = false;
+                    }
+                    
                     drivers[i]->gps_baro_fallback.allowed ? GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Enabled GPS-Baro Alt fallback", i+1) : GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Disabled GPS-Baro Alt fallback", i+1);
                 }
 
@@ -2361,13 +2512,13 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning, b
                 }
 
                 // Maximum wait time (5-300 seconds -> milliseconds)
-                const uint16_t baro_fallback_max_wait = constrain_int16(_baro_fallback_max_wait, 5, 300) * 1000;
-                if (drivers[i]->gps_baro_fallback.fallback_max_wait_ms != baro_fallback_max_wait) {
-                    drivers[i]->gps_baro_fallback.fallback_max_wait_ms = baro_fallback_max_wait;
+                const uint16_t baro_fallback_rec_max_wait = constrain_float(_baro_fallback_recovery_max_wait, 0.0f, 300.f) * 1000;
+                if (drivers[i]->gps_baro_fallback.alt_recovery_max_wait_ms != baro_fallback_rec_max_wait) {
+                    drivers[i]->gps_baro_fallback.alt_recovery_max_wait_ms = baro_fallback_rec_max_wait;
                 }
 
                 // GUIDED mode delay (0.5-5 seconds -> milliseconds)
-                const uint16_t baro_fallback_guided_delay = constrain_float(_baro_fallback_guided_delay, 0.5f, 5.0f) * 1000;
+                const uint16_t baro_fallback_guided_delay = constrain_float(_baro_fallback_guided_delay, 0.0f, 5.0f) * 1000;
                 if (drivers[i]->gps_baro_fallback.guided_mode_delay_ms != baro_fallback_guided_delay) {
                     drivers[i]->gps_baro_fallback.guided_mode_delay_ms = baro_fallback_guided_delay;
                 }
@@ -2397,13 +2548,84 @@ void AP_GPS::status_shift_decaying_setup(bool value) {
     }
 }
 
-void AP_GPS::update_baro_for_fallback(int32_t baro_alt_cm) {
-    for (uint8_t i=0; i<num_instances; i++) {
+// REPLACE the entire update_baro_for_fallback() function
+
+void AP_GPS::update_baro_for_fallback(int32_t baro_alt_cm)
+{
+    uint32_t now = AP_HAL::millis();
+    
+    for (uint8_t i = 0; i < GPS_MAX_RECEIVERS; i++) {
         if (drivers[i] != nullptr) {
             drivers[i]->gps_baro_fallback.baro_alt_cm = baro_alt_cm;
             drivers[i]->update_baro_data();
+
+            // driver will be inactive and need to handle the altitude variations for 4 seconds until the driver is deleted
+            if (drivers[i]->gps_baro_fallback.in_fallback && drivers[i]->gps_baro_fallback.glitch_type == GLITCH_POWER_LOSS) {
+                drivers[i]->gps_baro_fallback.fallback_alt = baro_alt_cm + drivers[i]->gps_baro_fallback.baro_gps_offset;
+                state[i].location.alt = drivers[i]->gps_baro_fallback.fallback_alt;
+                state[i].status = GPS_OK_FIX_3D_DGPS;  // Keep valid for EKF
+            }
+
+        } else if (preserved_fallback[i].was_in_fallback) {
+            // Handle no-driver period
+
+            // Expire after no-driver fallback timeout duration
+            if ((now - preserved_fallback[i].preserved_at_ms) > GPS_NO_DRIVER_FALLBACK_TIMEOUT_MS) {
+                memset(&preserved_fallback[i], 0, sizeof(preserved_fallback[i]));
+                state[i].status = NO_GPS;
+                continue;
+            }
+            
+            // Calculate and apply fallback altitude
+            int32_t fallback_alt = baro_alt_cm + preserved_fallback[i].baro_gps_offset;
+            state[i].location.alt = fallback_alt;
+            preserved_fallback[i].fallback_alt = fallback_alt;           
         }
     }
+}
+
+// Validate GPS recovery with comprehensive checks
+bool AP_GPS::validate_gps_recovery(uint8_t instance)
+{
+    if (instance >= GPS_MAX_INSTANCES || drivers[instance] == nullptr) {
+        return false;
+    }
+    
+    // 1. Fix status check - minimum 3D-DGPS fix
+    if (state[instance].status < GPS_OK_FIX_3D_DGPS) {
+        return false;
+    }
+    
+    // 2. Satellite count - minimum 12 satellites
+    if (state[instance].num_sats < 12) {
+        return false;
+    }
+    
+    // 3. HDOP check - maximum 1.0 (100 in cm units)
+    if (state[instance].hdop > 100) {
+        return false;
+    }
+    
+    // 4. SNR check (for K827/BD992 if available)
+    if (drivers[instance]->have_k827_stations_info) {
+        if (drivers[instance]->base_snr_quality < 80) {
+            return false;
+        }
+    }
+    
+    auto& fb = drivers[instance]->gps_baro_fallback;
+    
+    // 5. Altitude rate stability
+    if (fabsf(fb.smoothed_rate_difference) > fb.max_rate_diff_exit_cm_per_sec) {
+        return false;
+    }
+    
+    // 6. Altitude difference
+    if (abs(state[instance].location.alt - fb.fallback_alt) > fb.exit_alt_diff_threshold_cm) {
+        return false;
+    }
+    
+    return true;
 }
 
 void AP_GPS::update_vehicle_mode_number(uint8_t mode_number)

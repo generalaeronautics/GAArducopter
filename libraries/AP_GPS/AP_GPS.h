@@ -578,6 +578,20 @@ public:
 
     uint16_t gps_raw_lognum[GPS_MAX_RECEIVERS];
 
+    // Baro fallback control - set after takeoff
+    void enable_fallback_for_flight(uint8_t instance, bool enable) {
+        if (instance < GPS_MAX_RECEIVERS) {
+            _gps_fallback_enabled[instance] = enable;
+        }
+    }
+
+    bool is_fallback_enabled(uint8_t instance) const {
+        return (instance < GPS_MAX_RECEIVERS) && _gps_fallback_enabled[instance];
+    }
+
+    // Recovery validation function
+    bool validate_gps_recovery(uint8_t instance);
+
 protected:
 
     // configuration parameters
@@ -618,7 +632,7 @@ protected:
     AP_Int16 _baro_fallback_pos_rate_threshold;
     AP_Int16 _baro_fallback_exit_threshold;
     AP_Int16 _baro_fallback_exit_rate_threshold;
-    AP_Int8 _baro_fallback_max_wait;
+    AP_Float _baro_fallback_recovery_max_wait;
     AP_Float _baro_fallback_guided_delay;
     AP_Float _baro_fallback_persistence;
     AP_Float _baro_fallback_debounce;
@@ -779,6 +793,22 @@ private:
     // logging support
     void Write_GPS(uint8_t instance);
 
+    // Preserved fallback state (for driver deletion/recreation)
+    struct PreservedFallbackState {
+        uint8_t instance_type = GPS_Type::GPS_TYPE_NONE;
+        bool was_in_fallback;
+        int32_t baro_gps_offset;
+        int32_t fallback_alt;
+        uint8_t glitch_type;
+        uint8_t previous_flight_mode;
+        bool should_restore_mode;
+        uint32_t fallback_start_ms;
+        bool failsafe_triggered;
+        uint32_t preserved_at_ms;
+    } preserved_fallback[GPS_MAX_RECEIVERS];
+
+    // Fallback enable flag (set by flight code after takeoff)
+    bool _gps_fallback_enabled[GPS_MAX_RECEIVERS];
 };
 
 namespace AP {

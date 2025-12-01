@@ -42,6 +42,14 @@
 
 #define GPS_BARO_OFFSET_SAMPLES 10
 
+// GPS Baro Fallback Glitch Types
+enum GlitchType : uint8_t {
+    GLITCH_NONE = 0,
+    GLITCH_ALTITUDE = 1,    // Baro only, no mode change
+    GLITCH_POSITION = 2,    // Baro + ALTHOLD mode
+    GLITCH_POWER_LOSS = 3   // Baro + ALTHOLD + driver delete
+};
+
 class AP_GPS_Backend
 {
 public:
@@ -123,13 +131,20 @@ public:
         bool allowed = false;                          // controls whether the fallback logic is allowed now
         bool in_fallback = false;                      // flag to indicate if currently in fallback mode
         bool recovered_from_fallback = false;          // flag to indicate if recovered from fallback mode
-        bool guided_mode_switched = false;             // flag to track if GUIDED mode was already switched
-        bool failsafe_mode_triggered = false;
+        bool guided_mode_switched = false;             // flag to track if GUIDED mode was switched
+        bool failsafe_mode_triggered = false;          // flag to track if ALTHOLD mode was switched
         uint32_t fallback_start_ms = 0;                // timestamp when fallback started
         uint32_t exit_condition_start_ms = 0;          // timestamp when exit condition first met
         bool exit_condition_active = false;            // flag indicating exit condition is being checked
         uint8_t condition_inactive_wait_counter = 0;   // counter ignoring specific samples when exit condition is not met, but was active before
         bool pos_glitch_detected = false;              // flag indicating position glitch is identified
+        
+        // NEW: Glitch type and recovery tracking
+        GlitchType glitch_type = GLITCH_NONE;          // Type of glitch that triggered fallback
+        bool in_recovery_validation = false;           // Currently validating GPS for recovery
+        uint32_t recovery_validation_start_ms = 0;     // When validation started
+        uint32_t recovery_wait_start_ms = 0;           // When recovery wait started
+        bool in_recovery_wait = false;                 // In 5-second wait after EKF reset
         
         // processing parameters
         int32_t prev_altitude = 0;
@@ -141,18 +156,25 @@ public:
         uint8_t previous_flight_mode = 0;              // Flight mode before switching to GUIDED
         uint8_t current_flight_mode = 0;               // Flight mode currently
         bool should_restore_mode = false;              // Flag to indicate if mode should be restored
+        bool should_reset_ekf = true;                  // Flag to indicate if mode should be restored
 
         // averaging for offset calculation
         int32_t offset_samples[GPS_BARO_OFFSET_SAMPLES];// circular buffer for offset samples
         uint8_t offset_sample_index = 0;               // current index in circular buffer
         uint8_t offset_sample_count = 0;               // number of valid samples in buffer
-        
+
+        // in-fallback fallback-alt vs gps-alt
+        int32_t fallback_alt_gps_offset_min = 0;       // altitude difference between fallback-alt & gps max val
+        int32_t fallback_alt_gps_offset_avg = 0;       // altitude difference between fallback-alt & gps avg val
+        int32_t fallback_alt_gps_offset_max = 0;       // altitude difference between fallback-alt & gps min val
+        uint8_t fallback_alt_gps_offset_counter = 0;   // counter for difference between fallback-alt & gps min val
+
         // user-defined parameters
         uint16_t allowed_alt_change_cm_per_sec = 450;  // rate of change threshold (default 450 = 125% of the actual possible speed)
         uint16_t allowed_pos_change_cm_per_sec = 1600; // rate of change threshold (default 1600 = 125% of the actual possible speed)
-        uint16_t exit_alt_diff_threshold_cm = 150;      // altitude difference threshold for exit
-        uint16_t max_rate_diff_exit_cm_per_sec = 500;   // maximum alt rate difference allowed between GPS & Baro for recovery/exit
-        uint16_t fallback_max_wait_ms = 10000;         // maximum fallback time before LAND
+        uint16_t exit_alt_diff_threshold_cm = 150;     // altitude difference threshold for exit
+        uint16_t max_rate_diff_exit_cm_per_sec = 500;  // maximum alt rate difference allowed between GPS & Baro for recovery/exit
+        uint16_t alt_recovery_max_wait_ms = 10000;        // maximum fallback time before LAND
         uint16_t guided_mode_delay_ms = 1000;          // delay before switching to GUIDED mode
         uint16_t exit_persistence_ms = 3000;           // persistence time for exit condition
         uint16_t reentry_debounce_ms = 3000;           // debounce time between exit and re-entry
