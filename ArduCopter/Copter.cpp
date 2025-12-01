@@ -453,7 +453,7 @@ void Copter::update_batt_compass(void)
     if (copter.motors->armed() && !ap.land_complete) {
         float posD;
         copter.ahrs.get_relative_position_D_home(posD);
-        if ((-posD > 3.0f) || (now - on_land_time_ms > 10000) || latch_it) {
+        if ((-posD > 2.0f) || (now - on_land_time_ms > 10000) || latch_it) {
             latch_it = true;
             copter.gps.setup_nmea_gps_timeout(true, true && enable_gps_warnings, true);
         } else {
