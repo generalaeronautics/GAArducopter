@@ -172,6 +172,7 @@ bool NavEKF3_core::setup_core(uint8_t _imu_index, uint8_t _core_index)
         // check if there is enough memory to create the EKF-GSF object
         if (dal.available_memory() < sizeof(EKFGSF_yaw) + 1024) {
             GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "EKF3 IMU%u GSF: not enough memory",(unsigned)imu_index);
+            gcs().send_error_code("0x3301", "EKF3 IMU%u GSF: not enough memory",(unsigned)imu_index);
             return false;
         }
 
@@ -179,6 +180,7 @@ bool NavEKF3_core::setup_core(uint8_t _imu_index, uint8_t _core_index)
         yawEstimator = new EKFGSF_yaw();
         if (yawEstimator == nullptr) {
             GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "EKF3 IMU%uGSF: allocation failed",(unsigned)imu_index);
+            gcs().send_error_code("0x3302", "EKF3 IMU%uGSF: allocation failed",(unsigned)imu_index);
             return false;
         }
     }
@@ -520,6 +522,7 @@ bool NavEKF3_core::InitialiseFilterBootstrap(void)
             if (is_equal(fmod((uint32_t)(AP_HAL::millis()/5)*5, 15000),(double)0)) {  // every 15 seconds
                 // GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "EKF3 core %u : Waiting for GPS yaw",(unsigned)core_index);
                 GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "Waiting for Heading");
+                gcs().send_error_code("0x170A", "Waiting for Heading");
             }
         }
     }   
@@ -759,6 +762,7 @@ void NavEKF3_core::UpdateFilter(bool predict)
         !dal.get_armed()) {
         // we've been unhealthy for 5 seconds after being healthy, reset the filter
         GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "EKF3 IMU%u forced reset",(unsigned)imu_index);
+        gcs().send_error_code("0x1312", "EKF3 IMU%u forced reset",(unsigned)imu_index);
         last_filter_ok_ms = 0;
         statesInitialised = false;
         InitialiseFilterBootstrap();

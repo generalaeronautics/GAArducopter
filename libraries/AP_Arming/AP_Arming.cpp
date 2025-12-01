@@ -944,6 +944,7 @@ bool AP_Arming::vital_checks(bool report) const {
     if (!AP::battery().arming_checks(sizeof(buffer), buffer)) {
         if (report) {
             GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "Warning: Arming Denied, Reason: Battery check");
+            gcs().send_error_code("0x1C01", "Warning: Arming Denied, Reason: Battery check");
             check_failed(true, " Battery check warning: %s",buffer);
         }
 

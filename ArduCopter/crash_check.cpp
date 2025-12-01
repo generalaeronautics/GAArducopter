@@ -88,6 +88,7 @@ void Copter::crash_check()
         AP::logger().set_force_log_disarmed(true);
         // send message to gcs
         gcs().send_text(MAV_SEVERITY_EMERGENCY,"Crash: Disarming: AngErr=%.0f>%.0f, Accel=%.1f<%.1f", angle_error, CRASH_CHECK_ANGLE_DEVIATION_DEG, filtered_acc, CRASH_CHECK_ACCEL_MAX);
+        gcs().send_error_code("0x3300", "Crash: Disarming: AngErr=%.0f>%.0f, Accel=%.1f<%.1f", angle_error, CRASH_CHECK_ANGLE_DEVIATION_DEG, filtered_acc, CRASH_CHECK_ACCEL_MAX);
         // disarm motors
         copter.arming.disarm(AP_Arming::Method::CRASH);
     }
@@ -163,6 +164,7 @@ void Copter::thrust_loss_check()
         AP::logger().Write_Error(LogErrorSubsystem::THRUST_LOSS_CHECK, LogErrorCode::FAILSAFE_OCCURRED);
         // send message to gcs
         gcs().send_text(MAV_SEVERITY_EMERGENCY, "Potential Thrust Loss (%d)", (int)motors->get_lost_motor() + 1);
+        gcs().send_error_code("0x3A00", "Potential Thrust Loss (%d)", (int)motors->get_lost_motor() + 1);
         // enable thrust loss handling
         motors->set_thrust_boost(true);
         // the motors library disables this when it is no longer needed to achieve the commanded output
@@ -242,6 +244,7 @@ void Copter::yaw_imbalance_check()
             if ((detect_count >= 200) && (misalign_category != 0)) { // since this loop runs at 400Hz, detect_count=200 means 0.5seconds
                 if (now - last_misalign_warn_ms > MOT_MISALIGN_WARN_MS) {
                     gcs().send_text(MAV_SEVERITY_WARNING, "Motor misalignment - Category %u (%0.2f, %0.2f)", misalign_category, I, yout);
+                    gcs().send_error_code("0x1A03", "Motor misalignment - Category %u (%0.2f, %0.2f)", misalign_category, I, yout);
                     detect_count = 0;
                     misalign_category = 0; // misalignment category is also reset after posting the error
                     last_misalign_warn_ms = now;

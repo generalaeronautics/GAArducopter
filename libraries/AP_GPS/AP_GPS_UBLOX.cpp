@@ -84,6 +84,7 @@ AP_GPS_UBLOX::AP_GPS_UBLOX(AP_GPS &_gps, AP_GPS::GPS_State &_state, AP_HAL::UART
         rtcm3_parser = new RTCM3_Parser;
         if (rtcm3_parser == nullptr) {
             GCS_SEND_TEXT(MAV_SEVERITY_ERROR, "u-blox %d: failed RTCMv3 parser allocation", state.instance + 1);
+            gcs().send_error_code("0x2605", "u-blox %d: failed RTCMv3 parser allocation", state.instance + 1);
         }
         _unconfigured_messages |= CONFIG_RTK_MOVBASE;
     }

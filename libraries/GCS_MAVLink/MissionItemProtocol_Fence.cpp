@@ -185,6 +185,7 @@ MAV_MISSION_RESULT MissionItemProtocol_Fence::complete(const GCS_MAVLINK &_link)
 void MissionItemProtocol_Fence::timeout()
 {
     link->send_text(MAV_SEVERITY_WARNING, "Fence upload timeout");
+    gcs().send_error_code("0x1405", "Fence upload timeout");
 }
 
 uint16_t MissionItemProtocol_Fence::max_items() const
@@ -216,6 +217,7 @@ MAV_MISSION_RESULT MissionItemProtocol_Fence::allocate_receive_resources(const u
         _new_items = (AC_PolyFenceItem*)malloc(allocation_size);
         if (_new_items == nullptr) {
             gcs().send_text(MAV_SEVERITY_WARNING, "Out of memory for upload");
+            gcs().send_error_code("0x1406", "Out of memory for upload");
             return MAV_MISSION_ERROR;
         }
     }

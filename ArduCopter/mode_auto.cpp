@@ -28,6 +28,7 @@ bool ModeAuto::init(bool ignore_checks)
         // reject switching to auto mode if landed with motors armed but first command is not a takeoff (reduce chance of flips)
         if (motors->armed() && copter.ap.land_complete && !mission.starts_with_takeoff_cmd()) {
             gcs().send_text(MAV_SEVERITY_CRITICAL, "Auto: Missing Takeoff Cmd");
+            gcs().send_error_code("0x3800", "Auto: Missing Takeoff Cmd");
             return false;
         }
 
@@ -89,9 +90,11 @@ void ModeAuto::run()
             if ((copter.mode_auto.mission.state() == AP_Mission::MISSION_RUNNING) && (_mode == SubMode::WP)) {
                 if (mission.restart_current_nav_cmd()) {
                     gcs().send_text(MAV_SEVERITY_CRITICAL, "Auto mission changed, restarted command");
+                    gcs().send_error_code("0x3900", "Auto mission changed, restarted command");
                 } else {
                     // failed to restart mission for some reason
                     gcs().send_text(MAV_SEVERITY_CRITICAL, "Auto mission changed but failed to restart command");
+                    gcs().send_error_code("0x3901", "Auto mission changed but failed to restart command");
                 }
             }
         }
@@ -781,7 +784,8 @@ bool ModeAuto::verify_command(const AP_Mission::Mission_Command& cmd)
 
     default:
         // error message
-        gcs().send_text(MAV_SEVERITY_WARNING,"Skipping invalid cmd #%i",cmd.id);
+        gcs().send_text(MAV_SEVERITY_WARNING, "Skipping invalid cmd #%i",cmd.id);
+        gcs().send_error_code("0x1903", "Skipping invalid cmd #%i",cmd.id);
         // return true if we do not recognize the command so that we move on to the next command
         cmd_complete = true;
         break;
@@ -1718,7 +1722,7 @@ bool ModeAuto::verify_payload_place()
         if (!is_zero(nav_payload_place.descend_max) &&
             nav_payload_place.descend_start_altitude - inertial_nav.get_altitude()  > nav_payload_place.descend_max) {
             nav_payload_place.state = PayloadPlaceStateType_Ascending;
-            gcs().send_text(MAV_SEVERITY_WARNING, "Reached maximum descent");
+            gcs().send_error_code( "0x1303", "Reached maximum descent");
             return false; // we'll do any cleanups required next time through the loop
         }
         // see if we've been descending long enough to calibrate a descend-throttle-level:
@@ -1895,7 +1899,8 @@ bool ModeAuto::verify_nav_wp(const AP_Mission::Mission_Command& cmd)
             // play a tone
             AP_Notify::events.waypoint_complete = 1;
             if (mission._wayp_mask_val & 1U<<7) {
-                gcs().send_text(MAV_SEVERITY_INFO, "Initiated waypoint delay");
+                gcs().send_text(MAV_SEVERITY_INFO, "Initiated waypoint delay %u ms", loiter_time_max);
+                gcs().send_error_code("0x1303", "Initiated waypoint delay %u ms", loiter_time_max);
             }
         }
     }

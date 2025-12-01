@@ -543,7 +543,17 @@ AP_GPS::AP_GPS()
     }
 
     for (uint8_t i = 0; i < GPS_MAX_RECEIVERS; i++) {
-        memset(&preserved_fallback[i], 0, sizeof(preserved_fallback[i]));
+        // Explicitly zero PreservedFallbackState instead of memset (avoids non-trivial type warning)
+        preserved_fallback[i].instance_type = GPS_TYPE_NONE;
+        preserved_fallback[i].was_in_fallback = false;
+        preserved_fallback[i].baro_gps_offset = 0;
+        preserved_fallback[i].fallback_alt = 0;
+        preserved_fallback[i].glitch_type = 0;
+        preserved_fallback[i].previous_flight_mode = 0;
+        preserved_fallback[i].should_restore_mode = false;
+        preserved_fallback[i].fallback_start_ms = 0;
+        preserved_fallback[i].failsafe_triggered = false;
+        preserved_fallback[i].preserved_at_ms = 0;
         _gps_fallback_enabled[i] = false;
     }
 
@@ -933,8 +943,17 @@ found_gps:
             fb.exit_condition_active = false;
             fb.exit_condition_start_ms = 0;
             
-            // Clear preserved state
-            memset(&pf, 0, sizeof(pf));
+            // Clear preserved state - explicitly zero instead of memset (avoids non-trivial type warning)
+            pf.instance_type = GPS_TYPE_NONE;
+            pf.was_in_fallback = false;
+            pf.baro_gps_offset = 0;
+            pf.fallback_alt = 0;
+            pf.glitch_type = 0;
+            pf.previous_flight_mode = 0;
+            pf.should_restore_mode = false;
+            pf.fallback_start_ms = 0;
+            pf.failsafe_triggered = false;
+            pf.preserved_at_ms = 0;
             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %u: Driver restored, resuming fallback", instance + 1);
         }
     }
@@ -1017,7 +1036,6 @@ void AP_GPS::update_instance(uint8_t instance)
             // Upgrade to power loss glitch
             auto& fb = drivers[instance]->gps_baro_fallback;           
             if (fb.allowed && fb.glitch_type != GLITCH_POWER_LOSS) {
-                GlitchType old_type = fb.glitch_type;
                 fb.glitch_type = GLITCH_POWER_LOSS;
                 
                 // If wasn't in fallback yet, enter now
@@ -1074,8 +1092,6 @@ void AP_GPS::update_instance(uint8_t instance)
                     // Keep GPS state valid for EKF (freeze position, update altitude)
                     state[instance].location.alt = pf.fallback_alt;
                     Location preserved_loc = state[instance].location;
-                    Vector3f preserved_vel = state[instance].velocity;
-                    uint8_t preserved_sats = state[instance].num_sats;
                     
                     memset((void *)&state[instance], 0, sizeof(state[instance]));
                     state[instance].instance = instance;
@@ -2571,7 +2587,17 @@ void AP_GPS::update_baro_for_fallback(int32_t baro_alt_cm)
 
             // Expire after no-driver fallback timeout duration
             if ((now - preserved_fallback[i].preserved_at_ms) > GPS_NO_DRIVER_FALLBACK_TIMEOUT_MS) {
-                memset(&preserved_fallback[i], 0, sizeof(preserved_fallback[i]));
+                // Explicitly zero PreservedFallbackState instead of memset (avoids non-trivial type warning)
+                preserved_fallback[i].instance_type = GPS_TYPE_NONE;
+                preserved_fallback[i].was_in_fallback = false;
+                preserved_fallback[i].baro_gps_offset = 0;
+                preserved_fallback[i].fallback_alt = 0;
+                preserved_fallback[i].glitch_type = 0;
+                preserved_fallback[i].previous_flight_mode = 0;
+                preserved_fallback[i].should_restore_mode = false;
+                preserved_fallback[i].fallback_start_ms = 0;
+                preserved_fallback[i].failsafe_triggered = false;
+                preserved_fallback[i].preserved_at_ms = 0;
                 state[i].status = NO_GPS;
                 continue;
             }
@@ -2714,15 +2740,23 @@ void AP_GPS::write_GNSS_stats(uint8_t instance)
     if (other_logging_required) {
         if (drivers[i]->gps_baro_fallback.fallback_mode) {
             const auto &fb = drivers[i]->gps_baro_fallback;
-            AP::logger().Write( "GPBF", "TimeUS,I,Allow,Status,AltRate,Dur,ExtDur,ADiff,FBAlt,Off,SB,SR",
+            
+            float change_rate = 0.0f;
+            if (fb.glitch_type == GlitchType::GLITCH_POSITION) {
+                change_rate = fb.detected_pos_change_rate;
+            } else if (fb.glitch_type == GlitchType::GLITCH_ALTITUDE) {
+                change_rate = fb.detected_alt_change_rate;
+            }
+
+            AP::logger().Write( "GPBF", "TimeUS,I,Allow,Status,FailRate,Dur,ExtDur,ADiff,FBAlt,Off,SB,SR",
                                 "s#--nssmmmmn",
                                 "F-----------",
                                 "QBBBffffffff",
                                 AP_HAL::micros64(),
                                 i,
-                                (uint8_t)fb.allowed,
+                                ((uint8_t)fb.allowed*10 + (uint8_t)fb.glitch_type),
                                 fb.fallback_status,
-                                fb.detected_alt_change_rate * 0.01f,    // Convert cm/s to m/s
+                                change_rate * 0.01f,                    // Convert cm/s to m/s
                                 (float)fb.fallback_duration / 1000.0f,  // Convert ms to s
                                 (float)fb.exit_duration / 1000.0f,      // Convert ms to s
                                 (float)fb.alt_diff * 0.01f,             // Convert cm to m

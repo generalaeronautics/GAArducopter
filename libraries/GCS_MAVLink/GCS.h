@@ -286,6 +286,7 @@ public:
     virtual void send_winch_status() const {};
     void send_water_depth() const;
     void send_obstacle_msg_delay() const;
+    void send_error_code(const char *error_code, const char *error_msg);
 
     // lock a channel, preventing use by MAVLink
     void lock(bool _lock) {
@@ -1016,6 +1017,8 @@ public:
     void instruct_that(const char* instruct_id, const char* instruct_val); // broadcast message
     void notify_that(const char* instruct_id, const char* instruct_val); // broadcast message
 
+    void send_error_code(const char *error_code, const char *fmt, ...) FMT_PRINTF(3, 4);
+
     static MissionItemProtocol_Waypoints *_missionitemprotocol_waypoints;
     static MissionItemProtocol_Rally *_missionitemprotocol_rally;
     static MissionItemProtocol_Fence *_missionitemprotocol_fence;
@@ -1163,6 +1166,7 @@ GCS &gcs();
 
 // send text when we do have a GCS
 #define GCS_SEND_TEXT(severity, format, args...) gcs().send_text(severity, format, ##args)
+#define GCS_SEND_ERROR_CODE(code, format, args...) gcs().send_error_code(code, format)
 
 #elif defined(HAL_BUILD_AP_PERIPH) && !defined(STM32F1)
 
@@ -1171,10 +1175,12 @@ extern "C" {
 void can_printf(const char *fmt, ...);
 }
 #define GCS_SEND_TEXT(severity, format, args...) can_printf(format, ##args)
+#define GCS_SEND_ERROR_CODE(severity, code, format, args...) GCS_SEND_TEXT(severity, format, ##args)
 
 #else // HAL_NO_GCS
 // empty send text when we have no GCS
 #define GCS_SEND_TEXT(severity, format, args...)
+#define GCS_SEND_ERROR_CODE(severity, code, format, args...)
 
 #endif // HAL_NO_GCS
 

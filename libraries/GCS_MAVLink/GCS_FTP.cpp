@@ -64,6 +64,7 @@ failed:
     delete ftp.replies;
     ftp.replies = nullptr;
     gcs().send_text(MAV_SEVERITY_WARNING, "failed to initialize MAVFTP");
+    gcs().send_error_code("0x1401", "failed to initialize MAVFTP");
 
     return false;
 }

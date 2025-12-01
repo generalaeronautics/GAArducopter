@@ -47,6 +47,7 @@ void AP_BattMonitor_GA_MAVlink::read()
     static uint32_t last_warning_notified = 0;
     if ((tnow - batt_data_updated_time >= 10e6) && (tnow - last_warning_notified >= 30e6)) {
         GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "No Battery state update from CC");
+        gcs().send_error_code("0x1400", "No Battery state update from CC");
         last_warning_notified = tnow;
     }
 }

@@ -144,9 +144,11 @@ void Copter::read_rangefinder(void)
                     if (rangefinder.status_orient(rf_orient) < RangeFinder::Status::Good) {
                         if (rangefinder.status_orient(rf_orient) <= RangeFinder::Status::NoData) {
                             GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: No data", i+1);
+                            gcs().send_error_code("0x1201", "RFND %01u: Warning: No data", i+1);
                             last_notified_time = now;
                         } else {
                             GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "RFND %01u: Warning: Out of range data", i+1);
+                            gcs().send_error_code("0x1202", "RFND %01u: Warning: Out of range data", i+1);
                             last_notified_time = now;
                         }
                     }

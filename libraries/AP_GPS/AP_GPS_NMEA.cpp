@@ -53,8 +53,6 @@ bool AP_GPS_NMEA::read(void)
     bool parsed = false;
 
     uint32_t now = AP_HAL::millis();
-    static uint32_t last_read_ms = 0;
-    static uint32_t last_warning_ms = 0;
     static uint32_t last_RAWDATA_request_ms = 0;
     const uint8_t RAWDATA_request_interval_ms = 70;
     if (enable_BD922_mode && ((now - last_RAWDATA_request_ms) > (7*RAWDATA_request_interval_ms))) {
@@ -104,7 +102,6 @@ bool AP_GPS_NMEA::read(void)
         if (_decode(c)) {
             parsed = true;
         }
-        last_read_ms = now;
     }
 
     return parsed;
@@ -2157,10 +2154,12 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
 
                     if (set_mode(mode_to_set, reason, spray_status)) {
                         GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "GPS Pos fail (%.1fm/s), triggering Emergency", gps_baro_fallback.detected_pos_change_rate / 100.0f);
+                        gcs().send_error_code("0x3602", "GPS Pos fail (%.1fm/s), triggering Emergency", gps_baro_fallback.detected_pos_change_rate / 100.0f);
                     }
                 } else {
                     // Already in ALTHOLD
                     GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "GPS Pos fail (%.1fm/s), stay in Emergency", gps_baro_fallback.detected_pos_change_rate / 100.0f);
+                    gcs().send_error_code("0x3603", "GPS Pos fail (%.1fm/s), stay in Emergency", gps_baro_fallback.detected_pos_change_rate / 100.0f);
                 }
                 
                 // Enter fallback mode
@@ -2390,6 +2389,7 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
                                 // Recovery happened before timeout - restore previous mode
                                 set_mode((uint8_t)gps_baro_fallback.previous_flight_mode, (uint8_t)GPS_Z_GLITCH_RECOVERY_REASON, false);
                                 GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "GPS Alt recovered, continuing");
+                                gcs().send_error_code("0x1607", "GPS Alt recovered, continuing");
                                 gps_baro_fallback.should_restore_mode = false;
                             } else {
                                 GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS Alt recovered, exiting fallback");
@@ -2446,6 +2446,7 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
                 
                 if (set_mode(mode_to_set, reason, spray_status)) {
                     GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "GPS Alt recovery timeout, triggering Emergency");
+                    gcs().send_error_code("0x3604", "GPS Alt recovery timeout, triggering Emergency");
                 }
             } else {
                 // Already in ALTHOLD
@@ -2465,6 +2466,7 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
                 
                 if (set_mode(mode_to_set, reason, spray_status)) {
                     GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "GPS Alt stand by: switching to GUIDED");
+                    gcs().send_error_code("0x1606", "GPS Alt stand by: switching to GUIDED");
                 }
             }
         }
