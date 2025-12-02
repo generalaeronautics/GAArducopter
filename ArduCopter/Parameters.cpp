@@ -1273,14 +1273,14 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     AP_GROUPINFO("SUGARCANE_ENABLE", 14, ParametersG2, sugarcane_enable, 0), 
 
-    // @Param: ANGLE_MAX_ALTHOLD
+    // @Param: ANGLE_MAX_ALTH
     // @DisplayName: AltHold maximum lean angle
-    // @Description: Max roll/pitch lean angle used in AltHold only. 0 => inherit ANGLE_MAX.
+    // @Description: Max roll/pitch lean angle used in AltHold only. 0 => uses ANGLE_MAX.
     // @Units: cdeg
     // @Increment: 10
     // @Range: 0 8000
     // @User: Advanced
-    AP_GROUPINFO("ANG_ALT_HLD", 15, ParametersG2, angle_max_althold, 0),
+    AP_GROUPINFO("ANGLE_MAX_ALTH", 15, ParametersG2, angle_max_althold, 0),
 
     AP_GROUPEND
 };

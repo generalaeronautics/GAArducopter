@@ -37,24 +37,18 @@ void ModeAltHold::run()
     const int16_t global_angle_max_cdeg = copter.aparm.angle_max;
 
     // AltHold-specific lean limit if set, else fallback to global
-    const int16_t althold_angle_max_cdeg =
-        (copter.g2.angle_max_althold.get() > 0) ?
-            copter.g2.angle_max_althold.get() :
-            global_angle_max_cdeg;
+    int16_t _althold_angle_max_cdeg = copter.g2.angle_max_althold.get();
+    if (_althold_angle_max_cdeg == 0 || _althold_angle_max_cdeg > global_angle_max_cdeg) {
+        _althold_angle_max_cdeg = global_angle_max_cdeg;
+    }
+    const int16_t althold_angle_max_cdeg = _althold_angle_max_cdeg;
 
     // get pilot desired lean angles using the global max
     float target_roll, target_pitch;
-    get_pilot_desired_lean_angles(
-        target_roll,
-        target_pitch,
-        global_angle_max_cdeg,
-        attitude_control->get_althold_lean_angle_max()
-    );
+    get_pilot_desired_lean_angles(target_roll, target_pitch, global_angle_max_cdeg, attitude_control->get_althold_lean_angle_max());
 
     // min-max normalize from [-global, +global] to [-althold, +althold]
-    if ((althold_angle_max_cdeg > 0) &&
-        (althold_angle_max_cdeg < global_angle_max_cdeg)) {
-
+    if ((althold_angle_max_cdeg > 0) && (althold_angle_max_cdeg < global_angle_max_cdeg)) {
         const float scale = (float)althold_angle_max_cdeg / (float)global_angle_max_cdeg;
         target_roll  *= scale;
         target_pitch *= scale;
