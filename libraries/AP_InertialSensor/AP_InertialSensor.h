@@ -656,6 +656,15 @@ private:
     LowPassFilterVector3f _accel_vibe_floor_filter[INS_VIBRATION_CHECK_INSTANCES];
     LowPassFilterVector3f _accel_vibe_filter[INS_VIBRATION_CHECK_INSTANCES];
 
+    // vibration threshold state tracking for error code generation
+    struct VibrationThresholdState {
+        uint8_t vibe_x_last_threshold = 0;
+        uint8_t vibe_y_last_threshold = 0;
+        uint8_t vibe_z_last_threshold = 0;
+        uint8_t clipping_last_threshold = 0;
+    };
+    mutable VibrationThresholdState vibe_threshold_state[INS_MAX_INSTANCES]{};
+
     // peak hold detector state for primary accel
     struct PeakHoldState {
         float accel_peak_hold_neg_x;
@@ -791,14 +800,6 @@ private:
     bool tcal_learning;
 #endif
 };
-
-struct VibrationThresholdState {
-    uint8_t vibe_x_last_threshold = 0;
-    uint8_t vibe_y_last_threshold = 0;
-    uint8_t vibe_z_last_threshold = 0;
-    uint8_t clipping_last_threshold = 0;
-};
-mutable VibrationThresholdState vibe_threshold_state[INS_MAX_INSTANCES]{};
 
 namespace AP {
     AP_InertialSensor &ins();
