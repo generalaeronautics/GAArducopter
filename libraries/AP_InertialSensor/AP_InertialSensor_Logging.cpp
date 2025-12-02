@@ -2,6 +2,7 @@
 #include "AP_InertialSensor_Backend.h"
 
 #include <AP_Logger/AP_Logger.h>
+#include <GCS_MAVLink/GCS.h>
 
 // Write ACC data packet: raw accel data
 void AP_InertialSensor_Backend::Write_ACC(const uint8_t instance, const uint64_t sample_us, const Vector3f &accel) const
@@ -80,8 +81,9 @@ void AP_InertialSensor::Write_Vibration() const
         if (!use_accel(i)) {
             continue;
         }
-
         const Vector3f vibration = get_vibration_levels(i);
+        const uint32_t clip_count = get_accel_clip_count(i);  // ← Store once, reuse
+        
         const struct log_Vibe pkt{
             LOG_PACKET_HEADER_INIT(LOG_VIBE_MSG),
             time_us     : time_us,
@@ -89,9 +91,114 @@ void AP_InertialSensor::Write_Vibration() const
             vibe_x      : vibration.x,
             vibe_y      : vibration.y,
             vibe_z      : vibration.z,
-            clipping    : get_accel_clip_count(i)
+            clipping    : clip_count
         };
         AP::logger().WriteBlock(&pkt, sizeof(pkt));
+        
+        // Check and send vibration/clipping error codes
+        check_and_send_vibration_errors(i, vibration, clip_count);
+    }
+}
+
+// Check vibration/clipping thresholds and send error codes
+void AP_InertialSensor::check_and_send_vibration_errors(uint8_t instance, const Vector3f &vibration, uint32_t clip_count) const
+{
+    // Base error code for this instance (each instance gets 16 code block)
+    const uint16_t base_code = 0x1310 + (instance * 0x10);
+    
+    // Check Vibration X-axis
+    uint8_t vibe_x_threshold = 0;
+    if (vibration.x > VIBE_THRESHOLD_LEVEL3) {
+        vibe_x_threshold = (uint8_t)VIBE_THRESHOLD_LEVEL3;
+    } else if (vibration.x > VIBE_THRESHOLD_LEVEL2) {
+        vibe_x_threshold = (uint8_t)VIBE_THRESHOLD_LEVEL2;
+    } else if (vibration.x > VIBE_THRESHOLD_LEVEL1) {
+        vibe_x_threshold = (uint8_t)VIBE_THRESHOLD_LEVEL1;
+    }
+    
+    if (vibe_x_threshold != vibe_threshold_state[instance].vibe_x_last_threshold) {
+        if (vibe_x_threshold > 0) {
+            char msg[32];
+            char error_code[8];
+            hal.util->snprintf(msg, sizeof(msg), "VibeX%u > %u", instance+1, vibe_x_threshold);
+            uint16_t code = base_code + 0x03 + (vibe_x_threshold == (uint8_t)VIBE_THRESHOLD_LEVEL1 ? 0 : 
+                                                vibe_x_threshold == (uint8_t)VIBE_THRESHOLD_LEVEL2 ? 1 : 2);
+            hal.util->snprintf(error_code, sizeof(error_code), "0x%04X", code);
+            gcs().send_error_code(error_code, msg, instance+1);
+        }
+        vibe_threshold_state[instance].vibe_x_last_threshold = vibe_x_threshold;
+    }
+    
+    // Check Vibration Y-axis
+    uint8_t vibe_y_threshold = 0;
+    if (vibration.y > VIBE_THRESHOLD_LEVEL3) {
+        vibe_y_threshold = (uint8_t)VIBE_THRESHOLD_LEVEL3;
+    } else if (vibration.y > VIBE_THRESHOLD_LEVEL2) {
+        vibe_y_threshold = (uint8_t)VIBE_THRESHOLD_LEVEL2;
+    } else if (vibration.y > VIBE_THRESHOLD_LEVEL1) {
+        vibe_y_threshold = (uint8_t)VIBE_THRESHOLD_LEVEL1;
+    }
+    
+    if (vibe_y_threshold != vibe_threshold_state[instance].vibe_y_last_threshold) {
+        if (vibe_y_threshold > 0) {
+            char msg[32];
+            char error_code[8];
+            hal.util->snprintf(msg, sizeof(msg), "VibeY%u > %u", instance+1, vibe_y_threshold);
+            uint16_t code = base_code + 0x06 + (vibe_y_threshold == (uint8_t)VIBE_THRESHOLD_LEVEL1 ? 0 : 
+                                                vibe_y_threshold == (uint8_t)VIBE_THRESHOLD_LEVEL2 ? 1 : 2);
+            hal.util->snprintf(error_code, sizeof(error_code), "0x%04X", code);
+            gcs().send_error_code(error_code, msg, instance+1);
+        }
+        vibe_threshold_state[instance].vibe_y_last_threshold = vibe_y_threshold;
+    }
+    
+    // Check Vibration Z-axis
+    uint8_t vibe_z_threshold = 0;
+    if (vibration.z > VIBE_THRESHOLD_LEVEL3) {
+        vibe_z_threshold = (uint8_t)VIBE_THRESHOLD_LEVEL3;
+    } else if (vibration.z > VIBE_THRESHOLD_LEVEL2) {
+        vibe_z_threshold = (uint8_t)VIBE_THRESHOLD_LEVEL2;
+    } else if (vibration.z > VIBE_THRESHOLD_LEVEL1) {
+        vibe_z_threshold = (uint8_t)VIBE_THRESHOLD_LEVEL1;
+    }
+    
+    if (vibe_z_threshold != vibe_threshold_state[instance].vibe_z_last_threshold) {
+        if (vibe_z_threshold > 0) {
+            char msg[32];
+            char error_code[8];
+            hal.util->snprintf(msg, sizeof(msg), "VibeZ%u > %u", instance+1, vibe_z_threshold);
+            uint16_t code = base_code + 0x09 + (vibe_z_threshold == (uint8_t)VIBE_THRESHOLD_LEVEL1 ? 0 : 
+                                                vibe_z_threshold == (uint8_t)VIBE_THRESHOLD_LEVEL2 ? 1 : 2);
+            hal.util->snprintf(error_code, sizeof(error_code), "0x%04X", code);
+            gcs().send_error_code(error_code, msg, instance+1);
+        }
+        vibe_threshold_state[instance].vibe_z_last_threshold = vibe_z_threshold;
+    }
+    
+    // Check Clipping
+    uint8_t clipping_threshold = 0;
+    if (clip_count > CLIP_THRESHOLD_LEVEL4) {
+        clipping_threshold = CLIP_THRESHOLD_LEVEL4;
+    } else if (clip_count > CLIP_THRESHOLD_LEVEL3) {
+        clipping_threshold = CLIP_THRESHOLD_LEVEL3;
+    } else if (clip_count > CLIP_THRESHOLD_LEVEL2) {
+        clipping_threshold = CLIP_THRESHOLD_LEVEL2;
+    } else if (clip_count > CLIP_THRESHOLD_LEVEL1) {
+        clipping_threshold = CLIP_THRESHOLD_LEVEL1;
+    }
+    
+    if (clipping_threshold != vibe_threshold_state[instance].clipping_last_threshold) {
+        if (clipping_threshold > 0) {
+            char msg[32];
+            char error_code[8];
+            hal.util->snprintf(msg, sizeof(msg), "Clipping%u > %u", instance+1, clipping_threshold);
+            uint16_t code = base_code + 0x0C + (clipping_threshold == CLIP_THRESHOLD_LEVEL1 ? 0 : 
+                                                clipping_threshold == CLIP_THRESHOLD_LEVEL2 ? 1 : 
+                                                clipping_threshold == CLIP_THRESHOLD_LEVEL3 ? 2 : 3);
+            hal.util->snprintf(error_code, sizeof(error_code), "0x%04X", code);
+            gcs().send_error_code(error_code, msg, instance+1);
+        }
+        vibe_threshold_state[instance].clipping_last_threshold = clipping_threshold;
     }
 }
 

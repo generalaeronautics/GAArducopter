@@ -35,6 +35,15 @@
 #define HAL_INS_TEMPERATURE_CAL_ENABLE !HAL_MINIMIZE_FEATURES && BOARD_FLASH_SIZE > 1024
 #endif
 
+// Vibration and Clipping Thresholds (centralized)
+#define VIBE_THRESHOLD_LEVEL1 15.0f
+#define VIBE_THRESHOLD_LEVEL2 20.0f
+#define VIBE_THRESHOLD_LEVEL3 25.0f
+
+#define CLIP_THRESHOLD_LEVEL1 1
+#define CLIP_THRESHOLD_LEVEL2 3
+#define CLIP_THRESHOLD_LEVEL3 5
+#define CLIP_THRESHOLD_LEVEL4 10
 
 #include <stdint.h>
 
@@ -281,6 +290,7 @@ public:
     // Logging Functions
     void Write_IMU() const;
     void Write_Vibration() const;
+    void check_and_send_vibration_errors(uint8_t instance, const Vector3f &vibration, uint32_t clip_count) const;
 
     // calculate vibration levels and check for accelerometer clipping (called by a backends)
     void calc_vibration_and_clipping(uint8_t instance, const Vector3f &accel, float dt);
@@ -781,6 +791,14 @@ private:
     bool tcal_learning;
 #endif
 };
+
+struct VibrationThresholdState {
+    uint8_t vibe_x_last_threshold = 0;
+    uint8_t vibe_y_last_threshold = 0;
+    uint8_t vibe_z_last_threshold = 0;
+    uint8_t clipping_last_threshold = 0;
+};
+mutable VibrationThresholdState vibe_threshold_state[INS_MAX_INSTANCES]{};
 
 namespace AP {
     AP_InertialSensor &ins();
