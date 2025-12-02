@@ -955,6 +955,7 @@ found_gps:
             pf.failsafe_triggered = false;
             pf.preserved_at_ms = 0;
             GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %u: Driver restored, resuming fallback", instance + 1);
+            gcs().send_error_code("0x160B", "GPS %u: Driver restored, resuming fallback", instance + 1);
         }
     }
 }
@@ -1057,10 +1058,12 @@ void AP_GPS::update_instance(uint8_t instance)
                     drivers[instance]->spray_on_off = false;
                     
                     GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "GPS Power fail, triggering Emergency");
+                    gcs().send_error_code("0x3606", "GPS Power fail, triggering Emergency");
                 } else {
                     // Already in ALTHOLD
                     fb.should_restore_mode = false;
                     GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "GPS Power fail, stay in Emergency");
+                    gcs().send_error_code("0x3607",  "GPS Power fail, stay in Emergency");
                 }
 
                 fb.previous_flight_mode = GUIDED_MODE;
@@ -1106,13 +1109,15 @@ void AP_GPS::update_instance(uint8_t instance)
                     state[instance].have_vertical_accuracy = true;
                     state[instance].vertical_accuracy = 2.0f;      // Good accuracy for baro fallback
                     
-                    GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "GPS %u: Driver timeout, state preserved", instance + 1);
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %u: Driver timeout, state preserved", instance + 1);
+                    gcs().send_error_code("0x160C", "GPS %u: Driver timeout, state preserved", instance + 1);
                 } else {
                     // Not in fallback - normal deletion
                     memset((void *)&state[instance], 0, sizeof(state[instance]));
                     state[instance].instance = instance;
                     state[instance].status = NO_GPS;
-                    GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "GPS %u: Driver timeout, state deleted", instance + 1);
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %u: Driver timeout, state deleted", instance + 1);
+                    gcs().send_error_code("0x160D", "GPS %u: Driver timeout, state deleted", instance + 1);
                 }
             } else {
                 // Normal deletion (fallback not enabled or not in fallback)
@@ -2475,12 +2480,25 @@ void AP_GPS::setup_nmea_gps_timeout(bool enable_failsafe, bool enable_warning, b
                         state[i].have_speed_accuracy = false;
                     }
                     
-                    drivers[i]->gps_baro_fallback.allowed ? GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Enabled GPS-Baro Alt fallback", i+1) : GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Disabled GPS-Baro Alt fallback", i+1);
+                    if (drivers[i]->gps_baro_fallback.allowed) {
+                        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Enabled GPS-Baro Alt fallback", i+1);
+                        gcs().send_error_code("0x160E", "GPS %i: Enabled GPS-Baro Alt fallback", i+1);
+                    } else {
+                        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Disabled GPS-Baro Alt fallback", i+1);
+                        gcs().send_error_code("0x160F", "GPS %i: Disabled GPS-Baro Alt fallback", i+1);
+                    }
                 }
 
                 if (drivers[i]->enable_timeout_failsafe != enable_failsafe) {
                     drivers[i]->enable_timeout_failsafe = enable_failsafe;
-                    drivers[i]->enable_timeout_failsafe ? GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Enabled status/NMEA-msg timeout failsafes", i+1) : GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Disabled status/NMEA-msg timeout failsafes", i+1);
+                    
+                    if (drivers[i]->enable_timeout_failsafe) {
+                        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Enabled status/NMEA-msg timeout failsafes", i+1);
+                        gcs().send_error_code("0x1610", "GPS %i: Enabled status/NMEA-msg timeout failsafes", i+1);
+                    } else {
+                        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS %i: Disabled status/NMEA-msg timeout failsafes", i+1);
+                        gcs().send_error_code("0x1611", "GPS %i: Disabled status/NMEA-msg timeout failsafes", i+1);
+                    }
                 }
                 
                 if (drivers[i]->enable_BD922_mode != _enable_bd992_messages) {

@@ -478,7 +478,7 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
                                 well_terr = l_step_terr;
                                 l_step_detected = false;
                             }
-                            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well detected");
+                            // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well detected");
                             // gcs().notify_cc_that((char*)"WELL_FUNCTION", (char*)"DETECTED");
                         }
                     } else {
@@ -489,13 +489,13 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
                     del_dist_since_well = (curr_pos - well_pos).xy().length();
                     if (del_dist_since_well >= ws_pit_hexit_threshold) {
                         well_detected = false;
-                        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well exited (h)");
+                        // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well exited (h)");
                         // gcs().notify_cc_that((char*)"WELL_FUNCTION", (char*)"EXITED");
                     }
                     float act_terr_diff = actual_terr - well_terr;
                     if ((abs(act_terr_diff) <= ws_pit_vexit_threshold) || (act_terr_diff >= ws_pit_vexit_threshold)) {
                         well_detected = false;
-                        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well exited (v)");
+                        // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well exited (v)");
                         // gcs().notify_cc_that((char*)"WELL_FUNCTION", (char*)"EXITED");
                     }
                 }

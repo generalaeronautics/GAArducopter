@@ -2090,7 +2090,7 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
         int32_t min = gps_baro_fallback.fallback_alt_gps_offset_min;
         int32_t avg = gps_baro_fallback.fallback_alt_gps_offset_avg;
         int32_t max = gps_baro_fallback.fallback_alt_gps_offset_max;
-        int32_t k = gps_baro_fallback.fallback_alt_gps_offset_counter;
+        uint8_t k = gps_baro_fallback.fallback_alt_gps_offset_counter;
 
         avg = (k * avg + current_offset) / (k + 1);
         if (k == 0) {
@@ -2103,7 +2103,7 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
                 max = avg;
             }
         }
-        k = (k + 1) % 110; // Always increment counter (counts till 110 = ~10 seconds, then resets)
+        k = (k + 1) % 255; // Always increment counter (counts till 255 = ~25 seconds, then resets)
 
         gps_baro_fallback.fallback_alt_gps_offset_min = min;
         gps_baro_fallback.fallback_alt_gps_offset_avg = avg;
@@ -2153,12 +2153,12 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
                     bool spray_status = false;
 
                     if (set_mode(mode_to_set, reason, spray_status)) {
-                        GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "GPS Pos fail (%.1fm/s), triggering Emergency", gps_baro_fallback.detected_pos_change_rate / 100.0f);
+                        GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "GPS Pos fail (%.1fm/s), triggering Emergency", gps_baro_fallback.detected_pos_change_rate / 100.0f);
                         gcs().send_error_code("0x3602", "GPS Pos fail (%.1fm/s), triggering Emergency", gps_baro_fallback.detected_pos_change_rate / 100.0f);
                     }
                 } else {
                     // Already in ALTHOLD
-                    GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "GPS Pos fail (%.1fm/s), stay in Emergency", gps_baro_fallback.detected_pos_change_rate / 100.0f);
+                    GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "GPS Pos fail (%.1fm/s), stay in Emergency", gps_baro_fallback.detected_pos_change_rate / 100.0f);
                     gcs().send_error_code("0x3603", "GPS Pos fail (%.1fm/s), stay in Emergency", gps_baro_fallback.detected_pos_change_rate / 100.0f);
                 }
                 
@@ -2237,6 +2237,7 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
 
                 // No mode change for altitude-only glitch
                 GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS Alt fail (%.1fm/s), BARO fallback", gps_baro_fallback.detected_alt_change_rate / 100.0f);
+                gcs().send_error_code("0x1609", "GPS Alt fail (%.1fm/s), BARO fallback", gps_baro_fallback.detected_alt_change_rate / 100.0f);
             }
         }
         
@@ -2392,7 +2393,8 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
                                 gcs().send_error_code("0x1607", "GPS Alt recovered, continuing");
                                 gps_baro_fallback.should_restore_mode = false;
                             } else {
-                                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS Alt recovered, exiting fallback");
+                                GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "GPS Alt recovered, exiting fallback");
+                                gcs().send_error_code("0x1608", "GPS Alt recovered, exiting fallback");
                             }
                         }
                     }
@@ -2424,10 +2426,14 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
             if (gps_baro_fallback.current_flight_mode != gps_baro_fallback.previous_flight_mode) {
                 // previous_flight_mode has the flight mode recorded when glitch happened, 
                 // so if current_flight_mode does not match with that then do not restore or switch to any failure fallback modes
-                gps_baro_fallback.guided_mode_switched = true;
-                gps_baro_fallback.failsafe_mode_triggered = true;
-                gps_baro_fallback.should_restore_mode = false;
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS Alt fail: mode change detected, canceling mode switch and restoration");
+                if (gps_baro_fallback.current_flight_mode != GUIDED_MODE || !gps_baro_fallback.guided_mode_switched) {
+                    // to avoid mode restoration cancellation due to GUIDED mode switch caused by guided_mode_delay_ms parameter setup > 0
+                    gps_baro_fallback.guided_mode_switched = true;
+                    gps_baro_fallback.failsafe_mode_triggered = true;
+                    gps_baro_fallback.should_restore_mode = false;
+                    GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS Alt fail: mode change detected, canceling mode switch and restoration");
+                    gcs().send_error_code("0x160A", "GPS Alt fail: mode change detected, canceling mode switch and restoration");
+                }
             }
         }
 
@@ -2445,12 +2451,13 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
                 bool spray_status = false;
                 
                 if (set_mode(mode_to_set, reason, spray_status)) {
-                    GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "GPS Alt recovery timeout, triggering Emergency");
+                    GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "GPS Alt recovery timeout, triggering Emergency");
                     gcs().send_error_code("0x3604", "GPS Alt recovery timeout, triggering Emergency");
                 }
             } else {
                 // Already in ALTHOLD
-                GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "GPS Alt fail, stay in Emergency");
+                GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "GPS Alt fail, stay in Emergency");
+                gcs().send_error_code("0x3605", "GPS Alt fail, stay in Emergency");
             }
         }
 
