@@ -1180,7 +1180,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @Param: WS_PIT_EXT_H_THR
     // @DisplayName: Maximum expected diameter of the Well
     // @Description: Maximum expected diameter of the Well. (Units: centimeters)
-    // @Range: 100 50000
+    // @Range: 100 31000
     // @Increment: 1
     // @User: Advanced
     AP_GROUPINFO("WS_PIT_EXT_H_THR", 3, ParametersG2, pit_hexit_threshold, 0),
