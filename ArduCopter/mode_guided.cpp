@@ -110,6 +110,9 @@ bool ModeGuided::allows_arming(AP_Arming::Method method) const
 // do_user_takeoff_start - initialises waypoint controller to implement take-off
 bool ModeGuided::do_user_takeoff_start(float takeoff_alt_cm)
 {
+    guided_mode = SubMode::TakeOff;
+    wp_nav->set_current_nav_cmd(MAV_CMD_NAV_TAKEOFF);
+
     // initialise wpnav destination
     Location target_loc = copter.current_loc;
     Location::AltFrame frame = Location::AltFrame::ABOVE_HOME;
@@ -136,8 +139,6 @@ bool ModeGuided::do_user_takeoff_start(float takeoff_alt_cm)
         return false;
     }
 
-    guided_mode = SubMode::TakeOff;
-
     // initialise yaw
     auto_yaw.set_mode(AUTO_YAW_HOLD);
 
@@ -159,6 +160,7 @@ void ModeGuided::wp_control_start()
 {
     // set to position control mode
     guided_mode = SubMode::WP;
+    wp_nav->set_current_nav_cmd(0);
 
     // initialise waypoint and spline controller
     wp_nav->wp_and_spline_init();
@@ -219,6 +221,7 @@ void ModeGuided::wp_control_run()
 // initialise position controller
 void ModeGuided::pva_control_start()
 {
+    wp_nav->set_current_nav_cmd(0);
     // initialise horizontal speed, acceleration
     pos_control->set_max_speed_accel_xy(wp_nav->get_default_speed_xy(), pos_control->get_psc_accel_max_xy_cmss());
     pos_control->set_correction_speed_accel_xy(wp_nav->get_default_speed_xy(), pos_control->get_psc_accel_max_xy_cmss());
@@ -290,6 +293,7 @@ void ModeGuided::angle_control_start()
 {
     // set guided_mode to velocity controller
     guided_mode = SubMode::Angle;
+    wp_nav->set_current_nav_cmd(0);
 
     // set vertical speed and acceleration limits
     pos_control->set_max_speed_accel_z(wp_nav->get_default_speed_down(), wp_nav->get_default_speed_up(), wp_nav->get_accel_z());
@@ -712,10 +716,13 @@ void ModeGuided::pos_control_run()
     
     Vector3f offset_target = guided_pos_target_cm.tofloat();
     // apply_gps_offset as Guided mode doesn't use WPNav controller
-    if (wp_nav->should_add_offset()) {
-        // gcs().send_text(MAV_SEVERITY_INFO, "Offset in Guided mode:N=%dcm E=%dcm", gcs()._gps_offset_info.gps_offset_east , gcs()._gps_offset_info.gps_offset_north);
+    uint8_t mask = wp_nav->get_gps_offset_mask();
+    if (mask & AC_WPNav::OFFSET_XY) {
         offset_target.x += gcs()._gps_offset_info.gps_offset_east;
         offset_target.y += gcs()._gps_offset_info.gps_offset_north;
+    }
+    if (mask & AC_WPNav::OFFSET_Z) {
+        offset_target.z -= gcs()._gps_offset_info.gps_offset_down;
     }
     // Note: Z remains the same as terrain is handled separately
     pos_control->input_pos_xyz(offset_target.todouble(), terr_offset, pos_offset_z_buffer);

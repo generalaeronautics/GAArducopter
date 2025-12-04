@@ -117,37 +117,49 @@ const AP_Param::GroupInfo AC_WPNav::var_info[] = {
 // Define bitmasks for each flight mode (can move to header or constants file)
 #define AUTO_MODE    (1 << 0)  // 0b0001
 #define GUIDED_MODE  (1 << 1)  // 0b0010
-#define RTL_MODE     (1 << 9)  // because we never want offset to be applied in RTL mode, we use bit 9 (0b1000000000)
+#define RTL_MODE     (1 << 2)  // 0b0100
 
-bool AC_WPNav::should_add_offset() const
+uint8_t AC_WPNav::get_gps_offset_mask() const
 {
     uint8_t off_mode = _offset_mode.get();  // get bitmask param
 
     // Use the injected mode number (set by Copter::set_mode)
     uint16_t mode_bit = 0;
+    bool z_only = false;
+
     switch (_vehicle_mode_number) {
         // case AUTO mode
         case 3:
-            // Skip offset, if RTL mission item
+            // only z offset for rtl
             if (_current_nav_cmd == MAV_CMD_NAV_RETURN_TO_LAUNCH) {
                 mode_bit = RTL_MODE;
+                z_only = true;
             } else {
                 mode_bit = AUTO_MODE;
             }
             break;
         // case GUIDED mode
         case 4:
-            mode_bit = GUIDED_MODE;
+            if (_current_nav_cmd == MAV_CMD_NAV_TAKEOFF) {
+                mode_bit = GUIDED_MODE;
+                z_only = true;
+            } else {
+                mode_bit = GUIDED_MODE;
+            }
             break;
         // case RTL mode
         case 6:
             mode_bit = RTL_MODE;
+            z_only = true;
             break;
         default:
-            return false;  // Offset is not applied in any other mode
+            return OFFSET_NONE;  // Offset is not applied in any other mode
     }
 
-    return (off_mode & mode_bit) != 0;
+    if ((off_mode & mode_bit) != 0) {
+        return z_only ? OFFSET_Z : OFFSET_ALL;
+    }
+    return OFFSET_NONE;
 }
 
 
@@ -388,9 +400,13 @@ bool AC_WPNav::set_wp_destination(const Vector3f& destination, bool terrain_alt)
     }
     // Check if GPS offset should be added
     Vector3f adjusted_destination = destination;
-    if (should_add_offset()) {
+    uint8_t mask = get_gps_offset_mask();
+    if (mask & OFFSET_XY) {
         adjusted_destination.x += gcs()._gps_offset_info.gps_offset_north;
         adjusted_destination.y += gcs()._gps_offset_info.gps_offset_east;
+    }
+    if (mask & OFFSET_Z) {
+        adjusted_destination.z -= gcs()._gps_offset_info.gps_offset_down;
     }
     // Assign the adjusted point to be used as origin for next leg
     _destination = adjusted_destination;
@@ -430,9 +446,13 @@ bool AC_WPNav::set_wp_destination_next(const Vector3f& destination, bool terrain
     // Vector3f adjusted_origin = _destination; // Current waypoint (origin for next leg)
     Vector3f adjusted_next_destination = destination; // Next waypoint
     // Check if GPS offset should be added
-    if (should_add_offset()) {      
+    uint8_t mask = get_gps_offset_mask();
+    if (mask & OFFSET_XY) {
         adjusted_next_destination.x += gcs()._gps_offset_info.gps_offset_north;
         adjusted_next_destination.y += gcs()._gps_offset_info.gps_offset_east;
+    }
+    if (mask & OFFSET_Z) {
+        adjusted_next_destination.z -= gcs()._gps_offset_info.gps_offset_down;
     } 
 
     _scurve_next_leg.calculate_track(_destination, adjusted_next_destination,

@@ -32,7 +32,13 @@ public:
     bool rangefinder_used() const { return _rangefinder_use; }
     bool rangefinder_used_and_healthy() const { return _rangefinder_use && _rangefinder_healthy; }
 
-    bool should_add_offset() const; 
+    enum GPS_Offset_Mask {
+        OFFSET_NONE = 0,
+        OFFSET_XY   = 1,
+        OFFSET_Z    = 2,
+        OFFSET_ALL  = 3
+    };
+    uint8_t get_gps_offset_mask() const; 
     void set_vehicle_mode_number(int16_t mode_number);
     void set_current_nav_cmd(uint16_t nav_cmd); 
 
