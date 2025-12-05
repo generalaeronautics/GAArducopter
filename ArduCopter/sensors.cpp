@@ -330,7 +330,7 @@ bool Copter::get_rangefinder_height_interpolated_cm(int32_t& ret)
     if (!rangefinder_alt_ok()) {
         return false;
     }
-    ret = rangefinder_state.alt_cm_filt.get();
+    ret = rangefinder_tmp_state.alt_cm_glitch_protected;
     float inertial_alt_cm = inertial_nav.get_altitude();
     ret += inertial_alt_cm - rangefinder_state.inertial_alt_cm;
     return true;
