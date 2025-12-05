@@ -167,36 +167,50 @@ void Copter::failsafe_ekf_event()
         return;
     }
 
-    // sometimes LAND *does* require GPS so ensure we are in non-GPS land
-    if (flightmode->mode_number() == Mode::Number::LAND && landing_with_GPS()) {
-        mode_land.do_not_use_GPS();
-        return;
-    }
+    // If in GPS fallback failsafe (AltHold mode) & Failsafe action required is Land mode due to EKF failsafe
+    if (!copter.gps.gps_fallback_failsafe_triggered()) {
+        // sometimes LAND *does* require GPS so ensure we are in non-GPS land
+        if (flightmode->mode_number() == Mode::Number::LAND && landing_with_GPS()) {
+            mode_land.do_not_use_GPS();
+            return;
+        }
 
-    // does this mode require position?
-    if (!copter.flightmode->requires_GPS() && (g.fs_ekf_action != FS_EKF_ACTION_LAND_EVEN_STABILIZE)) {
-        return;
-    }
+        // does this mode require position?
+        if (!copter.flightmode->requires_GPS() && (g.fs_ekf_action != FS_EKF_ACTION_LAND_EVEN_STABILIZE)) {
+            return;
+        }
 
-    // take action based on fs_ekf_action parameter
-    switch (g.fs_ekf_action) {
-        case FS_EKF_ACTION_ALTHOLD:
-            // AltHold
-            if (failsafe.radio || !set_mode(Mode::Number::ALT_HOLD, ModeReason::EKF_FAILSAFE)) {
+        // take action based on fs_ekf_action parameter
+        switch (g.fs_ekf_action) {
+            case FS_EKF_ACTION_ALTHOLD:
+                // AltHold
+                if (failsafe.radio || !set_mode(Mode::Number::ALT_HOLD, ModeReason::EKF_FAILSAFE)) {
+                    set_mode_land_with_pause(ModeReason::EKF_FAILSAFE);
+                }
+                break;
+            case FS_EKF_ACTION_LAND:
+            case FS_EKF_ACTION_LAND_EVEN_STABILIZE:
+            default:
                 set_mode_land_with_pause(ModeReason::EKF_FAILSAFE);
-            }
-            break;
-        case FS_EKF_ACTION_LAND:
-        case FS_EKF_ACTION_LAND_EVEN_STABILIZE:
-        default:
-            set_mode_land_with_pause(ModeReason::EKF_FAILSAFE);
-            break;
-    }
+                break;
+        }
 
-    // set true if ekf action is triggered
-    AP_Notify::flags.failsafe_ekf = true;
-    gcs().send_text(MAV_SEVERITY_CRITICAL, "EKF Failsafe: changed to %s Mode", flightmode->name());
-    gcs().send_error_code("0x3500", "EKF Failsafe: changed to %s Mode", flightmode->name());
+        // set true if ekf action is triggered
+        AP_Notify::flags.failsafe_ekf = true;
+        gcs().send_text(MAV_SEVERITY_CRITICAL, "EKF Failsafe: changed to %s Mode", flightmode->name());
+        gcs().send_error_code("0x3500", "EKF Failsafe: changed to %s Mode", flightmode->name());
+
+    } else { 
+        // in GPS fallback failsafe (AltHold mode) maybe due to Power/Pos failure
+        gcs().send_text(MAV_SEVERITY_WARNING, "EKF Failsafe - Land mode blocked - in GPS Emergency mode");
+        gcs().send_error_code("0x180F", "EKF Failsafe - Land mode blocked - in GPS Emergency mode");
+
+        if (flightmode->mode_number() != Mode::Number::ALT_HOLD) {
+            set_mode(Mode::Number::ALT_HOLD, ModeReason::EKF_FAILSAFE);
+            gcs().send_text(MAV_SEVERITY_WARNING, "EKF Failsafe - in GPS Emergency mode - switching to Emergencey mode");
+            gcs().send_error_code("0x1810", "EKF Failsafe - in GPS Emergency mode - switching to Emergencey mode");
+        }
+    }
 }
 
 // failsafe_ekf_off_event - actions to take when EKF failsafe is cleared
