@@ -3824,7 +3824,7 @@ void GCS_MAVLINK::handle_ga_set_param(const mavlink_message_t &msg)
                 packet_int.y = gcs()._gps_offset_info.gps_offset_east;
                 packet_int.z = gcs()._gps_offset_info.gps_offset_down;
                 AP::logger().Write_Command(packet_int, MAV_RESULT_ACCEPTED, true);
-
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS_CAL_NE_ERROR ACK sent");
                 // send an ACK back to the GCS
                 char ack_status[10] = "ACK";
                 char empty_reason[40] = "";

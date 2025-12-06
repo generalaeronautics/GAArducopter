@@ -718,11 +718,13 @@ void ModeGuided::pos_control_run()
     // apply_gps_offset as Guided mode doesn't use WPNav controller
     uint8_t mask = wp_nav->get_gps_offset_mask();
     if (mask & AC_WPNav::OFFSET_XY) {
-        offset_target.x += gcs()._gps_offset_info.gps_offset_east;
-        offset_target.y += gcs()._gps_offset_info.gps_offset_north;
+        offset_target.x += gcs()._gps_offset_info.gps_offset_north;
+        offset_target.y += gcs()._gps_offset_info.gps_offset_east;
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Applying GPS offset in GUIDED mode: %f, %f", gcs()._gps_offset_info.gps_offset_north, gcs()._gps_offset_info.gps_offset_east);
     }
     if (mask & AC_WPNav::OFFSET_Z) {
         offset_target.z -= gcs()._gps_offset_info.gps_offset_down;
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Applying GPS offset in GUIDED mode: %f", gcs()._gps_offset_info.gps_offset_down);
     }
     // Note: Z remains the same as terrain is handled separately
     pos_control->input_pos_xyz(offset_target.todouble(), terr_offset, pos_offset_z_buffer);
