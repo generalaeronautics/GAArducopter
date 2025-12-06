@@ -3778,7 +3778,11 @@ void GCS_MAVLINK::handle_ga_set_param(const mavlink_message_t &msg)
     // handler for GNSS calibration north/east offsets
     } else if (msg.msgid == MAVLINK_MSG_ID_GA_SET_PARAM_EXT) {
         mavlink_ga_set_param_ext_t packet_ext;
+        memset(&packet_ext, 0, sizeof(packet_ext));
         mavlink_msg_ga_set_param_ext_decode(&msg, &packet_ext);
+
+        // Force null termination for safety
+        packet_ext.param_id[sizeof(packet_ext.param_id)-1] = '\0';
 
         if ((packet_ext.target_system == mavlink_system.sysid && packet_ext.target_component == mavlink_system.compid) ||
             (packet_ext.target_system == BROADCAST_SYS_ID  && packet_ext.target_component == BROADCAST_COMP_ID)) {
@@ -3791,7 +3795,7 @@ void GCS_MAVLINK::handle_ga_set_param(const mavlink_message_t &msg)
                 GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GA_SET_PARAM_EXT (%u, %u) : %s", msg.sysid, msg.compid, packet_ext.param_id);
             }
 
-            if (strcmp(packet_ext.param_id, "GNSS_CAL_NE_ERROR") == 0) {
+            if (strncmp(packet_ext.param_id, "GNSS_CAL_NE_ERROR", 17) == 0) {
                 // store the offset values
                 if (packet_ext.param_aux_id1[0] != '\0') {
                     gcs()._gps_offset_info.gps_offset_north = atoi(packet_ext.param_aux_id1);
