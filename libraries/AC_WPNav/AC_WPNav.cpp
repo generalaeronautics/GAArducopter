@@ -134,6 +134,9 @@ uint8_t AC_WPNav::get_gps_offset_mask() const
             if (_current_nav_cmd == MAV_CMD_NAV_RETURN_TO_LAUNCH) {
                 mode_bit = RTL_MODE;
                 z_only = true;
+            } else if (_current_nav_cmd == MAV_CMD_NAV_TAKEOFF) {
+                mode_bit = AUTO_MODE;
+                z_only = true;
             } else {
                 mode_bit = AUTO_MODE;
             }
