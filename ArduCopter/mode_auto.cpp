@@ -785,7 +785,9 @@ bool ModeAuto::verify_command(const AP_Mission::Mission_Command& cmd)
     default:
         // error message
         gcs().send_text(MAV_SEVERITY_WARNING, "Skipping invalid cmd #%i",cmd.id);
-        gcs().send_error_code("0x1903", "Skipping invalid cmd #%i",cmd.id);
+        char error_code_str[10];
+        snprintf(error_code_str, sizeof(error_code_str), "0x%04X", 0x1910 + (int)cmd.id);
+        gcs().send_error_code(error_code_str, "Skipping invalid cmd #%i",cmd.id);
         // return true if we do not recognize the command so that we move on to the next command
         cmd_complete = true;
         break;

@@ -235,7 +235,7 @@ void Copter::check_ekf_reset()
         ekf_primary_core = ahrs.get_primary_core_index();
         AP::logger().Write_Error(LogErrorSubsystem::EKF_PRIMARY, LogErrorCode(ekf_primary_core));
         gcs().send_text(MAV_SEVERITY_WARNING, "EKF primary changed:%d", (unsigned)ekf_primary_core);
-        gcs().send_error_code("0x1707", "EKF primary changed:%d", (unsigned)ekf_primary_core);
+        gcs().send_error_code("0x1707", "EKF primary changed:1");
     }
 #endif
 }

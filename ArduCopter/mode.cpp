@@ -184,7 +184,9 @@ Mode *Copter::mode_from_mode_num(const Mode::Number mode)
 void Copter::mode_change_failed(const Mode *mode, const char *reason)
 {
     gcs().send_text(MAV_SEVERITY_WARNING, "Mode change to %s failed: %s", mode->name(), reason);
-    gcs().send_error_code("0x1805", "Mode change to %s failed: %s", mode->name(), reason);
+    char error_code_str[10];
+    snprintf(error_code_str, sizeof(error_code_str), "0x%04X", 0x1810 + (int)mode->mode_number());
+    gcs().send_error_code(error_code_str, "Mode change to %s failed: %s", mode->name(), reason);
     AP::logger().Write_Error(LogErrorSubsystem::FLIGHT_MODE, LogErrorCode(mode->mode_number()));
 }
 
