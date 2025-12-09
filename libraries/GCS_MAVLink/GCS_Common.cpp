@@ -3829,6 +3829,7 @@ void GCS_MAVLINK::handle_ga_set_param(const mavlink_message_t &msg)
                 char reason[40] = {0};
 
                 strncpy(ack_status, "ACK1", sizeof(ack_status)-1);
+                strncpy(reason, "", sizeof(reason)-1);
 
                 mavlink_msg_ga_param_ext_send(chan, msg.sysid, msg.compid,
                                                     packet_ext.param_id, ack_status,
