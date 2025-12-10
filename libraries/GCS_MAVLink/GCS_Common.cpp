@@ -3469,11 +3469,6 @@ void GCS_MAVLINK::handle_common_message(const mavlink_message_t &msg)
         handle_heartbeat(msg);
         break;
     }
-        //  GA_SET_PARAM_EXT carries north/east error values
-    case MAVLINK_MSG_ID_GA_SET_PARAM_EXT:{
-        handle_ga_set_param(msg);
-        break;
-     }
 
     case MAVLINK_MSG_ID_COMMAND_ACK: {
         handle_command_ack(msg);
@@ -3503,7 +3498,7 @@ void GCS_MAVLINK::handle_common_message(const mavlink_message_t &msg)
     case MAVLINK_MSG_ID_TIMESYNC:
         handle_timesync(msg);
         break;
-    case MAVLINK_MSG_ID_GA_GET_PARAM_EXT:
+    // case MAVLINK_MSG_ID_GA_GET_PARAM_EXT: // disabled as FCS LOG INFO is not used at all 
     case MAVLINK_MSG_ID_LOG_REQUEST_LIST:
     case MAVLINK_MSG_ID_LOG_REQUEST_DATA:
     case MAVLINK_MSG_ID_LOG_ERASE:
@@ -3678,14 +3673,17 @@ void GCS_MAVLINK::handle_common_message(const mavlink_message_t &msg)
     	break;
 
     case MAVLINK_MSG_ID_GA_GET_PARAM: // GA get param
+    case MAVLINK_MSG_ID_GA_GET_PARAM_EXT: // GA get param EXT
     	handle_ga_get_param(msg);
     	break;
 
     case MAVLINK_MSG_ID_GA_SET_PARAM: // GA set param
+    case MAVLINK_MSG_ID_GA_SET_PARAM_EXT: // GA set param EXT
     	handle_ga_set_param(msg);
     	break;
 
     case MAVLINK_MSG_ID_GA_PARAM: // GA param
+    case MAVLINK_MSG_ID_GA_PARAM_EXT: // GA param EXT
     	handle_ga_param(msg);
     	break;
 
@@ -3703,45 +3701,58 @@ void GCS_MAVLINK::handle_common_message(const mavlink_message_t &msg)
     }
 }
 
-// Handle ga_get_param
 void GCS_MAVLINK::handle_ga_get_param(const mavlink_message_t &msg)
 {
-    mavlink_ga_get_param_t packetin;
-    mavlink_msg_ga_get_param_decode(&msg, &packetin);
+    // GA GET PARAM handler
+    if (msg.msgid == MAVLINK_MSG_ID_GA_GET_PARAM) {
+        mavlink_ga_get_param_t packetin;
+        mavlink_msg_ga_get_param_decode(&msg, &packetin);
 
-    if ((packetin.target_system == mavlink_system.sysid && packetin.target_component == mavlink_system.compid) ||
-        (packetin.target_system == BROADCAST_SYS_ID && packetin.target_component == BROADCAST_COMP_ID)) {
-            
-        mavlink_ga_set_param_t packetout;
-        char invid_param_value[50] = "AP Exception:InvalidParamID";
-        char no_param_value[50] = "AP Exception:ValueNotAvailable";
+        if ((packetin.target_system == mavlink_system.sysid && packetin.target_component == mavlink_system.compid) ||
+            (packetin.target_system == BROADCAST_SYS_ID && packetin.target_component == BROADCAST_COMP_ID)) {
+                
+            mavlink_ga_set_param_t packetout;
+            char invid_param_value[50] = "AP Exception:InvalidParamID";
+            char no_param_value[50] = "AP Exception:ValueNotAvailable";
 
-        packetout.target_system = msg.sysid;
-        packetout.target_component = msg.compid;
-        memcpy(packetout.param_id, packetin.param_id, sizeof packetin.param_id);
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_GET_PARAM (%u, %u) request : %s", packetout.target_system, packetout.target_component, packetin.param_id);
+            packetout.target_system = msg.sysid;
+            packetout.target_component = msg.compid;
+            memcpy(packetout.param_id, packetin.param_id, sizeof packetin.param_id);
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_GET_PARAM (%u, %u) request : %s", packetout.target_system, packetout.target_component, packetin.param_id);
 
-        // asssigning the default param_value as "Exception:InvalidParamID"
-        memcpy(packetout.param_val, invid_param_value, sizeof invid_param_value);
+            // asssigning the default param_value as "Exception:InvalidParamID"
+            memcpy(packetout.param_val, invid_param_value, sizeof invid_param_value);
 
-        // execution based on param_id requested
-        if(strcmp(packetin.param_id,"PXHWK_ID")==0) {
-            char hwsysid[50] = {};
-            if (!hal.util->get_system_id(hwsysid)) {
-                // when not possible to obtain a value, assign param_value as "Exception:ValueNotAvailable"
-                memcpy(packetout.param_val, no_param_value, sizeof no_param_value);
-            } else {
-                memcpy(packetout.param_val, hwsysid, sizeof hwsysid);
+            // execution based on param_id requested
+            if(strcmp(packetin.param_id,"PXHWK_ID")==0) {
+                char hwsysid[50] = {};
+                if (!hal.util->get_system_id(hwsysid)) {
+                    // when not possible to obtain a value, assign param_value as "Exception:ValueNotAvailable"
+                    memcpy(packetout.param_val, no_param_value, sizeof no_param_value);
+                } else {
+                    memcpy(packetout.param_val, hwsysid, sizeof hwsysid);
+                }
+            } else if(strcmp(packetin.param_id,"AP_VERSION")==0) {
+                // send the firmware version
+                const AP_FWVersion &fwver = AP::fwversion();
+                notify_that("AP_VERSION", fwver.fw_string);
+                return;
             }
-        } else if(strcmp(packetin.param_id,"AP_VERSION")==0) {
-            // send the firmware version
-            const AP_FWVersion &fwver = AP::fwversion();
-            notify_that("AP_VERSION", fwver.fw_string);
-            return;
+
+            // send ga_set_param message
+            // mavlink_msg_ga_set_param_send(chan, packetout.target_system, packetout.target_component, packetout.param_id, packetout.param_val);
         }
 
-        // send ga_set_param message
-        mavlink_msg_ga_set_param_send(chan, packetout.target_system, packetout.target_component, packetout.param_id, packetout.param_val);
+    // GA GET PARAM EXT handler
+    } else if (msg.msgid == MAVLINK_MSG_ID_GA_GET_PARAM_EXT) {
+        mavlink_ga_get_param_ext_t packetin;
+        mavlink_msg_ga_get_param_ext_decode(&msg, &packetin);
+
+        if ((packetin.target_system == mavlink_system.sysid && packetin.target_component == mavlink_system.compid) ||
+            (packetin.target_system == BROADCAST_SYS_ID && packetin.target_component == BROADCAST_COMP_ID)) {
+
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_GET_PARAM_EXT (%u, %u) request : %s", packetin.target_system, packetin.target_component, packetin.param_id);
+        }
     }
 }
 
@@ -3865,7 +3876,18 @@ void GCS_MAVLINK::handle_ga_param(const mavlink_message_t &msg)
 
             return;
         }
-    } 
+    
+    // GA PARAM EXT handler
+    } else if (msg.msgid == MAVLINK_MSG_ID_GA_PARAM_EXT) {
+        mavlink_ga_param_ext_t packet;
+        mavlink_msg_ga_param_ext_decode(&msg, &packet);
+
+        if ((packet.target_system == mavlink_system.sysid && packet.target_component == mavlink_system.compid) ||
+            (packet.target_system == BROADCAST_SYS_ID     && packet.target_component == BROADCAST_COMP_ID)) {
+
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO,"GA_PARAM_EXT (%u, %u) : %s", packet.target_system, packet.target_component, packet.param_id);
+        }
+    }
 }
 
 // NPNT
