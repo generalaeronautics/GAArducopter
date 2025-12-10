@@ -3825,16 +3825,25 @@ void GCS_MAVLINK::handle_ga_set_param(const mavlink_message_t &msg)
                 packet_int.z = gcs()._gps_offset_info.gps_offset_down;
                 AP::logger().Write_Command(packet_int, MAV_RESULT_ACCEPTED, true);
                 // send an ACK back to the GCS
-                char ack_status[10] = {0};
-                char reason[40] = {0};
+
+                char ack_status[20] = {0};    // Zero-initialize the array
+                char reason[50] = {0};   // Zero-initialize the array
 
                 strncpy(ack_status, "ACK1", sizeof(ack_status)-1);
-                strncpy(reason, "", sizeof(reason)-1);
+                strncpy(reason, "", sizeof(reason)-1);  // Copy up to MAVLINK_MSG_GA_PARAM_FIELD_PARAM_VAL_LEN-1 characters, leave last byte as '\0'
+                mavlink_msg_ga_param_send(chan, 0,0, ack_status,reason);
 
-                mavlink_msg_ga_param_ext_send(chan, 0, 0,
-                                                    packet_ext.param_id, ack_status,
-                                                    packet_ext.param_aux_id1, packet_ext.param_aux_id2,
-                                                    packet_ext.param_aux_id3, reason);
+                // char ack_status[10] {};
+                // char reason[40] {};
+                // char param_id
+
+                // strncpy(ack_status, "ACK1", sizeof(ack_status)-1);
+                // strncpy(reason, "", sizeof(reason)-1);
+
+                // mavlink_msg_ga_param_send(chan, 0, 0,
+                //                                     packet_ext.param_id, ack_status,
+                //                                     packet_ext.param_aux_id1, packet_ext.param_aux_id2,
+                //                                     packet_ext.param_aux_id3, reason);
                 
                 GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS_CAL_NE_ERROR ACK sent");
             }
