@@ -980,9 +980,10 @@ public:
 
 
     struct {
-        char    param_id[50];         // e.g. "GNSS_CAL_NE_ERROR"
-        int32_t gps_offset_north = 0;     // in cm (from GA_SET_PARAM_EXT.param_aux_id1)
+        char    param_id[50];         // "GNSS_CAL_NED_ERROR"
+        int32_t gps_offset_north = 1000;     // in cm (from GA_SET_PARAM_EXT.param_aux_id1)
         int32_t gps_offset_east = 0;      // in cm (from GA_SET_PARAM_EXT.param_aux_id2)
+        int32_t gps_offset_down = 0;      // in cm (from GA_SET_PARAM_EXT.param_aux_id3)
 
         char    ack_status[10];       // "ACK" or "NACK" (from GA_PARAM_EXT.ack_status)
         char    reason[40];           // failure reason (GA_PARAM_EXT.reason), empty on ACK

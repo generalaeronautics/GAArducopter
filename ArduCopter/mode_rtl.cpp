@@ -34,7 +34,6 @@ void ModeRTL::restart_without_terrain()
     terrain_following_allowed = false;
     _state = SubMode::STARTING;
     _state_complete = true;
-    gcs().send_text(MAV_SEVERITY_CRITICAL, "Restarting RTL - Terrain data missing");
     gcs().send_error_code("0x3508", "Restarting RTL - Terrain data missing");
 }
 
