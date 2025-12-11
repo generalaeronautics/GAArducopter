@@ -976,7 +976,7 @@ void NavEKF3::UpdateFilter(void)
             primary = newPrimaryIndex;
             lastLaneSwitch_ms = AP::dal().millis();
             GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "EKF3 lane switch %u", primary);
-            gcs().send_error_code("0x3705", "EKF3 lane switch %u", primary);
+            gcs().send_error_code("0x3705", "EKF3 lane switch 1");
         }       
     }
 
@@ -1037,7 +1037,7 @@ void NavEKF3::checkLaneSwitch(void)
         primary = newPrimaryIndex;
         lastLaneSwitch_ms = now;
         GCS_SEND_TEXT(MAV_SEVERITY_CRITICAL, "EKF3 lane switch %u", primary);
-        gcs().send_error_code("0x3706", "EKF3 lane switch %u", primary);
+        gcs().send_error_code("0x3706", "EKF3 lane switch 1");
     }
 }
 

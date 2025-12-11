@@ -164,7 +164,9 @@ void Copter::thrust_loss_check()
         AP::logger().Write_Error(LogErrorSubsystem::THRUST_LOSS_CHECK, LogErrorCode::FAILSAFE_OCCURRED);
         // send message to gcs
         gcs().send_text(MAV_SEVERITY_EMERGENCY, "Potential Thrust Loss (%d)", (int)motors->get_lost_motor() + 1);
-        gcs().send_error_code("0x3A00", "Potential Thrust Loss (%d)", (int)motors->get_lost_motor() + 1);
+        char error_code_str[10];
+        snprintf(error_code_str, sizeof(error_code_str), "0x%04X", 0x3A00 + (int)motors->get_lost_motor());
+        gcs().send_error_code(error_code_str, "Potential Thrust Loss (%d)", (int)motors->get_lost_motor() + 1);
         // enable thrust loss handling
         motors->set_thrust_boost(true);
         // the motors library disables this when it is no longer needed to achieve the commanded output
