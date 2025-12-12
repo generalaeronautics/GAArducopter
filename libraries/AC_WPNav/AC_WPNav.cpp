@@ -116,7 +116,7 @@ const AP_Param::GroupInfo AC_WPNav::var_info[] = {
 
 // Define bitmasks for each flight mode (can move to header or constants file)
 #define AUTO_MODE    (1 << 0)  // 0b0001
-#define GUIDED_MODE  (1 << 1)  // 0b0010
+#define GUIDED_MODE  (1 << 9)  // we don't want to add offset in Guided mode
 #define RTL_MODE     (1 << 2)  // 0b0100
 
 uint8_t AC_WPNav::get_gps_offset_mask() const
@@ -407,11 +407,9 @@ bool AC_WPNav::set_wp_destination(const Vector3f& destination, bool terrain_alt)
     if (mask & OFFSET_XY) {
         adjusted_destination.x += gcs()._gps_offset_info.gps_offset_north;
         adjusted_destination.y += gcs()._gps_offset_info.gps_offset_east;
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Applying GPS offset in WPNav: %d, %d", gcs()._gps_offset_info.gps_offset_north, gcs()._gps_offset_info.gps_offset_east);
     }
     if (mask & OFFSET_Z) {
         adjusted_destination.z -= gcs()._gps_offset_info.gps_offset_down;
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Applying GPS offset in WPNav: %d", gcs()._gps_offset_info.gps_offset_down);
     }
     // Assign the adjusted point to be used as origin for next leg
     _destination = adjusted_destination;
@@ -455,11 +453,9 @@ bool AC_WPNav::set_wp_destination_next(const Vector3f& destination, bool terrain
     if (mask & OFFSET_XY) {
         adjusted_next_destination.x += gcs()._gps_offset_info.gps_offset_north;
         adjusted_next_destination.y += gcs()._gps_offset_info.gps_offset_east;
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Applying GPS offset in WPNav: %d, %d", gcs()._gps_offset_info.gps_offset_north, gcs()._gps_offset_info.gps_offset_east);
     }
     if (mask & OFFSET_Z) {
         adjusted_next_destination.z -= gcs()._gps_offset_info.gps_offset_down;
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Applying GPS offset in WPNav: %d", gcs()._gps_offset_info.gps_offset_down);
     } 
 
     _scurve_next_leg.calculate_track(_destination, adjusted_next_destination,
