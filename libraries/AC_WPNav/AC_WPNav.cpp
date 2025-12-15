@@ -440,6 +440,26 @@ bool AC_WPNav::set_wp_destination(const Vector3f& destination, bool terrain_alt)
 /// set next destination using position vector (distance from ekf origin in cm)
 ///     terrain_alt should be true if destination.z is a desired altitude above terrain
 ///     provide next_destination
+// shift origin and destination z-axis by specific amount
+void AC_WPNav::shift_wp_origin_and_destination_z(float shift_cm)
+{
+    const float old_origin_z = _origin.z;
+    const float old_dest_z = _destination.z;
+
+    _origin.z += shift_cm;
+    _destination.z += shift_cm;
+
+    // static uint32_t last_print_ms = 0;
+    // if (AP_HAL::millis() - last_print_ms > 200) {
+    //     last_print_ms = AP_HAL::millis();
+    //     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "WPNav Shift: Org %.2f -> %.2f, Dest %.2f -> %.2f (Shift: %.2f)",
+    //                   (double)old_origin_z, (double)_origin.z,
+    //                   (double)old_dest_z, (double)_destination.z,
+    //                   (double)shift_cm);
+    // }
+}
+
+/// set_wp_destination_next - set the next destination for the vehicle
 bool AC_WPNav::set_wp_destination_next(const Vector3f& destination, bool terrain_alt)
 {
     // do not add next point if alt types don't match

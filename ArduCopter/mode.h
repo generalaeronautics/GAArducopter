@@ -570,6 +570,8 @@ private:
         uint8_t cmd_count;                  // number of commands in the cmd array
         AP_Mission::Mission_Command cmd[mis_change_detect_cmd_max]; // local copy of the next few mission commands
     } mis_change_detect = {};
+
+    float _altitude_offset_cm = 0.0f;   // altitude offset in cm applied to all waypoints
 };
 
 #if AUTOTUNE_ENABLED == ENABLED

@@ -24,6 +24,7 @@ bool ModeAuto::init(bool ignore_checks)
 {
     if (mission.num_commands() > 1 || ignore_checks) {
         _mode = SubMode::LOITER;
+        _altitude_offset_cm = 0.0f;
 
         // reject switching to auto mode if landed with motors armed but first command is not a takeoff (reduce chance of flips)
         if (motors->armed() && copter.ap.land_complete && !mission.starts_with_takeoff_cmd()) {
@@ -834,6 +835,38 @@ void ModeAuto::wp_run()
         return;
     }
 
+    // process pilot's throttle input
+    if (!copter.failsafe.radio) {
+        float target_climb_rate = 0.0f;
+        const float throttle_control = channel_throttle->get_control_in();
+        const float mid_stick = copter.get_throttle_mid();
+        const float deadband_top = mid_stick + copter.g.throttle_deadzone;
+        const float deadband_bottom = mid_stick - copter.g.throttle_deadzone;
+
+        if (throttle_control < deadband_bottom) {
+            // below the deadband, scale using WPNAV_SPEED_DN
+            target_climb_rate = -wp_nav->get_default_speed_down() * (deadband_bottom - throttle_control) / deadband_bottom;
+        } else if (throttle_control > deadband_top) {
+            // above the deadband, scale using WPNAV_SPEED_UP
+            target_climb_rate = wp_nav->get_default_speed_up() * (throttle_control - deadband_top) / (1000.0f - deadband_top);
+        }
+
+        if (!is_zero(target_climb_rate)) {
+            float z_change_cm = target_climb_rate * G_Dt;
+            wp_nav->shift_wp_origin_and_destination_z(z_change_cm);
+            _altitude_offset_cm += z_change_cm;
+            
+            // static uint32_t last_print_ms = 0;
+            // if (AP_HAL::millis() - last_print_ms > 1000) { // Print at 5Hz max
+            //     last_print_ms = AP_HAL::millis();
+            //     gcs().send_text(MAV_SEVERITY_INFO, "Auto Nudge: Input: %.2f, ClimbRate: %.2f, Offset: %.2f",
+            //                     (double)throttle_control,
+            //                     (double)target_climb_rate,
+            //                     (double)_altitude_offset_cm);
+            // }
+        }
+    }
+
     // set motors to full range
     motors->set_desired_spool_state(AP_Motors::DesiredSpoolState::THROTTLE_UNLIMITED);
 
@@ -1147,6 +1180,11 @@ Location ModeAuto::loc_from_cmd(const AP_Mission::Mission_Command& cmd, const Lo
             ret.set_alt_cm(default_loc.alt, default_loc.get_alt_frame());
         }
     }
+
+    if (!is_zero(_altitude_offset_cm)) {
+        ret.set_alt_cm(ret.alt + _altitude_offset_cm, ret.get_alt_frame());
+    }
+
     return ret;
 }
 

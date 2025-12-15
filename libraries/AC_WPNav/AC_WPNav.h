@@ -122,6 +122,9 @@ public:
     virtual bool set_wp_destination(const Vector3f& destination, bool terrain_alt = false);
     bool set_wp_destination_next(const Vector3f& destination, bool terrain_alt = false);
 
+    /// shift_wp_origin_and_destination_z - shift the origin and destination of the current leg by specific amount
+    void shift_wp_origin_and_destination_z(float shift_cm);
+
     /// set waypoint destination using NED position vector from ekf origin in meters
     ///     provide next_destination_NED if known
     bool set_wp_destination_NED(const Vector3f& destination_NED);
