@@ -3808,10 +3808,8 @@ void GCS_MAVLINK::handle_ga_set_param(const mavlink_message_t &msg)
 
             if (strncmp(packet_ext.param_id, "GNSS_CAL_NE_ERROR", 17) == 0) {
                 // store the offset values
-                if (packet_ext.param_aux_id1[0] != '\0') {
+                if (packet_ext.param_aux_id1[0] != '\0' && packet_ext.param_aux_id2[0] != '\0') {
                     gcs()._gps_offset_info.gps_offset_north = atoi(packet_ext.param_aux_id1);
-                }
-                if (packet_ext.param_aux_id2[0] != '\0') {
                     gcs()._gps_offset_info.gps_offset_east  = atoi(packet_ext.param_aux_id2);
                 }
                 if (packet_ext.param_aux_id3[0] != '\0') {
