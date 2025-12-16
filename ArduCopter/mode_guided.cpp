@@ -722,14 +722,14 @@ void ModeGuided::pos_control_run()
         offset_target.x += gcs()._gps_offset_info.gps_offset_north;
         offset_target.y += gcs()._gps_offset_info.gps_offset_east;
         if (count % 100 == 0) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Applying GPS offset in GUIDED mode: %d, %d", gcs()._gps_offset_info.gps_offset_north, gcs()._gps_offset_info.gps_offset_east);
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Applying GPS offset in GUIDED mode (m): %0.2f, %0.2f", (double)gcs()._gps_offset_info.gps_offset_north, (double)gcs()._gps_offset_info.gps_offset_east);
         }
-    
     }
+
     if (mask & AC_WPNav::OFFSET_Z) {
         offset_target.z -= gcs()._gps_offset_info.gps_offset_down;
         if (count % 100 == 0) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Applying GPS offset in GUIDED mode: %d", gcs()._gps_offset_info.gps_offset_down);
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Applying GPS offset in GUIDED mode (m): %0.2f", (double)gcs()._gps_offset_info.gps_offset_down);
         }
     }
     
