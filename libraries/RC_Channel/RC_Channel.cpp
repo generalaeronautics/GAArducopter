@@ -18,6 +18,7 @@
  */
 
 #include <stdlib.h>
+#include <stdio.h>
 #include <cmath>
 
 #include <AP_HAL/AP_HAL.h>
@@ -525,15 +526,12 @@ void RC_Channel::init_aux_function(const aux_func_t ch_option, const AuxSwitchPo
         run_aux_function(ch_option, ch_flag, AuxFuncTriggerSource::INIT);
         break;
     default:
-        gcs().send_text(MAV_SEVERITY_WARNING, "Failed to init: RC%u_OPTION: %u\n",
-                           (unsigned)(this->ch_in+1), (unsigned)ch_option);
+        gcs().send_text(MAV_SEVERITY_WARNING, "Failed to init: RC%u_OPTION: %u\n", (unsigned)(this->ch_in+1), (unsigned)ch_option);
         char error_code_str[10];
         snprintf(error_code_str, sizeof(error_code_str), "0x%04X", 0x100A + (int)this->ch_in);
-        gcs().send_error_code(error_code_str, "Failed to init: RC%u_OPTION: %u\n",
-                           (unsigned)(this->ch_in+1), (unsigned)ch_option);
+        gcs().send_error_code(error_code_str, "Failed to init: RC%u_OPTION: %u\n", (unsigned)(this->ch_in+1), (unsigned)ch_option);
 #if CONFIG_HAL_BOARD == HAL_BOARD_SITL
-        AP_BoardConfig::config_error("Failed to init: RC%u_OPTION: %u",
-                           (unsigned)(this->ch_in+1), (unsigned)ch_option);
+        AP_BoardConfig::config_error("Failed to init: RC%u_OPTION: %u", (unsigned)(this->ch_in+1), (unsigned)ch_option);
 #endif
         break;
     }
