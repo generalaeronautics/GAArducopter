@@ -3841,11 +3841,11 @@ void GCS_MAVLINK::handle_ga_set_param(const mavlink_message_t &msg)
                 strncpy(ack_status, "ACK", sizeof(ack_status)-1);
                 strncpy(reason, "", sizeof(reason)-1);
 
-                mavlink_msg_ga_param_ext_send(chan, 0, 0,
+                mavlink_msg_ga_param_ext_send(chan, BROADCAST_SYS_ID, BROADCAST_COMP_ID,
                                                     packet_ext.param_id, ack_status,
                                                     packet_ext.param_aux_id1, packet_ext.param_aux_id2,
                                                     packet_ext.param_aux_id3, reason);
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS_CAL_NE_ERROR ACK sent");
+                // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS_CAL_NE_ERROR ACK sent");
             }
         }
 
