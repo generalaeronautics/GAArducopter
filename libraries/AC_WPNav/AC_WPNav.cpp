@@ -109,14 +109,20 @@ const AP_Param::GroupInfo AC_WPNav::var_info[] = {
     // @Values: Bit 0 (0b0001) → AUTO mode, Bit 1 (0b0010) → GUIDED mode, Bit 2 (0b0100) → RTL mode
     // @User: Advanced
     AP_GROUPINFO("OFFS_MODE",  14, AC_WPNav, _offset_mode, 0),
-   
+    
+    // @Param: NUDGE_MODE
+    // @DisplayName: Pilot Nudge Mode
+    // @Description: Controls in which flight modes the pilot can nudge the altitude using throttle stick.
+    // @Values: Bit 0 (1) → AUTO mode, Bit 1 (2) → GUIDED mode, Bit 2 (4) → RTL mode
+    // @User: Advanced
+    AP_GROUPINFO("NUDGE_MODE", 15, AC_WPNav, _nudge_mode, 0),
 
     AP_GROUPEND
 };
 
 // Define bitmasks for each flight mode (can move to header or constants file)
 #define AUTO_MODE    (1 << 0)  // 0b0001
-#define GUIDED_MODE  (1 << 9)  // we don't want to add offset in Guided mode
+#define GUIDED_MODE  (1 << 1)  // 0b0010 (Corrected from 1<<9)
 #define RTL_MODE     (1 << 2)  // 0b0100
 
 uint8_t AC_WPNav::get_gps_offset_mask() const
@@ -163,6 +169,28 @@ uint8_t AC_WPNav::get_gps_offset_mask() const
         return z_only ? OFFSET_Z : OFFSET_ALL;
     }
     return OFFSET_NONE;
+}
+
+bool AC_WPNav::is_pilot_nudge_enabled() const
+{
+    uint8_t nudge_mask = _nudge_mode.get();
+    
+    // Define bits again for clarity (or reuse if defined globally)
+    // Using simple values for now
+    const uint8_t MASK_AUTO   = (1 << 0);
+    const uint8_t MASK_GUIDED = (1 << 1);
+    const uint8_t MASK_RTL    = (1 << 2);
+
+    switch (_vehicle_mode_number) {
+        case 3: // AUTO
+            return (nudge_mask & MASK_AUTO) != 0;
+        case 4: // GUIDED
+            return (nudge_mask & MASK_GUIDED) != 0;
+        case 6: // RTL
+            return (nudge_mask & MASK_RTL) != 0;
+        default:
+            return false;
+    }
 }
 
 
@@ -443,8 +471,8 @@ bool AC_WPNav::set_wp_destination(const Vector3f& destination, bool terrain_alt)
 // shift origin and destination z-axis by specific amount
 void AC_WPNav::shift_wp_origin_and_destination_z(float shift_cm)
 {
-    const float old_origin_z = _origin.z;
-    const float old_dest_z = _destination.z;
+    // const float old_origin_z = _origin.z;
+    // const float old_dest_z = _destination.z;
 
     _origin.z += shift_cm;
     _destination.z += shift_cm;

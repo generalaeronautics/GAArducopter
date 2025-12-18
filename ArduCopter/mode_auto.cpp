@@ -836,7 +836,7 @@ void ModeAuto::wp_run()
     }
 
     // process pilot's throttle input
-    if (!copter.failsafe.radio) {
+    if (wp_nav->is_pilot_nudge_enabled() && !copter.failsafe.radio) {
         float target_climb_rate = 0.0f;
         const float throttle_control = channel_throttle->get_control_in();
         const float mid_stick = copter.get_throttle_mid();

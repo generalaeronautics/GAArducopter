@@ -1255,6 +1255,8 @@ private:
 
     bool terrain_following_allowed;
 
+    float _altitude_offset_cm = 0.0f; // altitude offset in cm applied to waypoints in RTL mode
+
     // enum for RTL_OPTIONS parameter
     enum class Options : int32_t {
         // First pair of bits are still available, pilot yaw was mapped to bit 2 for symmetry with auto

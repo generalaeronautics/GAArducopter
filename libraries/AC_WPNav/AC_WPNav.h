@@ -39,6 +39,7 @@ public:
         OFFSET_ALL  = 3
     };
     uint8_t get_gps_offset_mask() const; 
+    bool is_pilot_nudge_enabled() const;
     void set_vehicle_mode_number(int16_t mode_number);
     void set_current_nav_cmd(uint16_t nav_cmd); 
 
@@ -253,6 +254,7 @@ protected:
     AP_Float    _terrain_margin;        // terrain following altitude margin. vehicle will stop if distance from target altitude is larger than this margin
     AP_Int8     _notify_change_speed;   // Change Speed status notifications enable/disable
     AP_Int8     _offset_mode; 
+    AP_Int8     _nudge_mode;
 
     float _last_wp_speed_cms;  // last recorded WPNAV_SPEED, used for changing speed in-flight
 
