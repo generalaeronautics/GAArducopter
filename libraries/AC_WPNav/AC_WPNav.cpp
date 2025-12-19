@@ -106,7 +106,7 @@ const AP_Param::GroupInfo AC_WPNav::var_info[] = {
     // @Param: OFFS_MODE
     // @DisplayName: Add GPS position offset correction to the specified flight modes
     // @Description: Controls in which flight modes the GPS position offset correction needs to be applied.
-    // @Values: Bit 0 (0b0001) → AUTO mode, Bit 1 (0b0010) → GUIDED mode, Bit 2 (0b0100) → RTL mode
+    // @Values: Bit 0 (0b0001) → AUTO mode, Bit 1 (0b0010) → GUIDED mode, Bit 2 (0b0100) → RTL mode, Bit 3 (0b1000) → AUTO_RTL mode
     // @User: Advanced
     AP_GROUPINFO("OFFS_MODE",  14, AC_WPNav, _offset_mode, 0),
     
@@ -122,8 +122,9 @@ const AP_Param::GroupInfo AC_WPNav::var_info[] = {
 
 // Define bitmasks for each flight mode (can move to header or constants file)
 #define AUTO_MODE    (1 << 0)  // 0b0001
-#define GUIDED_MODE  (1 << 1)  // 0b0010 (Corrected from 1<<9)
+#define GUIDED_MODE  (1 << 9)  // Don't want to apply offset to GUIDED mode
 #define RTL_MODE     (1 << 2)  // 0b0100
+#define AUTO_RTL_MODE (1 << 3) // 0b1000
 
 uint8_t AC_WPNav::get_gps_offset_mask() const
 {
@@ -138,7 +139,7 @@ uint8_t AC_WPNav::get_gps_offset_mask() const
         case 3:
             // only z offset for rtl
             if (_current_nav_cmd == MAV_CMD_NAV_RETURN_TO_LAUNCH) {
-                mode_bit = RTL_MODE;
+                mode_bit = AUTO_RTL_MODE;
                 z_only = true;
             } else if (_current_nav_cmd == MAV_CMD_NAV_TAKEOFF) {
                 mode_bit = AUTO_MODE;
