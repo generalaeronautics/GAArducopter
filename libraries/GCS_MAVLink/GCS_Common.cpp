@@ -3817,9 +3817,7 @@ void GCS_MAVLINK::handle_ga_set_param(const mavlink_message_t &msg)
                 }
 
                 strncpy(gcs()._gps_offset_info.param_id, packet_ext.param_id, sizeof(gcs()._gps_offset_info.param_id));
-
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GA_SET_PARAM_EXT: %s N=%d E=%d D=%d", 
-                                                 packet_ext.param_id, (int16_t)gcs()._gps_offset_info.gps_offset_north, (int16_t)gcs()._gps_offset_info.gps_offset_east,  (int16_t)gcs()._gps_offset_info.gps_offset_down);
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS_CAL_NE_ERROR N=%d E=%d D=%d", (int16_t)gcs()._gps_offset_info.gps_offset_north, (int16_t)gcs()._gps_offset_info.gps_offset_east,  (int16_t)gcs()._gps_offset_info.gps_offset_down);
 
                 // log the packet:
                 mavlink_command_int_t packet_int;
@@ -3845,7 +3843,6 @@ void GCS_MAVLINK::handle_ga_set_param(const mavlink_message_t &msg)
                                                     packet_ext.param_id, ack_status,
                                                     packet_ext.param_aux_id1, packet_ext.param_aux_id2,
                                                     packet_ext.param_aux_id3, reason);
-                // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS_CAL_NE_ERROR ACK sent");
             }
         }
 

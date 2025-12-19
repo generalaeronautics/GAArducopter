@@ -718,25 +718,23 @@ void ModeGuided::pos_control_run()
     Vector3f offset_target = guided_pos_target_cm.tofloat();
     // apply_gps_offset as Guided mode doesn't use WPNav controller
     uint8_t mask = wp_nav->get_gps_offset_mask();
+    bool applied_offset = false;
     if (mask & AC_WPNav::OFFSET_XY) {
         offset_target.x += gcs()._gps_offset_info.gps_offset_north;
         offset_target.y += gcs()._gps_offset_info.gps_offset_east;
-        if (count % 100 == 0) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Applying GPS offset in GUIDED mode (m): %0.2f, %0.2f", (double)gcs()._gps_offset_info.gps_offset_north, (double)gcs()._gps_offset_info.gps_offset_east);
-        }
+        applied_offset = true;
     }
 
     if (mask & AC_WPNav::OFFSET_Z) {
         offset_target.z -= gcs()._gps_offset_info.gps_offset_down;
-        if (count % 100 == 0) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Applying GPS offset in GUIDED mode (m): %0.2f", (double)gcs()._gps_offset_info.gps_offset_down);
-        }
+        applied_offset = true;
     }
     
-    if (count % 100 == 0) {
+    if (count % 1000 == 0) {
         count = 0;
         // Debug print for target
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Guided Target: %.2f, %.2f, %.2f", (double)guided_pos_target_cm.x, (double)guided_pos_target_cm.y, (double)guided_pos_target_cm.z);
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Guided Original Target (m): %.2f, %.2f, %.2f", (double)guided_pos_target_cm.x/100.0f, (double)guided_pos_target_cm.y/100.0f, (double)guided_pos_target_cm.z/100.0f);
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Guided Offsetted Target [%u] (m): %.2f, %.2f, %.2f", (uint8_t)applied_offset, (double)offset_target.x/100.0f, (double)offset_target.y/100.0f, (double)offset_target.z/100.0f);
     }
     count++; 
     // Note: Z remains the same as terrain is handled separately
