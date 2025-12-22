@@ -102,7 +102,8 @@ public:
     ///
 
     /// check - returns the fence type that has been breached (if any)
-    uint8_t check();
+    ///     offset is added to the vehicle's current position before checking if it is inside the fence
+    uint8_t check(const Vector2f& offset = Vector2f(0.0f, 0.0f));
 
     // returns true if the destination is within fence (used to reject waypoints outside the fence)
     bool check_destination_within_fence(const Location& loc);
@@ -166,10 +167,10 @@ private:
     bool check_fence_alt_min();
 
     /// check_fence_polygon - true if polygon fence has been newly breached
-    bool check_fence_polygon();
+    bool check_fence_polygon(const Vector2f& offset);
 
     /// check_fence_circle - true if circle fence has been newly breached
-    bool check_fence_circle();
+    bool check_fence_circle(const Vector2f& offset);
 
     /// record_breach - update breach bitmask, time and count
     void record_breach(uint8_t fence_type);

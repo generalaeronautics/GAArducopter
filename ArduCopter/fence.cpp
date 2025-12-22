@@ -11,7 +11,12 @@ void Copter::fence_check()
     const uint8_t orig_breaches = fence.get_breaches();
 
     // check for new breaches; new_breaches is bitmask of fence types breached
-    const uint8_t new_breaches = fence.check();
+    Vector2f offset; // initialised to 0,0
+    if (wp_nav->get_gps_offset_mask() & AC_WPNav::OFFSET_XY) {
+        offset.x = gcs()._gps_offset_info.gps_offset_north;
+        offset.y = gcs()._gps_offset_info.gps_offset_east;
+    }
+    const uint8_t new_breaches = fence.check(offset);
 
     // we still don't do anything when disarmed, but we do check for fence breaches.
     // fence pre-arm check actually checks if any fence has been breached 

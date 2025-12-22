@@ -440,11 +440,22 @@ bool AC_Fence::check_fence_alt_min()
 // check_fence_polygon - returns true if the poly fence is freshly
 // breached.  That includes being inside exclusion zones and outside
 // inclusions zones
-bool AC_Fence::check_fence_polygon()
+bool AC_Fence::check_fence_polygon(const Vector2f& offset)
 {
     const bool was_breached = _breached_fences & AC_FENCE_TYPE_POLYGON;
-    const bool breached = ((_enabled_fences & AC_FENCE_TYPE_POLYGON) &&
-                           _poly_loader.breached());
+    bool breached = false;
+    if (_enabled_fences & AC_FENCE_TYPE_POLYGON) {
+        if (offset.is_zero()) {
+            breached = _poly_loader.breached();
+        } else {
+            struct Location loc;
+            if (AP::ahrs().get_position(loc)) {
+                loc.offset(-offset.x, -offset.y);
+                breached = _poly_loader.breached(loc);
+            }
+        }
+    }
+
     if (breached) {
         if (!was_breached) {
             record_breach(AC_FENCE_TYPE_POLYGON);
@@ -462,7 +473,7 @@ bool AC_Fence::check_fence_polygon()
 /// parameters) has been freshly breached.  May also set up a backup
 /// fence outside the fence and return a fresh breach if that backup
 /// fence is breaced.
-bool AC_Fence::check_fence_circle()
+bool AC_Fence::check_fence_circle(const Vector2f& offset)
 {
     if (!(_enabled_fences & AC_FENCE_TYPE_CIRCLE)) {
         // not enabled; no breach
@@ -471,6 +482,7 @@ bool AC_Fence::check_fence_circle()
 
     Vector2f home;
     if (AP::ahrs().get_relative_position_NE_home(home)) {
+        home -= offset;
         // we (may) remain breached if we can't update home
         _home_distance = home.length();
     }
@@ -507,7 +519,7 @@ bool AC_Fence::check_fence_circle()
 
 
 /// check - returns bitmask of fence types breached (if any)
-uint8_t AC_Fence::check()
+uint8_t AC_Fence::check(const Vector2f& offset)
 {
     uint8_t ret = 0;
 
@@ -544,12 +556,12 @@ uint8_t AC_Fence::check()
     }
 
     // circle fence check
-    if (check_fence_circle()) {
+    if (check_fence_circle(offset)) {
         ret |= AC_FENCE_TYPE_CIRCLE;
     }
 
     // polygon fence check
-    if (check_fence_polygon()) {
+    if (check_fence_polygon(offset)) {
         ret |= AC_FENCE_TYPE_POLYGON;
     }
 
