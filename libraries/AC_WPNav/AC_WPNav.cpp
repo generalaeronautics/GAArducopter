@@ -106,7 +106,7 @@ const AP_Param::GroupInfo AC_WPNav::var_info[] = {
     // @Param: OFFS_MODE
     // @DisplayName: Add GPS position offset correction to the specified flight modes
     // @Description: Controls in which flight modes the GPS position offset correction needs to be applied.
-    // @Values: Bit 0 (0b0001) → AUTO mode, Bit 1 (0b0010) → GUIDED mode, Bit 2 (0b0100) → RTL mode, Bit 3 (0b1000) → AUTO_RTL mode
+    // @Values: Bit 0 (0b0001) → AUTO mode, Bit 1 (0b0010) → AUTO_RTL mode, Bit 2 (0b0100) → RTL mode, Bit 3 (0b1000) -> LOITER mode
     // @User: Advanced
     AP_GROUPINFO("OFFS_MODE",  14, AC_WPNav, _offset_mode, 0),
     
@@ -121,10 +121,11 @@ const AP_Param::GroupInfo AC_WPNav::var_info[] = {
 };
 
 // Define bitmasks for each flight mode (can move to header or constants file)
-#define AUTO_MODE    (1 << 0)  // 0b0001
-#define GUIDED_MODE  (1 << 9)  // Don't want to apply offset to GUIDED mode
-#define RTL_MODE     (1 << 2)  // 0b0100
-#define AUTO_RTL_MODE (1 << 3) // 0b1000
+#define AUTO_MODE     (1 << 0)  // 0b00001
+#define AUTO_RTL_MODE (1 << 1)  // 0b00010
+#define RTL_MODE      (1 << 2)  // 0b00100
+#define LOITER_MODE   (1 << 3)  // 0b01000
+#define GUIDED_MODE   (1 << 9)  // Don't want to apply offset to GUIDED mode
 
 uint8_t AC_WPNav::get_gps_offset_mask() const
 {
@@ -156,6 +157,10 @@ uint8_t AC_WPNav::get_gps_offset_mask() const
             } else {
                 mode_bit = GUIDED_MODE;
             }
+            break;
+        // case LOITER mode
+        case 5:
+            mode_bit = LOITER_MODE;
             break;
         // case RTL mode
         case 6:
