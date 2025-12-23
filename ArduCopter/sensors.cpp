@@ -320,7 +320,7 @@ bool Copter::rangefinder_up_ok() const
 }
 
 /*
-  get inertially interpolated rangefinder height. Inertial height is
+  get inertially interpolated rangefinder height (well processed). Inertial height is
   recorded whenever we update the rangefinder height, then we use the
   difference between the inertial height at that time and the current
   inertial height to give us interpolation of height from rangefinder
@@ -330,12 +330,28 @@ bool Copter::get_rangefinder_height_interpolated_cm(int32_t& ret)
     if (!rangefinder_alt_ok()) {
         return false;
     }
-    ret = rangefinder_tmp_state.alt_cm_glitch_protected;
+    ret = rangefinder_state.alt_cm_glitch_protected;
     float inertial_alt_cm = inertial_nav.get_altitude();
     ret += inertial_alt_cm - rangefinder_state.inertial_alt_cm;
     return true;
 }
 
+/*
+  get inertially interpolated rangefinder height (original glitch protected). 
+  Inertial height is recorded whenever we update the rangefinder height, 
+  then we use the difference between the inertial height at that time and the 
+  current inertial height to give us interpolation of height from rangefinder
+ */
+bool Copter::get_rangefinder_raw_height_interpolated_cm(int32_t& ret)
+{
+    if (!rangefinder_alt_ok()) {
+        return false;
+    }
+    ret = rangefinder_tmp_state.alt_cm_glitch_protected;
+    float inertial_alt_cm = inertial_nav.get_altitude();
+    ret += inertial_alt_cm - rangefinder_state.inertial_alt_cm;
+    return true;
+}
 
 /*
   update RPM sensors

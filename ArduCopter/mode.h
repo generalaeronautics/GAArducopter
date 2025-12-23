@@ -85,6 +85,7 @@ public:
     virtual float crosstrack_error() const { return 0.0f;}
 
     int32_t get_alt_above_ground_cm(void);
+    int32_t get_alt_above_ground_raw_cm(void);
     int32_t get_alt_above_ground_cm(int8_t& alt_type); // function overload of get_alt_above_ground_cm with alt_type returned
     int32_t get_alt_above_ground_cm_from_alt_type(int8_t alt_type);
 

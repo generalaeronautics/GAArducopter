@@ -299,6 +299,7 @@ private:
       return rangefinder height interpolated using inertial altitude
      */
     bool get_rangefinder_height_interpolated_cm(int32_t& ret);
+    bool get_rangefinder_raw_height_interpolated_cm(int32_t& ret);
 
     class SurfaceTracking {
     public:

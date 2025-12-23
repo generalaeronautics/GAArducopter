@@ -524,6 +524,26 @@ int32_t Mode::get_alt_above_ground_cm(void)
 }
 
 /*
+  get a height above ground raw estimate for landing
+ */
+int32_t Mode::get_alt_above_ground_raw_cm(void)
+{
+    int32_t alt_above_ground_cm;
+    if (copter.get_rangefinder_raw_height_interpolated_cm(alt_above_ground_cm)) {
+        return alt_above_ground_cm;
+    }
+    if (!pos_control->is_active_xy()) {
+        return copter.current_loc.alt;
+    }
+    if (copter.current_loc.get_alt_cm(Location::AltFrame::ABOVE_TERRAIN, alt_above_ground_cm)) {
+        return alt_above_ground_cm;
+    }
+
+    // Assume the Earth is flat:
+    return copter.current_loc.alt;
+}
+
+/*
   get a height above ground estimate for landing, along with the type of alt returned
   This is a replica of the "get_alt_above_ground_cm()" function
  */
@@ -584,7 +604,7 @@ void Mode::land_run_vertical_control(bool pause_descent)
     if (!pause_descent) {
 
         // do not ignore limits until we have slowed down for landing
-        ignore_descent_limit = (MAX(g2.land_alt_low,100) > get_alt_above_ground_cm()) || copter.ap.land_complete_maybe;
+        ignore_descent_limit = (MAX(g2.land_alt_low, 100) > get_alt_above_ground_raw_cm()) || copter.ap.land_complete_maybe;
 
         float max_land_descent_velocity;
         if (g.land_speed_high > 0) {
@@ -596,16 +616,13 @@ void Mode::land_run_vertical_control(bool pause_descent)
         // Don't speed up for landing.
         max_land_descent_velocity = MIN(max_land_descent_velocity, -abs(g.land_speed));
 
-        use_Alt = get_alt_above_ground_cm();
+        use_Alt = get_alt_above_ground_raw_cm();
         int16_t terrain_undul_var = constrain_int16(g2.land_consider_local_Terr_und.get(),-1,10000);; // local terrain undulations/variations wrt home
-        int32_t RNGFNDAlt = copter.well_detected ? copter.actual_salt : copter.surface_tracking.get_valid_rangefinder_alt(); // Processed/filtered Rangefinder Altitude
+        int32_t RNGFNDAlt = copter.rangefinder_tmp_state.alt_cm_glitch_protected; // glitch-processed/filtered Rangefinder Altitude
 
         // setting whether to use rangefinder Alt or not and also printing the status text in GCS
         if (terrain_undul_var >= 0) {
             if (land_status_txt_en[0]) {
-                if (copter.well_detected) {
-                    // GCS_SEND_TEXT(MAV_SEVERITY_WARNING,"Warning: Triggering land over Well");
-                }
                 GCS_SEND_TEXT(MAV_SEVERITY_INFO,"Landing (using rangefinder)");
                 land_status_txt_en[0] = false;
                 land_status_txt_en[1] = true;
