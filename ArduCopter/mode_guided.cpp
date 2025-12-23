@@ -733,8 +733,10 @@ void ModeGuided::pos_control_run()
     if (count % 1000 == 0) {
         count = 0;
         // Debug print for target
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Guided Original Target (m): %.2f, %.2f, %.2f", (double)guided_pos_target_cm.x/100.0f, (double)guided_pos_target_cm.y/100.0f, (double)guided_pos_target_cm.z/100.0f);
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Guided Offsetted Target [%u] (m): %.2f, %.2f, %.2f", (uint8_t)applied_offset, (double)offset_target.x/100.0f, (double)offset_target.y/100.0f, (double)offset_target.z/100.0f);
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Guided Orig Target (m): %.2f, %.2f, %.2f", (float)guided_pos_target_cm.x/100.0f, (float)guided_pos_target_cm.y/100.0f, (float)guided_pos_target_cm.z/100.0f);
+        if (applied_offset) {
+            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Guided Offs Target (m): %.2f, %.2f, %.2f", (float)offset_target.x/100.0f, (float)offset_target.y/100.0f, (float)offset_target.z/100.0f);
+        }
     }
     count++; 
     // Note: Z remains the same as terrain is handled separately

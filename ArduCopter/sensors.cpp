@@ -439,6 +439,9 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
         salt_mod_past = salt_mod;
         curr_alt = inertial_altitude;
         prev_alt = curr_alt;
+        reset_target_count = 0;
+        pos_offset_z_cm_past = 0;
+
     } else {
         Vector3f curr_pos = inertial_position;
         prev_alt = curr_alt;
@@ -532,7 +535,21 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
 
         actual_salt = rangefinder_alt_cm;
         if (well_detected) {
-            float salt_target = (copter.pos_control->get_pos_target_z_cm() - copter.pos_control->get_pos_offset_z_cm());
+            // update reset_target_count
+            if (surface_tracking.get_reset_target()) {
+                if (reset_target_count < 100) {
+                    reset_target_count++;
+                }
+            } else {
+                reset_target_count = 0;
+            }
+
+            // hold pos_z_offset during reset_target process (also with count-out)
+            if (!surface_tracking.get_reset_target() || reset_target_count >= 100) {
+                pos_offset_z_cm_past = copter.pos_control->get_pos_offset_z_cm();
+            }
+
+            float salt_target = (copter.pos_control->get_pos_target_z_cm() - pos_offset_z_cm_past);
             rangefinder_alt_cm = salt_target;
         } else {
             rangefinder_alt_cm = salt_mod + add_alt_offset;

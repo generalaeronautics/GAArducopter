@@ -331,6 +331,9 @@ private:
 
         // get valid rangefinder altitude (returns -1, when not valid/not available)
         int32_t get_valid_rangefinder_alt() const;
+        bool get_reset_target() {
+            return reset_target; 
+        }
 
     private:
         Surface surface = Surface::GROUND;
@@ -645,6 +648,8 @@ private:
     Vector3f well_pos{0, 0, 0};
     Vector3f l_step_pos{0, 0, 0};
     float actual_salt = 0;
+    float pos_offset_z_cm_past = 0;
+    uint8_t reset_target_count = 0;
     float terr_change = 0;
     float terr_change_per_m = 0;
     float actual_terr = 0;

@@ -3827,6 +3827,7 @@ void GCS_MAVLINK::handle_ga_set_param(const mavlink_message_t &msg)
                 packet_int.current = msg.sysid;
                 packet_int.autocontinue = msg.compid;
                 packet_int.frame = 1;
+                packet_int.param1 = 0; // GNSS_CAL_NE_ERROR ID = 0
                 packet_int.x = gcs()._gps_offset_info.gps_offset_north;
                 packet_int.y = gcs()._gps_offset_info.gps_offset_east;
                 packet_int.z = gcs()._gps_offset_info.gps_offset_down;

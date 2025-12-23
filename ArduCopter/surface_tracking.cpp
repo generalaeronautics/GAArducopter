@@ -28,9 +28,7 @@ void Copter::SurfaceTracking::update_surface_offset()
         // reset target altitude if this controller has just been engaged
         // target has been changed between upwards vs downwards
         // or glitch has cleared
-        if (timeout ||
-            reset_target ||
-            (last_glitch_cleared_ms != rf_state.glitch_cleared_ms)) {
+        if (timeout || reset_target || (last_glitch_cleared_ms != rf_state.glitch_cleared_ms)) {
             float min_tar_pos_offset = 0.0f;
             if (!copter.ap.land_complete && !copter.attitude_control->get_rate_roll_pid()._enable_gain_reduc) {
                 min_tar_pos_offset = 120.0f; // for safety reasons and to prevent crashes due to severe glitches, the minimum target pos_offset is limited to 1m (after take-off)
@@ -45,9 +43,9 @@ void Copter::SurfaceTracking::update_surface_offset()
         // reset position controller offsets if surface tracking is inactive
         // flag target should be reset when/if it next becomes active
         if (timeout) {
+            reset_target = true;
             copter.pos_control->set_pos_offset_z_cm(0);
             copter.pos_control->set_pos_offset_target_z_cm(0);
-            reset_target = true;
         }
     }
 #else
