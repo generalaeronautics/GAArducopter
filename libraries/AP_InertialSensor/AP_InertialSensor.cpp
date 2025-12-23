@@ -687,7 +687,7 @@ bool AP_InertialSensor::register_gyro(uint8_t &instance, uint16_t raw_sample_rat
         gcs().send_error_code("0x1304", "Failed to register gyro id %u %u", unsigned(id), _gyro_count);
         return false;
     } else {
-        gcs().send_text(MAV_SEVERITY_WARNING, "Registered gyro id %u %u", unsigned(id), _gyro_count);
+        gcs().send_text(MAV_SEVERITY_INFO, "Registered gyro id %u %u", unsigned(id), _gyro_count);
     }
 
     _gyro_raw_sample_rates[_gyro_count] = raw_sample_rate_hz;
@@ -726,7 +726,7 @@ bool AP_InertialSensor::register_accel(uint8_t &instance, uint16_t raw_sample_ra
         gcs().send_error_code("0x1306", "Failed to register accel id %u", unsigned(id));
         return false;
     } else {
-        gcs().send_text(MAV_SEVERITY_WARNING, "Registered accel id %u", unsigned(id));
+        gcs().send_text(MAV_SEVERITY_INFO, "Registered accel id %u", unsigned(id));
     }
 
     _accel_raw_sample_rates[_accel_count] = raw_sample_rate_hz;
