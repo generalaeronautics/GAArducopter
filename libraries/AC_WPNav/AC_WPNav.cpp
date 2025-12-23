@@ -124,7 +124,7 @@ const AP_Param::GroupInfo AC_WPNav::var_info[] = {
 #define AUTO_MODE     (1 << 0)  // 0b00001
 #define AUTO_RTL_MODE (1 << 1)  // 0b00010
 #define RTL_MODE      (1 << 2)  // 0b00100
-#define LOITER_MODE   (1 << 3)  // 0b01000
+// #define LOITER_MODE   (1 << 3)  // 0b01000
 #define GUIDED_MODE   (1 << 9)  // Don't want to apply offset to GUIDED mode
 
 uint8_t AC_WPNav::get_gps_offset_mask() const
@@ -160,7 +160,7 @@ uint8_t AC_WPNav::get_gps_offset_mask() const
             break;
         // case LOITER mode
         case 5:
-            mode_bit = LOITER_MODE;
+            mode_bit = AUTO_MODE; // as if offset is applied to AUTO it should also be applied to Loiter (To avoid incorrect fence breach)
             break;
         // case RTL mode
         case 6:
