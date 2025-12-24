@@ -1985,6 +1985,9 @@ void GCS::send_textv(MAV_SEVERITY severity, const char *fmt, va_list arg_list, u
 
         statustext.entry_created_ms = AP_HAL::millis16();
         statustext.msg.severity = severity;
+        if (AP_HAL::millis() <= 60000) {
+            statustext.msg.severity = MAV_SEVERITY::MAV_SEVERITY_INFO; // reduce severity to INFO before sending for all boot-up sequence (< 1-minute) messages
+        }
 
         static uint16_t msgid;
         if (strlen(statustext_printf_buffer) > sizeof(statustext.msg.text)) {
