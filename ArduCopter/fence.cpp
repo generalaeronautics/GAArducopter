@@ -13,8 +13,8 @@ void Copter::fence_check()
     // check for new breaches; new_breaches is bitmask of fence types breached
     Vector2f offset; // initialised to 0,0
     if (wp_nav->get_gps_offset_mask() & AC_WPNav::OFFSET_XY) {
-        offset.x = gcs()._gps_offset_info.gps_offset_north;
-        offset.y = gcs()._gps_offset_info.gps_offset_east;
+        offset.x = (gcs()._gps_offset_info.gps_offset_north/100);
+        offset.y = (gcs()._gps_offset_info.gps_offset_east/100);
     }
     const uint8_t new_breaches = fence.check(offset);
 

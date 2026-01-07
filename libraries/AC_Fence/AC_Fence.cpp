@@ -447,11 +447,13 @@ bool AC_Fence::check_fence_polygon(const Vector2f& offset)
     if (_enabled_fences & AC_FENCE_TYPE_POLYGON) {
         if (offset.is_zero()) {
             breached = _poly_loader.breached();
+            // gcs().send_text(MAV_SEVERITY_INFO, "Poly Check: Offset Zero, Breached: %d", breached);
         } else {
             struct Location loc;
             if (AP::ahrs().get_position(loc)) {
                 loc.offset(-offset.x, -offset.y);
                 breached = _poly_loader.breached(loc);
+                // gcs().send_text(MAV_SEVERITY_INFO, "Poly Check: Offset X:%.2f, Y:%.2f, Breached: %d", (double)offset.x, (double)offset.y, breached);
             }
         }
     }
@@ -535,8 +537,24 @@ uint8_t AC_Fence::check(const Vector2f& offset)
     if (_manual_recovery_start_ms != 0) {
         // we ignore any fence breaches during the manual recovery period which is about 10 seconds
         if ((AP_HAL::millis() - _manual_recovery_start_ms) < AC_FENCE_MANUAL_RECOVERY_TIME_MIN) {
-            if ((_enabled_fences & AC_FENCE_TYPE_POLYGON) && _poly_loader.breached()) {
-                // just to log polygon breach: _poly_loader.breached()
+            if (_enabled_fences & AC_FENCE_TYPE_POLYGON) {
+                if (offset.is_zero()) {
+                    bool breached = _poly_loader.breached();
+                    // gcs().send_text(MAV_SEVERITY_INFO, "Man Rec Check: Offset Zero, Breached: %d", breached);
+                    if (breached) {
+                        // just to log polygon breach: _poly_loader.breached()
+                    }
+                } else {
+                    struct Location loc;
+                    if (AP::ahrs().get_position(loc)) {
+                        loc.offset(-offset.x, -offset.y);
+                        bool breached = _poly_loader.breached(loc);
+                        // gcs().send_text(MAV_SEVERITY_INFO, "Man Rec Check: Offset X:%.2f, Y:%.2f, Breached: %d", (double)offset.x, (double)offset.y, breached);
+                        if (breached) {
+                            // just to log polygon breach
+                        }
+                    }
+                }
             }
             return 0;
         }

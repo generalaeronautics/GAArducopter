@@ -120,11 +120,8 @@ const AP_Param::GroupInfo AC_WPNav::var_info[] = {
     AP_GROUPEND
 };
 
-// Define bitmasks for each flight mode (can move to header or constants file)
+// Define bitmasks for each flight mode
 #define AUTO_MODE     (1 << 0)  // 0b00001
-#define AUTO_RTL_MODE (1 << 1)  // 0b00010
-#define RTL_MODE      (1 << 2)  // 0b00100
-#define LOITER_MODE   (1 << 3)  // 0b01000
 #define GUIDED_MODE   (1 << 9)  // Don't want to apply offset to GUIDED mode
 
 uint8_t AC_WPNav::get_gps_offset_mask() const
@@ -140,7 +137,7 @@ uint8_t AC_WPNav::get_gps_offset_mask() const
         case 3:
             // only z offset for rtl
             if (_current_nav_cmd == MAV_CMD_NAV_RETURN_TO_LAUNCH) {
-                mode_bit = AUTO_RTL_MODE;
+                mode_bit = AUTO_MODE;
                 z_only = true;
             } else if (_current_nav_cmd == MAV_CMD_NAV_TAKEOFF) {
                 mode_bit = AUTO_MODE;
@@ -160,11 +157,11 @@ uint8_t AC_WPNav::get_gps_offset_mask() const
             break;
         // case LOITER mode
         case 5:
-            mode_bit = LOITER_MODE;
+            mode_bit = AUTO_MODE; // as if offset is applied to AUTO it should also be applied to Loiter (To avoid incorrect fence breach)
             break;
         // case RTL mode
         case 6:
-            mode_bit = RTL_MODE;
+            mode_bit = AUTO_MODE;
             z_only = true;
             break;
         default:
@@ -441,6 +438,7 @@ bool AC_WPNav::set_wp_destination(const Vector3f& destination, bool terrain_alt)
     if (mask & OFFSET_XY) {
         adjusted_destination.x += gcs()._gps_offset_info.gps_offset_north;
         adjusted_destination.y += gcs()._gps_offset_info.gps_offset_east;
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS Offset Applied: N:%.2f E:%.2f", (double)gcs()._gps_offset_info.gps_offset_north, (double)gcs()._gps_offset_info.gps_offset_east);
     }
     if (mask & OFFSET_Z) {
         adjusted_destination.z -= gcs()._gps_offset_info.gps_offset_down;
@@ -507,6 +505,7 @@ bool AC_WPNav::set_wp_destination_next(const Vector3f& destination, bool terrain
     if (mask & OFFSET_XY) {
         adjusted_next_destination.x += gcs()._gps_offset_info.gps_offset_north;
         adjusted_next_destination.y += gcs()._gps_offset_info.gps_offset_east;
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS Offset Applied (Next): N:%.2f E:%.2f", (double)gcs()._gps_offset_info.gps_offset_north, (double)gcs()._gps_offset_info.gps_offset_east);
     }
     if (mask & OFFSET_Z) {
         adjusted_next_destination.z -= gcs()._gps_offset_info.gps_offset_down;

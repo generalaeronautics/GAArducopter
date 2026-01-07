@@ -166,6 +166,17 @@ bool ModeAuto::loiter_start()
     Vector3f stopping_point;
     wp_nav->get_wp_stopping_point(stopping_point);
 
+    // Remove GPS offset from stopping point because set_wp_destination will add it back
+    // This prevents double shifting when transitioning to Loiter at the end of a mission or command
+    const uint8_t mask = wp_nav->get_gps_offset_mask();
+    if (mask & AC_WPNav::OFFSET_XY) {
+        stopping_point.x -= gcs()._gps_offset_info.gps_offset_north;
+        stopping_point.y -= gcs()._gps_offset_info.gps_offset_east;
+    }
+    if (mask & AC_WPNav::OFFSET_Z) {
+        stopping_point.z += gcs()._gps_offset_info.gps_offset_down;
+    }
+
     // initialise waypoint controller target to stopping point
     wp_nav->set_wp_destination(stopping_point);
 
@@ -217,14 +228,18 @@ void ModeAuto::takeoff_start(const Location& dest_loc)
     // set updated altitude in location structure
     dest.set_alt_cm(alt_target, Location::AltFrame::ABOVE_HOME);
 
-    // Copter4.1.1 code here:
-    // if (alt_target < copter.current_loc.alt) {
-    //     dest.set_alt_cm(copter.current_loc.alt, Location::AltFrame::ABOVE_HOME);
-    // }
-    // // Note: if taking off from below home this could cause a climb to an unexpectedly high altitude
-    // if (alt_target < 100) {
-    //     dest.set_alt_cm(100, Location::AltFrame::ABOVE_HOME);
-    // }
+    // Remove GPS offset from dest because set_wp_destination set_wp_destination_loc will add it back
+    // This involves shifting lat/lng by -offset (meters) and alt by +offset (cm, since set_wp_dst subtracts z offset)
+    const uint8_t mask = wp_nav->get_gps_offset_mask();
+    if (mask & AC_WPNav::OFFSET_XY) {
+         dest.offset(-(gcs()._gps_offset_info.gps_offset_north * 0.01f), -(gcs()._gps_offset_info.gps_offset_east * 0.01f));
+    }
+    if (mask & AC_WPNav::OFFSET_Z) {
+        int32_t current_alt_cm;
+        if (dest.get_alt_cm(Location::AltFrame::ABOVE_ORIGIN, current_alt_cm)) {
+             dest.set_alt_cm(current_alt_cm + gcs()._gps_offset_info.gps_offset_down, Location::AltFrame::ABOVE_ORIGIN);
+        }
+    }
 
     // set waypoint controller target
     if (!wp_nav->set_wp_destination_loc(dest)) {
@@ -321,6 +336,16 @@ void ModeAuto::circle_movetoedge_start(const Location &circle_center, float radi
     if (dist_to_edge > 300.0f) {
         // set the state to move to the edge of the circle
         _mode = SubMode::CIRCLE_MOVE_TO_EDGE;
+
+        // Remove GPS offset from circle_edge_neu because set_wp_destination_loc will add it back
+        const uint8_t mask = wp_nav->get_gps_offset_mask();
+        if (mask & AC_WPNav::OFFSET_XY) {
+            circle_edge_neu.x -= gcs()._gps_offset_info.gps_offset_north;
+            circle_edge_neu.y -= gcs()._gps_offset_info.gps_offset_east;
+        }
+        if (mask & AC_WPNav::OFFSET_Z) {
+            circle_edge_neu.z += gcs()._gps_offset_info.gps_offset_down;
+        }
 
         // convert circle_edge_neu to Location
         Location circle_edge(circle_edge_neu, Location::AltFrame::ABOVE_ORIGIN);

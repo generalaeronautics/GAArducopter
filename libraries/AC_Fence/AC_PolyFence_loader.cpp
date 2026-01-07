@@ -233,6 +233,7 @@ bool AC_PolyFence_loader::breached(const Location& loc) const
         const InclusionBoundary &boundary = _loaded_inclusion_boundary[i];
         if (Polygon_outside(pos, boundary.points_lla, boundary.count)) {
             breach_type = 1;
+            gcs().send_text(MAV_SEVERITY_WARNING, "Crossed Obstacle boundary!");
             Log_poly_breach(loc, breach_type);
             return true;
         }

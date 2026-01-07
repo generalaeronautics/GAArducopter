@@ -16,6 +16,7 @@
 #include "AC_Avoid.h"
 #include <AP_AHRS/AP_AHRS.h>     // AHRS library
 #include <AC_Fence/AC_Fence.h>         // Failsafe fence library
+#include <GCS_MAVLink/GCS.h>           // GCS library for GPS offset
 #include <AP_Proximity/AP_Proximity.h>
 #include <AP_Beacon/AP_Beacon.h>
 #include <AP_Logger/AP_Logger.h>
@@ -121,6 +122,16 @@ AC_Avoid::AC_Avoid()
 */
 void AC_Avoid::adjust_velocity_fence(float kP, float accel_cmss, Vector3f &desired_vel_cms, Vector3f &backup_vel, float kP_z, float accel_cmss_z, float dt)
 {   
+    // Get GPS offset from GCS (will be 0,0 if not active)
+    // Note: AC_Avoid library doesn't have direct access to wp_nav to check offset mask,
+    // but the offset values will be zero if not being used
+    Vector2f offset; // initialised to 0,0  
+    const GCS *gcs = GCS::get_singleton();
+    if (gcs != nullptr) {
+        offset.x = (gcs->_gps_offset_info.gps_offset_north/100.0f);
+        offset.y = (gcs->_gps_offset_info.gps_offset_east/100.0f);
+    }
+    
     // Only horizontal component needed for most fences, since fences are 2D
     Vector2f desired_velocity_xy_cms{desired_vel_cms.x, desired_vel_cms.y};
     
@@ -134,27 +145,27 @@ void AC_Avoid::adjust_velocity_fence(float kP, float accel_cmss, Vector3f &desir
         // Store velocity needed to back away from fence
         Vector2f backup_vel_fence;
 
-        adjust_velocity_circle_fence(kP, accel_cmss_limited, desired_velocity_xy_cms, backup_vel_fence, dt);
+        adjust_velocity_circle_fence(kP, accel_cmss_limited, desired_velocity_xy_cms, backup_vel_fence, offset, dt);
         find_max_quadrant_velocity(backup_vel_fence, quad_1_back_vel, quad_2_back_vel, quad_3_back_vel, quad_4_back_vel);
         
         // backup_vel_fence is set to zero after each fence incase the velocity is unset from previous methods
         backup_vel_fence.zero();
-        adjust_velocity_inclusion_and_exclusion_polygons(kP, accel_cmss_limited, desired_velocity_xy_cms, backup_vel_fence, dt);
+        adjust_velocity_inclusion_and_exclusion_polygons(kP, accel_cmss_limited, desired_velocity_xy_cms, backup_vel_fence, offset, dt);
         find_max_quadrant_velocity(backup_vel_fence, quad_1_back_vel, quad_2_back_vel, quad_3_back_vel, quad_4_back_vel);
         
         backup_vel_fence.zero();
-        adjust_velocity_inclusion_circles(kP, accel_cmss_limited, desired_velocity_xy_cms, backup_vel_fence, dt);
+        adjust_velocity_inclusion_circles(kP, accel_cmss_limited, desired_velocity_xy_cms, backup_vel_fence, offset, dt);
         find_max_quadrant_velocity(backup_vel_fence, quad_1_back_vel, quad_2_back_vel, quad_3_back_vel, quad_4_back_vel);
         
         backup_vel_fence.zero();
-        adjust_velocity_exclusion_circles(kP, accel_cmss_limited, desired_velocity_xy_cms, backup_vel_fence, dt);
+        adjust_velocity_exclusion_circles(kP, accel_cmss_limited, desired_velocity_xy_cms, backup_vel_fence, offset, dt);
         find_max_quadrant_velocity(backup_vel_fence, quad_1_back_vel, quad_2_back_vel, quad_3_back_vel, quad_4_back_vel);
     }
 
     if ((_enabled & AC_AVOID_STOP_AT_BEACON_FENCE) > 0) {
         // Store velocity needed to back away from beacon fence
         Vector2f backup_vel_beacon;
-        adjust_velocity_beacon_fence(kP, accel_cmss_limited, desired_velocity_xy_cms, backup_vel_beacon, dt);
+        adjust_velocity_beacon_fence(kP, accel_cmss_limited, desired_velocity_xy_cms, backup_vel_beacon, offset, dt);
         find_max_quadrant_velocity(backup_vel_beacon, quad_1_back_vel, quad_2_back_vel, quad_3_back_vel, quad_4_back_vel);
     }
 
@@ -658,7 +669,7 @@ float AC_Avoid::get_max_speed(float kP, float accel_cmss, float distance_cm, flo
 /*
  * Adjusts the desired velocity for the circular fence.
  */
-void AC_Avoid::adjust_velocity_circle_fence(float kP, float accel_cmss, Vector2f &desired_vel_cms, Vector2f &backup_vel, float dt)
+void AC_Avoid::adjust_velocity_circle_fence(float kP, float accel_cmss, Vector2f &desired_vel_cms, Vector2f &backup_vel, const Vector2f& offset, float dt)
 {
     AC_Fence *fence = AP::fence();
     if (fence == nullptr) {
@@ -693,6 +704,10 @@ void AC_Avoid::adjust_velocity_circle_fence(float kP, float accel_cmss, Vector2f
         return;
     }
     position_xy *= 100.0f; // m -> cm
+    
+    // Apply GPS offset to vehicle position (subtract offset to shift position backward)
+    // This is equivalent to shifting the fence forward by the offset amount
+    position_xy -= offset * 100.0f; // offset is in meters, convert to cm
 
     // get the fence radius in cm
     const float fence_radius = _fence.get_radius() * 100.0f;
@@ -775,7 +790,7 @@ void AC_Avoid::adjust_velocity_circle_fence(float kP, float accel_cmss, Vector2f
 /*
  * Adjusts the desired velocity for the exclusion polygons
  */
-void AC_Avoid::adjust_velocity_inclusion_and_exclusion_polygons(float kP, float accel_cmss, Vector2f &desired_vel_cms, Vector2f &backup_vel, float dt)
+void AC_Avoid::adjust_velocity_inclusion_and_exclusion_polygons(float kP, float accel_cmss, Vector2f &desired_vel_cms, Vector2f &backup_vel, const Vector2f& offset, float dt)
 {
     const AC_Fence *fence = AP::fence();
     if (fence == nullptr) {
@@ -797,7 +812,7 @@ void AC_Avoid::adjust_velocity_inclusion_and_exclusion_polygons(float kP, float 
         const Vector2f* boundary = fence->polyfence().get_inclusion_polygon(i, num_points);
         Vector2f backup_vel_inc;
         // adjust velocity
-        adjust_velocity_polygon(kP, accel_cmss, desired_vel_cms, backup_vel_inc, boundary, num_points, fence->get_margin(), dt, true);
+        adjust_velocity_polygon(kP, accel_cmss, desired_vel_cms, backup_vel_inc, boundary, num_points, fence->get_margin(), dt, true, offset);
         find_max_quadrant_velocity(backup_vel_inc, quad_1_back_vel, quad_2_back_vel, quad_3_back_vel, quad_4_back_vel);
     }
 
@@ -808,7 +823,7 @@ void AC_Avoid::adjust_velocity_inclusion_and_exclusion_polygons(float kP, float 
         const Vector2f* boundary = fence->polyfence().get_exclusion_polygon(i, num_points);
         Vector2f backup_vel_exc;
         // adjust velocity
-        adjust_velocity_polygon(kP, accel_cmss, desired_vel_cms, backup_vel_exc, boundary, num_points, fence->get_margin(), dt, false);
+        adjust_velocity_polygon(kP, accel_cmss, desired_vel_cms, backup_vel_exc, boundary, num_points, fence->get_margin(), dt, false, offset);
         find_max_quadrant_velocity(backup_vel_exc, quad_1_back_vel, quad_2_back_vel, quad_3_back_vel, quad_4_back_vel);
     }
     // desired backup velocity is sum of maximum velocity component in each quadrant 
@@ -818,7 +833,7 @@ void AC_Avoid::adjust_velocity_inclusion_and_exclusion_polygons(float kP, float 
 /*
  * Adjusts the desired velocity for the inclusion circles
  */
-void AC_Avoid::adjust_velocity_inclusion_circles(float kP, float accel_cmss, Vector2f &desired_vel_cms, Vector2f &backup_vel, float dt)
+void AC_Avoid::adjust_velocity_inclusion_circles(float kP, float accel_cmss, Vector2f &desired_vel_cms, Vector2f &backup_vel, const Vector2f& offset, float dt)
 {
     const AC_Fence *fence = AP::fence();
     if (fence == nullptr) {
@@ -843,6 +858,10 @@ void AC_Avoid::adjust_velocity_inclusion_circles(float kP, float accel_cmss, Vec
         return;
     }
     position_NE = position_NE * 100.0f;  // m to cm
+    
+    // Apply GPS offset to vehicle position (subtract offset to shift position backward)
+    // This is equivalent to shifting the fence forward by the offset amount
+    position_NE -= offset * 100.0f; // offset is in meters, convert to cm
 
     // get the margin to the fence in cm
     const float margin_cm = fence->get_margin() * 100.0f;
@@ -955,7 +974,7 @@ void AC_Avoid::adjust_velocity_inclusion_circles(float kP, float accel_cmss, Vec
 /*
  * Adjusts the desired velocity for the exclusion circles
  */
-void AC_Avoid::adjust_velocity_exclusion_circles(float kP, float accel_cmss, Vector2f &desired_vel_cms, Vector2f &backup_vel, float dt)
+void AC_Avoid::adjust_velocity_exclusion_circles(float kP, float accel_cmss, Vector2f &desired_vel_cms, Vector2f &backup_vel, const Vector2f& offset, float dt)
 {
     const AC_Fence *fence = AP::fence();
     if (fence == nullptr) {
@@ -980,6 +999,10 @@ void AC_Avoid::adjust_velocity_exclusion_circles(float kP, float accel_cmss, Vec
         return;
     }
     position_NE = position_NE * 100.0f;  // m to cm
+    
+    // Apply GPS offset to vehicle position (subtract offset to shift position backward)
+    // This is equivalent to shifting the fence forward by the offset amount
+    position_NE -= offset * 100.0f; // offset is in meters, convert to cm
 
     // get the margin to the fence in cm
     const float margin_cm = fence->get_margin() * 100.0f;
@@ -1082,7 +1105,7 @@ void AC_Avoid::adjust_velocity_exclusion_circles(float kP, float accel_cmss, Vec
 /*
  * Adjusts the desired velocity for the beacon fence.
  */
-void AC_Avoid::adjust_velocity_beacon_fence(float kP, float accel_cmss, Vector2f &desired_vel_cms, Vector2f &backup_vel, float dt)
+void AC_Avoid::adjust_velocity_beacon_fence(float kP, float accel_cmss, Vector2f &desired_vel_cms, Vector2f &backup_vel, const Vector2f& offset, float dt)
 {
     AP_Beacon *_beacon = AP::beacon();
 
@@ -1103,7 +1126,7 @@ void AC_Avoid::adjust_velocity_beacon_fence(float kP, float accel_cmss, Vector2f
     if (AP::fence()) {
         margin = AP::fence()->get_margin();
     }
-    adjust_velocity_polygon(kP, accel_cmss, desired_vel_cms, backup_vel, boundary, num_points, margin, dt, true);
+    adjust_velocity_polygon(kP, accel_cmss, desired_vel_cms, backup_vel, boundary, num_points, margin, dt, true, offset);
 }
 
 /*
@@ -1253,7 +1276,7 @@ void AC_Avoid::adjust_velocity_proximity(float kP, float accel_cmss, Vector3f &d
 /*
  * Adjusts the desired velocity for the polygon fence.
  */
-void AC_Avoid::adjust_velocity_polygon(float kP, float accel_cmss, Vector2f &desired_vel_cms, Vector2f &backup_vel, const Vector2f* boundary, uint16_t num_points, float margin, float dt, bool stay_inside)
+void AC_Avoid::adjust_velocity_polygon(float kP, float accel_cmss, Vector2f &desired_vel_cms, Vector2f &backup_vel, const Vector2f* boundary, uint16_t num_points, float margin, float dt, bool stay_inside, const Vector2f& offset)
 {
     // exit if there are no points
     if (boundary == nullptr || num_points == 0) {
@@ -1270,6 +1293,10 @@ void AC_Avoid::adjust_velocity_polygon(float kP, float accel_cmss, Vector2f &des
         return;
     }
     position_xy = position_xy * 100.0f;  // m to cm
+    
+    // Apply GPS offset to vehicle position (subtract offset to shift position backward)
+    // This is equivalent to shifting the fence forward by the offset amount
+    position_xy -= offset * 100.0f; // offset is in meters, convert to cm
 
 
     // return if we have already breached polygon
