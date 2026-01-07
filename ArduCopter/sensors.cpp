@@ -283,7 +283,10 @@ void Copter::read_rangefinder(void)
         // send downward facing lidar altitude and health to the libraries that require it
         if (rf_orient == ROTATION_PITCH_270) {
             if (rangefinder_state.alt_healthy || timed_out) {
-                wp_nav->set_rangefinder_alt(rangefinder_state.enabled, rangefinder_state.alt_healthy, rangefinder_state.alt_cm_filt.get());
+                // Pass both modified and raw rangefinder data
+                // Modified (well-snubber): rangefinder_state.alt_cm_filt.get()
+                // Raw (glitch-protected): rangefinder_tmp_state.alt_cm_glitch_protected
+                wp_nav->set_rangefinder_alt(rangefinder_state.enabled, rangefinder_state.alt_healthy, rangefinder_state.alt_cm_filt.get(), rangefinder_tmp_state.alt_cm_glitch_protected);
 #if MODE_CIRCLE_ENABLED
                 circle_nav->set_rangefinder_alt(rangefinder_state.enabled && wp_nav->rangefinder_used(), rangefinder_state.alt_healthy, rangefinder_state.alt_cm_filt.get());
 #endif

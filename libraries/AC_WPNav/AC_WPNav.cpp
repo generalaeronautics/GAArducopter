@@ -808,7 +808,10 @@ bool AC_WPNav::is_active() const
 }
 
 // get terrain's altitude (in cm above the ekf origin) at the current position (+ve means terrain below vehicle is above ekf origin's altitude)
-bool AC_WPNav::get_terrain_offset(float& offset_cm)
+// get terrain offset - with option to use raw rangefinder data
+// use_raw_data: if true, uses raw rangefinder data (matches companion computer view)
+//               if false, uses well-snubber modified data (default behavior)
+bool AC_WPNav::get_terrain_offset(float& offset_cm, bool use_raw_data)
 {
     // calculate offset based on source (rangefinder or terrain database)
     switch (get_terrain_source()) {
@@ -816,7 +819,19 @@ bool AC_WPNav::get_terrain_offset(float& offset_cm)
         return false;
     case AC_WPNav::TerrainSource::TERRAIN_FROM_RANGEFINDER:
         if (_rangefinder_healthy) {
-            offset_cm = _inav.get_altitude() - _rangefinder_alt_cm;
+            float rangefinder_alt_cm;
+            
+            if (use_raw_data) {
+                // Use raw glitch-protected rangefinder data
+                // This matches what the companion computer receives
+                rangefinder_alt_cm = _rangefinder_alt_cm_raw;
+            } else {
+                // Use filtered, well-snubber modified data
+                // This is the default behavior for internal terrain following
+                rangefinder_alt_cm = _rangefinder_alt_cm;
+            }
+            
+            offset_cm = _inav.get_altitude() - rangefinder_alt_cm;
             return true;
         }
         return false;
@@ -824,6 +839,8 @@ bool AC_WPNav::get_terrain_offset(float& offset_cm)
 #if AP_TERRAIN_AVAILABLE
         float terr_alt = 0.0f;
         if (_terrain != nullptr && _terrain->height_above_terrain(terr_alt, true)) {
+            // Terrain database is not affected by well-snubber
+            // use_raw_data parameter doesn't apply here
             offset_cm = _inav.get_altitude() - (terr_alt * 100.0f);
             return true;
         }

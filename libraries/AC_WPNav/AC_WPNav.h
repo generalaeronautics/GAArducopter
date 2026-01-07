@@ -26,7 +26,14 @@ public:
     void set_terrain(AP_Terrain* terrain_ptr) { _terrain = terrain_ptr; }
 
     /// provide rangefinder altitude
-    void set_rangefinder_alt(bool use, bool healthy, float alt_cm) { _rangefinder_available = use; _rangefinder_healthy = healthy; _rangefinder_alt_cm = alt_cm; }
+    /// alt_cm: well-snubber modified altitude
+    /// alt_cm_raw: raw glitch-protected altitude (matches companion computer view)
+    void set_rangefinder_alt(bool use, bool healthy, float alt_cm, float alt_cm_raw) { 
+        _rangefinder_available = use; 
+        _rangefinder_healthy = healthy; 
+        _rangefinder_alt_cm = alt_cm; 
+        _rangefinder_alt_cm_raw = alt_cm_raw;
+    }
 
     // return true if range finder may be used for terrain following
     bool rangefinder_used() const { return _rangefinder_use; }
@@ -52,7 +59,8 @@ public:
     AC_WPNav::TerrainSource get_terrain_source() const;
 
     // get terrain's altitude (in cm above the ekf origin) at the current position (+ve means terrain below vehicle is above ekf origin's altitude)
-    bool get_terrain_offset(float& offset_cm);
+    // use_raw_data: if true, uses raw rangefinder (matches CC view), if false uses well-snubber modified data (default)
+    bool get_terrain_offset(float& offset_cm, bool use_raw_data=false);
 
     // return terrain following altitude margin.  vehicle will stop if distance from target altitude is larger than this margin
     float get_terrain_margin() const { return MAX(_terrain_margin, 0.1); }
@@ -288,5 +296,6 @@ protected:
     bool        _rangefinder_available; // true if rangefinder is enabled (user switch can turn this true/false)
     AP_Int8     _rangefinder_use;       // parameter that specifies if the range finder should be used for terrain following commands
     bool        _rangefinder_healthy;   // true if rangefinder distance is healthy (i.e. between min and maximum)
-    float       _rangefinder_alt_cm;    // latest distance from the rangefinder
+    float       _rangefinder_alt_cm;    // latest distance from the rangefinder (well-snubber modified)
+    float       _rangefinder_alt_cm_raw;// raw glitch-protected rangefinder distance (matches companion computer view)
 };
