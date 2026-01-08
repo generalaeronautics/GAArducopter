@@ -10,7 +10,7 @@
  # define GUIDED_LOOK_AT_TARGET_MIN_DISTANCE_CM     500     // point nose at target if it is more than 5m away
 #endif
 
-int count = 0;
+
 static Vector3p guided_pos_target_cm;       // position target (used by posvel controller only)
 bool guided_pos_terrain_alt;                // true if guided_pos_target_cm.z is an alt above terrain
 static Vector3f guided_vel_target_cms;      // velocity target (used by pos_vel_accel controller and vel_accel controller)
@@ -724,27 +724,19 @@ void ModeGuided::pos_control_run()
     Vector3f offset_target = guided_pos_target_cm.tofloat();
     // apply_gps_offset as Guided mode doesn't use WPNav controller
     uint8_t mask = wp_nav->get_gps_offset_mask();
-    bool applied_offset = false;
+
     if (mask & AC_WPNav::OFFSET_XY) {
         offset_target.x += gcs()._gps_offset_info.gps_offset_north;
         offset_target.y += gcs()._gps_offset_info.gps_offset_east;
-        applied_offset = true;
+
     }
 
     if (mask & AC_WPNav::OFFSET_Z) {
         offset_target.z -= gcs()._gps_offset_info.gps_offset_down;
-        applied_offset = true;
+
     }
     
-    if (count % 1000 == 0) {
-        count = 0;
-        // Debug print for target
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Guided Orig Target (m): %.2f, %.2f, %.2f", (float)guided_pos_target_cm.x/100.0f, (float)guided_pos_target_cm.y/100.0f, (float)guided_pos_target_cm.z/100.0f);
-        if (applied_offset) {
-            GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Guided Offs Target (m): %.2f, %.2f, %.2f", (float)offset_target.x/100.0f, (float)offset_target.y/100.0f, (float)offset_target.z/100.0f);
-        }
-    }
-    count++; 
+
     // Note: Z remains the same as terrain is handled separately
     pos_control->input_pos_xyz(offset_target.todouble(), terr_offset, pos_offset_z_buffer);
 
