@@ -125,7 +125,7 @@ void AP_InertialSensor::check_and_send_vibration_errors(uint8_t instance, const 
         if (vibe_x_threshold > 0) {
             char msg[32];
             char error_code[8];
-            hal.util->snprintf(msg, sizeof(msg), "VibeX%u > %u", instance+1, vibe_x_threshold);
+            hal.util->snprintf(msg, sizeof(msg), "VibeX%u(%0.1f) > %u", instance+1, vibration.x, vibe_x_threshold);
             uint16_t code = base_code + 0x03 + (vibe_x_threshold == (uint8_t)VIBE_THRESHOLD_LEVEL1 ? 0 : 
                                                 vibe_x_threshold == (uint8_t)VIBE_THRESHOLD_LEVEL2 ? 1 : 2);
             hal.util->snprintf(error_code, sizeof(error_code), "0x%04X", code);
@@ -148,7 +148,7 @@ void AP_InertialSensor::check_and_send_vibration_errors(uint8_t instance, const 
         if (vibe_y_threshold > 0) {
             char msg[32];
             char error_code[8];
-            hal.util->snprintf(msg, sizeof(msg), "VibeY%u > %u", instance+1, vibe_y_threshold);
+            hal.util->snprintf(msg, sizeof(msg), "VibeY%u(%0.1f) > %u", instance+1, vibration.y, vibe_y_threshold);
             uint16_t code = base_code + 0x06 + (vibe_y_threshold == (uint8_t)VIBE_THRESHOLD_LEVEL1 ? 0 : 
                                                 vibe_y_threshold == (uint8_t)VIBE_THRESHOLD_LEVEL2 ? 1 : 2);
             hal.util->snprintf(error_code, sizeof(error_code), "0x%04X", code);
@@ -171,7 +171,7 @@ void AP_InertialSensor::check_and_send_vibration_errors(uint8_t instance, const 
         if (vibe_z_threshold > 0) {
             char msg[32];
             char error_code[8];
-            hal.util->snprintf(msg, sizeof(msg), "VibeZ%u > %u", instance+1, vibe_z_threshold);
+            hal.util->snprintf(msg, sizeof(msg), "VibeZ%u(%0.1f) > %u", instance+1, vibration.z, vibe_z_threshold);
             uint16_t code = base_code + 0x09 + (vibe_z_threshold == (uint8_t)VIBE_THRESHOLD_LEVEL1 ? 0 : 
                                                 vibe_z_threshold == (uint8_t)VIBE_THRESHOLD_LEVEL2 ? 1 : 2);
             hal.util->snprintf(error_code, sizeof(error_code), "0x%04X", code);
@@ -196,7 +196,7 @@ void AP_InertialSensor::check_and_send_vibration_errors(uint8_t instance, const 
         if (clipping_threshold > 0) {
             char msg[32];
             char error_code[8];
-            hal.util->snprintf(msg, sizeof(msg), "Clipping%u > %u", instance+1, clipping_threshold);
+            hal.util->snprintf(msg, sizeof(msg), "Clipping%u(%u) > %u", instance+1, clip_count, clipping_threshold);
             uint16_t code = base_code + 0x0C + (clipping_threshold == CLIP_THRESHOLD_LEVEL1 ? 0 : 
                                                 clipping_threshold == CLIP_THRESHOLD_LEVEL2 ? 1 : 
                                                 clipping_threshold == CLIP_THRESHOLD_LEVEL3 ? 2 : 3);

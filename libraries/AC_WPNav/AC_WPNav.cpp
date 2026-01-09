@@ -440,7 +440,7 @@ bool AC_WPNav::set_wp_destination(const Vector3f& destination, bool terrain_alt)
     if (mask & OFFSET_XY) {
         adjusted_destination.x += gcs()._gps_offset_info.gps_offset_north;
         adjusted_destination.y += gcs()._gps_offset_info.gps_offset_east;
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS Offset Applied: N:%.2f E:%.2f", (double)gcs()._gps_offset_info.gps_offset_north, (double)gcs()._gps_offset_info.gps_offset_east);
+        // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS Offset Applied: N:%.2f E:%.2f", (double)gcs()._gps_offset_info.gps_offset_north, (double)gcs()._gps_offset_info.gps_offset_east);
     }
     if (mask & OFFSET_Z) {
         adjusted_destination.z -= gcs()._gps_offset_info.gps_offset_down;
@@ -507,7 +507,7 @@ bool AC_WPNav::set_wp_destination_next(const Vector3f& destination, bool terrain
     if (mask & OFFSET_XY) {
         adjusted_next_destination.x += gcs()._gps_offset_info.gps_offset_north;
         adjusted_next_destination.y += gcs()._gps_offset_info.gps_offset_east;
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS Offset Applied (Next): N:%.2f E:%.2f", (double)gcs()._gps_offset_info.gps_offset_north, (double)gcs()._gps_offset_info.gps_offset_east);
+        // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS Offset Applied (Next): N:%.2f E:%.2f", (double)gcs()._gps_offset_info.gps_offset_north, (double)gcs()._gps_offset_info.gps_offset_east);
     }
     if (mask & OFFSET_Z) {
         adjusted_next_destination.z -= gcs()._gps_offset_info.gps_offset_down;

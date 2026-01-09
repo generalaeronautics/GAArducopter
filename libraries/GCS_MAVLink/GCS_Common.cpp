@@ -3820,7 +3820,7 @@ void GCS_MAVLINK::handle_ga_set_param(const mavlink_message_t &msg)
                 }
 
                 strncpy(gcs()._gps_offset_info.param_id, packet_ext.param_id, sizeof(gcs()._gps_offset_info.param_id));
-                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS_CAL_NE_ERROR N=%d E=%d D=%d", (int16_t)gcs()._gps_offset_info.gps_offset_north, (int16_t)gcs()._gps_offset_info.gps_offset_east,  (int16_t)gcs()._gps_offset_info.gps_offset_down);
+                // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GNSS_CAL_NE_ERROR N=%d E=%d D=%d", (int16_t)gcs()._gps_offset_info.gps_offset_north, (int16_t)gcs()._gps_offset_info.gps_offset_east,  (int16_t)gcs()._gps_offset_info.gps_offset_down);
 
                 // log the packet:
                 mavlink_command_int_t packet_int;
@@ -3829,8 +3829,11 @@ void GCS_MAVLINK::handle_ga_set_param(const mavlink_message_t &msg)
                 packet_int.command = msg.msgid;
                 packet_int.current = msg.sysid;
                 packet_int.autocontinue = msg.compid;
-                packet_int.frame = 1;
+                packet_int.frame = 3; // Terrain Altitude frame
                 packet_int.param1 = 0; // GNSS_CAL_NE_ERROR ID = 0
+                packet_int.param2 = 0;
+                packet_int.param3 = 0;
+                packet_int.param4 = 0;
                 packet_int.x = gcs()._gps_offset_info.gps_offset_north;
                 packet_int.y = gcs()._gps_offset_info.gps_offset_east;
                 packet_int.z = gcs()._gps_offset_info.gps_offset_down;
