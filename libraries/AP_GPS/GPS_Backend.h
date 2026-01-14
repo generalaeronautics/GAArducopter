@@ -33,7 +33,10 @@
 #endif
 
 #define ALTHOLD_MODE 2U                     // Mode Number for ALTHOLD
+#define AUTO_MODE 3U                        // Mode Number for AUTO
 #define GUIDED_MODE 4U                      // Mode Number for GUIDED
+#define LOITER_MODE 5U                      // Mode Number for LOITER
+#define RTL_MODE 6U                         // Mode Number for RTL
 #define LAND_MODE 9U                        // Mode Number for LAND
 
 #define GPS_Z_GLITCH_REASON 47U             // ModeReason GPS_Z_GLITCH
