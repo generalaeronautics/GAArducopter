@@ -70,6 +70,7 @@ MAV_RESULT Copter::mavlink_compassmot(const GCS_MAVLINK &gcs_chan)
     // check we are landed
     if (!ap.land_complete) {
         gcs_chan.send_text(MAV_SEVERITY_CRITICAL, "Not landed");
+        gcs().send_error_code("0x1D01", "Not Landed");
         ap.compass_mot = false;
         return MAV_RESULT_TEMPORARILY_REJECTED;
     }

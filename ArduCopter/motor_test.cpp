@@ -113,8 +113,12 @@ bool Copter::mavlink_motor_test_check(const GCS_MAVLINK &gcs_chan, bool check_rc
     // ensure we are landed
     if (!ap.land_complete) {
         gcs_chan.send_text(MAV_SEVERITY_CRITICAL,"Motor Test: vehicle not landed");
+        gcs().send_error_code("0x1D01", "Not Landed");
         return false;
     }
+    
+    // vehicle is landed
+    gcs().send_error_code("0x1D02", "Land Complete");
 
     // check if safety switch has been pushed
     if (hal.util->safety_switch_state() == AP_HAL::Util::SAFETY_DISARMED) {
