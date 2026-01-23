@@ -122,8 +122,10 @@ void Copter::set_land_complete(bool b)
 
     if(b){
         AP::logger().Write_Event(LogEvent::LAND_COMPLETE);
+        gcs().send_error_code("0x1D02", "Land Complete");
     } else {
         AP::logger().Write_Event(LogEvent::NOT_LANDED);
+        gcs().send_error_code("0x1D01", "Not Landed");
     }
     ap.land_complete = b;
 
