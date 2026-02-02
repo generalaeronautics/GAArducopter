@@ -698,6 +698,34 @@ void ModeGuided::pos_control_run()
         make_safe_ground_handling(copter.is_tradheli() && motors->get_interlock());
         return;
     }
+    
+    // RC Throttle altitude control (velocity-based for immediate response)
+    float rc_climb_rate = 0.0f;
+    if (!copter.failsafe.radio) {
+        const float throttle_control = channel_throttle->get_control_in();
+        const float mid_stick = copter.get_throttle_mid();
+        const float deadband_top = mid_stick + copter.g.throttle_deadzone;
+        const float deadband_bottom = mid_stick - copter.g.throttle_deadzone;
+        
+        if (throttle_control < deadband_bottom) {
+            // below the deadband - pilot wants to descend
+            rc_climb_rate = -wp_nav->get_default_speed_down() * (deadband_bottom - throttle_control) / deadband_bottom;
+        } else if (throttle_control > deadband_top) {
+            // above the deadband - pilot wants to climb
+            rc_climb_rate = wp_nav->get_default_speed_up() * (throttle_control - deadband_top) / (1000.0f - deadband_top);
+        }
+        
+        // DEBUG: Print RC throttle activity (every 2 seconds when active)
+        if (!is_zero(rc_climb_rate)) {
+            static uint32_t last_throttle_debug_ms = 0;
+            uint32_t throttle_now_ms = millis();
+            if (throttle_now_ms - last_throttle_debug_ms > 2000) {
+                last_throttle_debug_ms = throttle_now_ms;
+                // gcs().send_text(MAV_SEVERITY_INFO, "[GUIDED_RC] Throttle: %.0f, Active ClimbRate: %.2f cm/s",
+                //                 (double)throttle_control, (double)rc_climb_rate);
+            }
+        }
+    }
 
     // calculate terrain adjustments
     float terr_offset = 0.0f;
@@ -714,11 +742,20 @@ void ModeGuided::pos_control_run()
 
     // send position and velocity targets to position controller
     guided_accel_target_cmss.zero();
-    guided_vel_target_cms.zero();
-
-    float pos_offset_z_buffer = 0.0; // Vertical buffer size in m
-    if (guided_pos_terrain_alt) {
-        pos_offset_z_buffer = MIN(copter.wp_nav->get_terrain_margin() * 100.0, 0.5 * fabsf(guided_pos_target_cm.z));
+    
+    // XY: use position control with zero velocity
+    guided_vel_target_cms.x = 0.0f;
+    guided_vel_target_cms.y = 0.0f;
+    
+    // Z: use velocity control when RC throttle is active, otherwise position control
+    if (!is_zero(rc_climb_rate)) {
+        // Pilot is actively controlling altitude - use velocity control
+        guided_vel_target_cms.z = rc_climb_rate;
+        // Update position target to current position so when throttle is released, it holds current alt
+        guided_pos_target_cm.z = pos_control->get_pos_target_cm().z;
+    } else {
+        // No pilot input - use position control to hold altitude
+        guided_vel_target_cms.z = 0.0f;
     }
     
     Vector3f offset_target = guided_pos_target_cm.tofloat();
@@ -735,10 +772,19 @@ void ModeGuided::pos_control_run()
         offset_target.z -= gcs()._gps_offset_info.gps_offset_down;
 
     }
-    
 
-    // Note: Z remains the same as terrain is handled separately
-    pos_control->input_pos_xyz(offset_target.todouble(), terr_offset, pos_offset_z_buffer);
+    // Send targets to position controller
+    // XY: position control (convert to Vector3p for input functions)
+    Vector3p offset_target_p = offset_target.todouble();
+    pos_control->input_pos_vel_accel_xy(offset_target_p.xy(), guided_vel_target_cms.xy(), guided_accel_target_cmss.xy(), false);
+    
+    // Z: velocity control if RC active, position control otherwise
+    if (!is_zero(rc_climb_rate)) {
+        pos_control->input_vel_accel_z(guided_vel_target_cms.z, 0.0f, false, false);
+    } else {
+        float pz = offset_target_p.z;
+        pos_control->input_pos_vel_accel_z(pz, guided_vel_target_cms.z, 0.0f, false);
+    }
 
     // run position controllers
     pos_control->update_xy_controller();
