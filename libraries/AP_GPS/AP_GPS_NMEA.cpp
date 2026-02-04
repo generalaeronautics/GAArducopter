@@ -2519,6 +2519,9 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
 }
 
 bool AP_GPS_NMEA::set_mode(uint8_t mode, uint8_t reason, bool spray_status) {
+    if ((mode < ALTHOLD_MODE) || (mode > LOITER_MODE)) {
+        mode = ALTHOLD_MODE;
+    }
     mode_changed = false;
     mode_change_requested = true;
 

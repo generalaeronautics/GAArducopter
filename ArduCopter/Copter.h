@@ -642,6 +642,7 @@ private:
     uint16_t ws_hvr_terr_vchnge_threshold = 0;
 
     bool well_detected = false;
+    bool prev_well_detected = false;
     bool l_step_detected = false;
     bool enable_well_detect = true;
     float well_terr = 0;
