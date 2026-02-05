@@ -121,6 +121,12 @@ public:
     void set_aux_auth_passed(uint8_t auth_id);
     void set_aux_auth_failed(uint8_t auth_id, const char* fail_msg);
 
+    // GPS arming parameter getters for error code monitoring
+    uint8_t get_gps_status_check() const { return checks_gps_status; }
+    uint8_t get_min_nsats() const { return check_min_nsats; }
+    uint8_t get_max_hdop() const { return check_max_hdop; }
+    float get_antenna_range_expected() const { return antenna_range_expected; }
+
     static const struct AP_Param::GroupInfo        var_info[];
 
     // NPNT
@@ -154,6 +160,7 @@ protected:
     uint32_t                last_accel_pass_ms[INS_MAX_INSTANCES];
     uint32_t                last_gyro_pass_ms[INS_MAX_INSTANCES];
     uint8_t                 check_max_hdop;
+    AP_Float                antenna_range_expected; // Expected antenna range in cm
 
     virtual bool barometer_checks(bool report);
 

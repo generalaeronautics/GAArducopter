@@ -806,6 +806,7 @@ private:
 
     // ekf_check.cpp
     void ekf_check();
+    void check_ekf_param_limits();
     bool ekf_over_threshold();
     void failsafe_ekf_event();
     void failsafe_ekf_off_event(void);

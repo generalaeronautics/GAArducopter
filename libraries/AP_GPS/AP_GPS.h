@@ -215,6 +215,9 @@ public:
     /// more) to process incoming data.
     void update(void);
 
+    // Check GPS parameters against arming thresholds (NSats, HDOP, Status)
+    void check_gps_parameters(void);
+
     // Pass mavlink data to message handlers (for MAV type)
     void handle_msg(const mavlink_message_t &msg);
 #if HAL_MSP_GPS_ENABLED
@@ -809,6 +812,36 @@ private:
 
     // Fallback enable flag (set by flight code after takeoff)
     bool _gps_fallback_enabled[GPS_MAX_RECEIVERS];
+
+    // GPS parameter error state tracking (for level-based error messages)
+    struct {
+        bool nsats_error_active;     // true when satellite count is below threshold
+        bool hdop_error_active;      // true when HDOP exceeds threshold  
+        bool status_error_active;    // true when GPS status is below required level
+        bool antenna_range_error_active; // true when antenna range is outside ±10cm tolerance
+        
+        // SNR threshold states (3 levels: 36, 40, 44)
+        bool snr1_36_active;         // true when base SNR < 36
+        bool snr1_40_active;         // true when base SNR < 40
+        bool snr1_44_active;         // true when base SNR < 44
+        bool snr2_36_active;         // true when rover SNR < 36
+        bool snr2_40_active;         // true when rover SNR < 40
+        bool snr2_44_active;         // true when rover SNR < 44
+        bool snr_36_active;          // true when generic SNR < 36
+        bool snr_40_active;          // true when generic SNR < 40
+        bool snr_44_active;          // true when generic SNR < 44
+        
+        // SNRQ threshold states (3 levels: 75, 80, 85)
+        bool snrq1_75_active;        // true when base SNRQ < 75
+        bool snrq1_80_active;        // true when base SNRQ < 80
+        bool snrq1_85_active;        // true when base SNRQ < 85
+        bool snrq2_75_active;        // true when rover SNRQ < 75
+        bool snrq2_80_active;        // true when rover SNRQ < 80
+        bool snrq2_85_active;        // true when rover SNRQ < 85
+        bool snrq_75_active;         // true when generic SNRQ < 75
+        bool snrq_80_active;         // true when generic SNRQ < 80
+        bool snrq_85_active;         // true when generic SNRQ < 85
+    } gps_error_state[GPS_MAX_RECEIVERS];
 };
 
 namespace AP {

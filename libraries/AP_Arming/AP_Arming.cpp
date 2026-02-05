@@ -152,6 +152,14 @@ const AP_Param::GroupInfo AP_Arming::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("MIN_NSATS",        12,     AP_Arming,  check_min_nsats,       10),
 
+    // @Param: ANT_RNG
+    // @DisplayName: Expected antenna baseline range
+    // @Description: Expected antenna baseline range in centimeters. An error code (0x2600) will be generated if the measured antenna range deviates by more than ±10cm from this value.
+    // @Units: cm
+    // @Range: 0 100
+    // @User: Standard
+    AP_GROUPINFO("ANT_RNG",          13,     AP_Arming,  antenna_range_expected, 34.5f),
+
     AP_GROUPEND
 };
 

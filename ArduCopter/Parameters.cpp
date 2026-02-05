@@ -1282,6 +1282,162 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     AP_GROUPINFO("ANGLE_MAX_ALTH", 15, ParametersG2, angle_max_althold, 0),
 
+    // @Param: EC_SV_LIM
+    // @DisplayName: EKF Velocity Sigma Limit
+    // @Description: Maximum acceptable velocity standard deviation (XKF4.SV)
+    // @User: Advanced
+    // @Range: 0.1 1.0
+    // @Increment: 0.01
+    AP_GROUPINFO("EC_SV_LIM", 16, ParametersG2, ekf_sv_lim, 0.3),
+
+    // @Param: EC_SP_LIM
+    // @DisplayName: EKF Position Sigma Limit
+    // @Description: Maximum acceptable horizontal position standard deviation (XKF4.SP)
+    // @User: Advanced
+    // @Range: 0.1 1.0
+    // @Increment: 0.01
+    AP_GROUPINFO("EC_SP_LIM", 17, ParametersG2, ekf_sp_lim, 0.3),
+
+    // @Param: EC_SH_LIM
+    // @DisplayName: EKF Height Sigma Limit
+    // @Description: Maximum acceptable vertical position standard deviation (XKF4.SH)
+    // @User: Advanced
+    // @Range: 0.1 1.0
+    // @Increment: 0.01
+    AP_GROUPINFO("EC_SH_LIM", 18, ParametersG2, ekf_sh_lim, 0.3),
+
+    // @Param: EC_SM_LIM
+    // @DisplayName: EKF Magnetic Sigma Limit
+    // @Description: Maximum acceptable magnetic field standard deviation (XKF4.SM)
+    // @User: Advanced
+    // @Range: 0.1 1.0
+    // @Increment: 0.01
+    AP_GROUPINFO("EC_SM_LIM", 19, ParametersG2, ekf_sm_lim, 0.3),
+
+    // @Param: EC_IPN_LIM_MAN
+    // @DisplayName: EKF Position North Innovation Limit (Manual)
+    // @Description: Maximum acceptable position north innovation in Manual modes (XKF3.IPN)
+    // @User: Advanced
+    // @Range: 0.1 2.0
+    // @Increment: 0.1
+    AP_GROUPINFO("EC_IPN_LIM_MAN", 20, ParametersG2, ekf_ipn_lim_man, 0.7),
+
+    // @Param: EC_IPE_LIM_MAN
+    // @DisplayName: EKF Position East Innovation Limit (Manual)
+    // @Description: Maximum acceptable position east innovation in Manual modes (XKF3.IPE)
+    // @User: Advanced
+    // @Range: 0.1 2.0
+    // @Increment: 0.1
+    AP_GROUPINFO("EC_IPE_LIM_MAN", 21, ParametersG2, ekf_ipe_lim_man, 0.7),
+
+    // @Param: EC_IPD_LIM_MAN
+    // @DisplayName: EKF Position Down Innovation Limit (Manual)
+    // @Description: Maximum acceptable position down innovation in Manual modes (XKF3.IPD)
+    // @User: Advanced
+    // @Range: 0.1 2.0
+    // @Increment: 0.1
+    AP_GROUPINFO("EC_IPD_LIM_MAN", 22, ParametersG2, ekf_ipd_lim_man, 0.7),
+
+    // @Param: EC_IVN_LIM_MAN
+    // @DisplayName: EKF Velocity North Innovation Limit (Manual)
+    // @Description: Maximum acceptable velocity north innovation in Manual modes (XKF3.IVN)
+    // @User: Advanced
+    // @Range: 0.1 2.0
+    // @Increment: 0.1
+    AP_GROUPINFO("EC_IVN_LIM_MAN", 23, ParametersG2, ekf_ivn_lim_man, 0.7),
+
+    // @Param: EC_IVE_LIM_MAN
+    // @DisplayName: EKF Velocity East Innovation Limit (Manual)
+    // @Description: Maximum acceptable velocity east innovation in Manual modes (XKF3.IVE)
+    // @User: Advanced
+    // @Range: 0.1 2.0
+    // @Increment: 0.1
+    AP_GROUPINFO("EC_IVE_LIM_MAN", 24, ParametersG2, ekf_ive_lim_man, 0.7),
+
+    // @Param: EC_IVD_LIM_MAN
+    // @DisplayName: EKF Velocity Down Innovation Limit (Manual)
+    // @Description: Maximum acceptable velocity down innovation in Manual modes (XKF3.IVD)
+    // @User: Advanced
+    // @Range: 0.1 2.0
+    // @Increment: 0.1
+    AP_GROUPINFO("EC_IVD_LIM_MAN", 25, ParametersG2, ekf_ivd_lim_man, 0.7),
+
+    // @Param: EC_IPN_LIM_AUTO
+    // @DisplayName: EKF Position North Innovation Limit (AUTO)
+    // @Description: Maximum acceptable position north innovation in AUTO modes (XKF3.IPN)
+    // @User: Advanced
+    // @Range: 0.1 2.0
+    // @Increment: 0.1
+    AP_GROUPINFO("EC_IPN_LIM_AUTO", 26, ParametersG2, ekf_ipn_lim_auto, 0.4),
+
+    // @Param: EC_IPE_LIM_AUTO
+    // @DisplayName: EKF Position East Innovation Limit (AUTO)
+    // @Description: Maximum acceptable position east innovation in AUTO modes (XKF3.IPE)
+    // @User: Advanced
+    // @Range: 0.1 2.0
+    // @Increment: 0.1
+    AP_GROUPINFO("EC_IPE_LIM_AUTO", 27, ParametersG2, ekf_ipe_lim_auto, 0.4),
+
+    // @Param: EC_IPD_LIM_AUTO
+    // @DisplayName: EKF Position Down Innovation Limit (AUTO)
+    // @Description: Maximum acceptable position down innovation in AUTO modes (XKF3.IPD)
+    // @User: Advanced
+    // @Range: 0.1 2.0
+    // @Increment: 0.1
+    AP_GROUPINFO("EC_IPD_LIM_AUTO", 28, ParametersG2, ekf_ipd_lim_auto, 0.5),
+
+    // @Param: EC_IVN_LIM_AUTO
+    // @DisplayName: EKF Velocity North Innovation Limit (AUTO)
+    // @Description: Maximum acceptable velocity north innovation in AUTO modes (XKF3.IVN)
+    // @User: Advanced
+    // @Range: 0.1 2.0
+    // @Increment: 0.1
+    AP_GROUPINFO("EC_IVN_LIM_AUTO", 29, ParametersG2, ekf_ivn_lim_auto, 0.4),
+
+    // @Param: EC_IVE_LIM_AUTO
+    // @DisplayName: EKF Velocity East Innovation Limit (AUTO)
+    // @Description: Maximum acceptable velocity east innovation in AUTO modes (XKF3.IVE)
+    // @User: Advanced
+    // @Range: 0.1 2.0
+    // @Increment: 0.1
+    AP_GROUPINFO("EC_IVE_LIM_AUTO", 30, ParametersG2, ekf_ive_lim_auto, 0.4),
+
+    // @Param: EC_IVD_LIM_AUTO
+    // @DisplayName: EKF Velocity Down Innovation Limit (AUTO)
+    // @Description: Maximum acceptable velocity down innovation in AUTO modes (XKF3.IVD)
+    // @User: Advanced
+    // @Range: 0.1 2.0
+    // @Increment: 0.1
+    AP_GROUPINFO("EC_IVD_LIM_AUTO", 31, ParametersG2, ekf_ivd_lim_auto, 0.6),
+
+    // @Param: EC_IYAW_LIM
+    // @DisplayName: EKF Yaw Innovation Limit
+    // @Description: Maximum acceptable yaw innovation (XKF3.IYAW)
+    // @User: Advanced
+    // @Units: deg
+    // @Range: 5 30
+    // @Increment: 1
+    AP_GROUPINFO("EC_IYAW_LIM", 32, ParametersG2, ekf_iyaw_lim, 12),
+
+    // @Param: EC_PSC_ACCL_LIM
+    // @DisplayName: EKF Position Innovation Acceleration Gate
+    // @Description: Acceleration limit for position innovation checks (m/s²). Position innovations only checked when acceleration below this limit over previous 2 seconds.
+    // @User: Advanced
+    // @Units: m/s/s
+    // @Range: 0.5 2.0
+    // @Increment: 0.1
+    AP_GROUPINFO("EC_PSC_ACCL_LIM", 33, ParametersG2, ekf_psc_accl_lim, 1.0),
+
+    // @Param: EC_VEL_ACCL_LIM
+    // @DisplayName: EKF Velocity Innovation Acceleration Gate
+    // @Description: Acceleration limit for velocity innovation checks (m/s²). Velocity innovations only checked when acceleration below this limit over previous 2 seconds.
+    // @User: Advanced
+    // @Units: m/s/s
+    // @Range: 0.5 2.0
+    // @Increment: 0.1
+    AP_GROUPINFO("EC_VEL_ACCL_LIM", 34, ParametersG2, ekf_vel_accl_lim, 0.8),
+
+
     AP_GROUPEND
 };
 

@@ -25,6 +25,35 @@ static struct {
     uint32_t last_warn_time;    // system time of last warning in milliseconds.  Used to throttle text warnings sent to GCS
 } ekf_check_state;
 
+// EKF parameter limit occurrence counting and severity tracking
+static struct {
+    // Occurrence counts (incremented when limit exceeded, reset to 0 when under limit)
+    uint8_t sv_count;      // Velocity sigma
+    uint8_t sp_count;      // Position sigma
+    uint8_t sh_count;      // Height sigma
+    uint8_t sm_count;      // Magnetic sigma
+    uint8_t ivn_count;     // Velocity North innovation
+    uint8_t ive_count;     // Velocity East innovation
+    uint8_t ivd_count;     // Velocity Down innovation
+    uint8_t ipn_count;     // Position North innovation
+    uint8_t ipe_count;     // Position East innovation
+    uint8_t ipd_count;     // Position Down innovation
+    uint8_t iyaw_count;    // Yaw innovation
+    
+    // Last severity sent (0=none/cleared, 1=warn, 2=fail)
+    uint8_t sv_severity;
+    uint8_t sp_severity;
+    uint8_t sh_severity;
+    uint8_t sm_severity;
+    uint8_t ivn_severity;
+    uint8_t ive_severity;
+    uint8_t ivd_severity;
+    uint8_t ipn_severity;
+    uint8_t ipe_severity;
+    uint8_t ipd_severity;
+    uint8_t iyaw_severity;
+} ekf_param_check;
+
 // ekf_check - detects if ekf variance are out of tolerance and triggers failsafe
 // should be called at 10hz
 void Copter::ekf_check()
@@ -334,4 +363,126 @@ void Copter::check_vibration()
     }
 
     return;
+}
+
+// Check EKF parameters against configured limits with occurrence-based severity
+// Implements warn (count ≤20) and fail (count >20) severity levels
+// Should be called at 10Hz from scheduler
+void Copter::check_ekf_param_limits()
+{
+    // Skip if EKF not available or no origin
+    Location temp_loc;
+    if (!ahrs.get_origin(temp_loc)) {
+        return;
+    }
+
+    // Determine if we're in AUTO mode (for mode-dependent limits)
+    const bool in_auto_mode = (flightmode->mode_number() == Mode::Number::AUTO ||
+                                flightmode->mode_number() == Mode::Number::GUIDED ||
+                                flightmode->mode_number() == Mode::Number::RTL ||
+                                flightmode->mode_number() == Mode::Number::LAND);
+
+    // Helper lambda for checking parameters with separate error codes per severity
+    auto check_param = [this](float current, float limit, uint8_t &count, uint8_t &severity,
+                          const char *lim_code, const char *warn_code, const char *healthy_code,
+                          const char *param_base) {
+        if (limit <= 0.0f) {
+            return; // Check disabled
+        }
+
+        const bool exceeds_limit = (current > limit);
+        
+        if (exceeds_limit) {
+            // Increment count (cap at 255)
+            if (count < 255) {
+                count++;
+            }
+            
+            // Determine severity: 1=warn (≤20), 2=lim/fail (>20)
+            const uint8_t new_severity = (count <= 20) ? 1 : 2;
+            
+            // Send message only if severity changed
+            if (new_severity != severity) {
+                // Construct message with appropriate suffix
+                char msg[32];
+                if (new_severity == 1) {
+                    hal.util->snprintf(msg, sizeof(msg), "%s_warn", param_base);
+                    gcs().send_error_code(warn_code, "%s", msg);
+                } else {
+                    hal.util->snprintf(msg, sizeof(msg), "%s_lim", param_base);
+                    gcs().send_error_code(lim_code, "%s", msg);
+                }
+                severity = new_severity;
+            }
+        } else {
+            // Under limit - reset count and send healthy message if previously flagged
+            if (count > 0) {
+                char msg[32];
+                hal.util->snprintf(msg, sizeof(msg), "%s_healthy", param_base);
+                gcs().send_error_code(healthy_code, "%s", msg);
+                count = 0;
+                severity = 0;
+            }
+        }
+    };
+
+    // Get EKF variances (XKF4)
+    float vel_variance, pos_variance, hgt_variance, tas_variance;
+    Vector3f mag_field_variance;
+    ahrs.get_variances(vel_variance, pos_variance, hgt_variance, mag_field_variance, tas_variance);
+
+    // Extract total magnetic variance from vector
+    const float mag_variance = mag_field_variance.length();
+
+    // Check XKF4 Standard Deviations (mode-independent)
+    check_param(sqrtf(vel_variance), g2.ekf_sv_lim, ekf_param_check.sv_count, ekf_param_check.sv_severity,
+                "0x1710", "0x1711", "0x1712", "SV");
+    check_param(sqrtf(pos_variance), g2.ekf_sp_lim, ekf_param_check.sp_count, ekf_param_check.sp_severity,
+                "0x1713", "0x1714", "0x1715", "SP");
+    check_param(sqrtf(hgt_variance), g2.ekf_sh_lim, ekf_param_check.sh_count, ekf_param_check.sh_severity,
+                "0x1716", "0x1717", "0x1718", "SH");
+    check_param(sqrtf(mag_variance), g2.ekf_sm_lim, ekf_param_check.sm_count, ekf_param_check.sm_severity,
+                "0x1719", "0x171A", "0x171B", "SM");
+
+    // Get EKF innovations (XKF3)
+    Vector3f velInnov, posInnov, magInnov;
+    float tasInnov, yawInnov;
+    ahrs.get_innovations(velInnov, posInnov, magInnov, tasInnov, yawInnov);
+
+    // TODO: Implement acceleration gating
+    // For now, always check innovations (acceleration gating to be implemented if needed)
+    const bool check_pos_innov = true;  // Should check accel < g2.ekf_psc_accl_lim over last 2s
+    const bool check_vel_innov = true;  // Should check accel < g2.ekf_vel_accl_lim over last 2s
+
+    // Select limits based on flight mode
+    const float ipn_limit = in_auto_mode ? g2.ekf_ipn_lim_auto : g2.ekf_ipn_lim_man;
+    const float ipe_limit = in_auto_mode ? g2.ekf_ipe_lim_auto : g2.ekf_ipe_lim_man;
+    const float ipd_limit = in_auto_mode ? g2.ekf_ipd_lim_auto : g2.ekf_ipd_lim_man;
+    const float ivn_limit = in_auto_mode ? g2.ekf_ivn_lim_auto : g2.ekf_ivn_lim_man;
+    const float ive_limit = in_auto_mode ? g2.ekf_ive_lim_auto : g2.ekf_ive_lim_man;
+    const float ivd_limit = in_auto_mode ? g2.ekf_ivd_lim_auto : g2.ekf_ivd_lim_man;
+
+    // Check velocity innovations (XKF3.IVN, IVE, IVD)
+    if (check_vel_innov) {
+        check_param(fabsf(velInnov.x), ivn_limit, ekf_param_check.ivn_count, ekf_param_check.ivn_severity,
+                    "0x171C", "0x171D", "0x171E", "IVN");
+        check_param(fabsf(velInnov.y), ive_limit, ekf_param_check.ive_count, ekf_param_check.ive_severity,
+                    "0x171F", "0x1720", "0x1721", "IVE");
+        check_param(fabsf(velInnov.z), ivd_limit, ekf_param_check.ivd_count, ekf_param_check.ivd_severity,
+                    "0x1722", "0x1723", "0x1724", "IVD");
+    }
+
+    // Check position innovations (XKF3.IPN, IPE, IPD)
+    if (check_pos_innov) {
+        check_param(fabsf(posInnov.x), ipn_limit, ekf_param_check.ipn_count, ekf_param_check.ipn_severity,
+                    "0x1725", "0x1726", "0x1727", "IPN");
+        check_param(fabsf(posInnov.y), ipe_limit, ekf_param_check.ipe_count, ekf_param_check.ipe_severity,
+                    "0x1728", "0x1729", "0x172A", "IPE");
+        check_param(fabsf(posInnov.z), ipd_limit, ekf_param_check.ipd_count, ekf_param_check.ipd_severity,
+                    "0x172B", "0x172C", "0x172D", "IPD");
+    }
+
+    // Check yaw innovation (XKF3.IYAW) - mode-independent
+    check_param(fabsf(degrees(yawInnov)), g2.ekf_iyaw_lim, ekf_param_check.iyaw_count, ekf_param_check.iyaw_severity,
+                "0x172E", "0x172F", "0x1730", "IYAW");
 }
