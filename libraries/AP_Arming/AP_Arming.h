@@ -142,6 +142,8 @@ public:
     // vehicle has been disarmed at least once.
     Method last_disarm_method() const { return _last_disarm_method; } 
 
+    bool antenna_range_good = true; // antenna range estimated in dual-antenna GNSS system
+
 protected:
 
     // Parameters

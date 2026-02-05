@@ -158,7 +158,7 @@ const AP_Param::GroupInfo AP_Arming::var_info[] = {
     // @Units: cm
     // @Range: 0 100
     // @User: Standard
-    AP_GROUPINFO("ANT_RNG",          13,     AP_Arming,  antenna_range_expected, 34.5f),
+    AP_GROUPINFO("ANT_RNG",          13,     AP_Arming,  antenna_range_expected, 0.0f),
 
     AP_GROUPEND
 };
@@ -580,6 +580,14 @@ bool AP_Arming::gps_checks(bool report)
         const uint8_t nsats_obs = gps.num_sats();
         if ((minimum_sats_required != 0) && (nsats_obs < minimum_sats_required)) {
             check_failed(ARMING_CHECK_GPS, report, "GPS Sats is less (%u)", nsats_obs);
+            return false;
+        }
+
+        //GPS estimated Antenna range check (ignore this check, if the antenna range expected is < 0.1m)
+        const float expected_range_cm = arming->get_antenna_range_expected();
+        bool do_ant_rng_check = (expected_range_cm >= 0.1f) ? true : false; 
+        if (do_ant_rng_check && arming->antenna_range_good) {
+            check_failed(ARMING_CHECK_GPS, report, "Waiting for GNSS Heading convergence");
             return false;
         }
 

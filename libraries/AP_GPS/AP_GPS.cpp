@@ -1372,11 +1372,12 @@ void AP_GPS::check_gps_parameters()
     
     // Antenna Range Check 
     // Check both YBM and GSOF antenna range
+    bool antenna_range_est_good = true;
     if (drivers[instance]) {
         const float expected_range_cm = arming->get_antenna_range_expected();
-        
-        if (expected_range_cm > 0.0f) {
-            const float tolerance_cm = 7.5f; // ±7.5cm tolerance
+
+        if (expected_range_cm >= 0.1f) {
+            const float tolerance_cm = 5.5f; // ±5.5cm tolerance
             float measured_range_cm = 0.0f;
             bool have_range_data = false;
             
@@ -1384,11 +1385,13 @@ void AP_GPS::check_gps_parameters()
             if (drivers[instance]->ybm_enabled) {
                 measured_range_cm = drivers[instance]->ybm_baseline_length * 100.0f;
                 have_range_data = true;
+                antenna_range_est_good = false;
             }
             // Check GSOF antenna range (in meters, convert to cm)
             else if (drivers[instance]->gsof_msg_num[27]) {
                 measured_range_cm = (float)drivers[instance]->g_antennae_range * 100.0f;
                 have_range_data = true;
+                antenna_range_est_good = false;
             }
             
             if (have_range_data) {
@@ -1396,6 +1399,8 @@ void AP_GPS::check_gps_parameters()
                 const float upper_limit = expected_range_cm + tolerance_cm;
                 const bool out_of_range = (measured_range_cm < lower_limit) || (measured_range_cm > upper_limit);
                 
+                antenna_range_est_good = out_of_range ? false : true;
+
                 if (out_of_range && !gps_error_state[instance].antenna_range_error_active) {
                     gcs().send_error_code("0x1632", "AntRng_err");
                     gps_error_state[instance].antenna_range_error_active = true;
@@ -1407,6 +1412,7 @@ void AP_GPS::check_gps_parameters()
             }
         }
     }
+    arming->antenna_range_good = antenna_range_est_good;
 #endif // HAL_BUILD_AP_PERIPH
 }
 
