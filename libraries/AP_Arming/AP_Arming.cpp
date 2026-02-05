@@ -584,9 +584,9 @@ bool AP_Arming::gps_checks(bool report)
         }
 
         //GPS estimated Antenna range check (ignore this check, if the antenna range expected is < 0.1m)
-        const float expected_range_cm = arming->get_antenna_range_expected();
+        const float expected_range_cm = get_antenna_range_expected();
         bool do_ant_rng_check = (expected_range_cm >= 0.1f) ? true : false; 
-        if (do_ant_rng_check && arming->antenna_range_good) {
+        if (do_ant_rng_check && antenna_range_good) {
             check_failed(ARMING_CHECK_GPS, report, "Waiting for GNSS Heading convergence");
             return false;
         }

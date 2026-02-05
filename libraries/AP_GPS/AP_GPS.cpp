@@ -1260,7 +1260,7 @@ void AP_GPS::check_gps_parameters()
     const uint8_t instance = primary_instance;
     
     // Get arming parameters via AP::arming()
-    const AP_Arming *arming = AP_Arming::get_singleton();
+    AP_Arming *arming = AP_Arming::get_singleton();
     if (arming == nullptr) {
         return;
     }
