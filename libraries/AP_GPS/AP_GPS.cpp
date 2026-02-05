@@ -1376,7 +1376,7 @@ void AP_GPS::check_gps_parameters()
         const float expected_range_cm = arming->get_antenna_range_expected();
         
         if (expected_range_cm > 0.0f) {
-            const float tolerance_cm = 10.0f; // ±10cm tolerance
+            const float tolerance_cm = 7.5f; // ±7.5cm tolerance
             float measured_range_cm = 0.0f;
             bool have_range_data = false;
             
