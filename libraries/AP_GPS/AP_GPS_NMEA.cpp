@@ -2389,11 +2389,11 @@ void AP_GPS_NMEA::gps_baro_fallback_process(uint32_t now, int32_t new_altitude, 
                                 
                                 // Recovery happened before timeout - restore previous mode
                                 set_mode((uint8_t)gps_baro_fallback.previous_flight_mode, (uint8_t)GPS_Z_GLITCH_RECOVERY_REASON, false);
-                                GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "GPS Alt recovered, continuing");
+                                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS Alt recovered, continuing");
                                 gcs().send_error_code("0x1607", "GPS Alt recovered, continuing");
                                 gps_baro_fallback.should_restore_mode = false;
                             } else {
-                                GCS_SEND_TEXT(MAV_SEVERITY_WARNING, "GPS Alt recovered, exiting fallback");
+                                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "GPS Alt recovered, exiting fallback");
                                 gcs().send_error_code("0x1608", "GPS Alt recovered, exiting fallback");
                             }
                         }
