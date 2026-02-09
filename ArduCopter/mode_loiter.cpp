@@ -26,8 +26,10 @@ bool ModeLoiter::init(bool ignore_checks)
     loiter_nav->init_target();
 
     // initialise the vertical position controller
+    float pos_off_z =  pos_control->get_pos_offset_z_cm();
     if (!pos_control->is_active_z()) {
         pos_control->init_z_controller();
+        pos_control->set_pos_offset_z_cm(pos_off_z);
     }
 
     // set vertical speed and acceleration limits
