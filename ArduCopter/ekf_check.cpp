@@ -52,7 +52,7 @@ static struct {
     uint8_t ipe_severity;
     uint8_t ipd_severity;
     uint8_t iyaw_severity;
-} ekf_param_check;
+} ec_param_check;
 
 // ekf_check - detects if ekf variance are out of tolerance and triggers failsafe
 // should be called at 10hz
@@ -368,7 +368,7 @@ void Copter::check_vibration()
 // Check EKF parameters against configured limits with occurrence-based severity
 // Implements warn (count ≤20) and fail (count >20) severity levels
 // Should be called at 10Hz from scheduler
-void Copter::check_ekf_param_limits()
+void Copter::check_ec_param_limits()
 {
     // Skip if EKF not available or no origin
     Location temp_loc;
@@ -435,13 +435,13 @@ void Copter::check_ekf_param_limits()
     const float mag_variance = mag_field_variance.length();
 
     // Check XKF4 Standard Deviations (mode-independent)
-    check_param(sqrtf(vel_variance), g2.ekf_sv_lim, ekf_param_check.sv_count, ekf_param_check.sv_severity,
+    check_param(sqrtf(vel_variance), g2.ec_sv_lim, ec_param_check.sv_count, ec_param_check.sv_severity,
                 "0x1710", "0x1711", "0x1712", "SV");
-    check_param(sqrtf(pos_variance), g2.ekf_sp_lim, ekf_param_check.sp_count, ekf_param_check.sp_severity,
+    check_param(sqrtf(pos_variance), g2.ec_sp_lim, ec_param_check.sp_count, ec_param_check.sp_severity,
                 "0x1713", "0x1714", "0x1715", "SP");
-    check_param(sqrtf(hgt_variance), g2.ekf_sh_lim, ekf_param_check.sh_count, ekf_param_check.sh_severity,
+    check_param(sqrtf(hgt_variance), g2.ec_sh_lim, ec_param_check.sh_count, ec_param_check.sh_severity,
                 "0x1716", "0x1717", "0x1718", "SH");
-    check_param(sqrtf(mag_variance), g2.ekf_sm_lim, ekf_param_check.sm_count, ekf_param_check.sm_severity,
+    check_param(sqrtf(mag_variance), g2.ec_sm_lim, ec_param_check.sm_count, ec_param_check.sm_severity,
                 "0x1719", "0x171A", "0x171B", "SM");
 
     // Get EKF innovations (XKF3)
@@ -451,38 +451,38 @@ void Copter::check_ekf_param_limits()
 
     // TODO: Implement acceleration gating
     // For now, always check innovations (acceleration gating to be implemented if needed)
-    const bool check_pos_innov = true;  // Should check accel < g2.ekf_psc_accl_lim over last 2s
-    const bool check_vel_innov = true;  // Should check accel < g2.ekf_vel_accl_lim over last 2s
+    const bool check_pos_innov = true;  // Should check accel < g2.ec_psc_accl_lim over last 2s
+    const bool check_vel_innov = true;  // Should check accel < g2.ec_vel_accl_lim over last 2s
 
     // Select limits based on flight mode
-    const float ipn_limit = in_auto_mode ? g2.ekf_ipn_lim_auto : g2.ekf_ipn_lim_man;
-    const float ipe_limit = in_auto_mode ? g2.ekf_ipe_lim_auto : g2.ekf_ipe_lim_man;
-    const float ipd_limit = in_auto_mode ? g2.ekf_ipd_lim_auto : g2.ekf_ipd_lim_man;
-    const float ivn_limit = in_auto_mode ? g2.ekf_ivn_lim_auto : g2.ekf_ivn_lim_man;
-    const float ive_limit = in_auto_mode ? g2.ekf_ive_lim_auto : g2.ekf_ive_lim_man;
-    const float ivd_limit = in_auto_mode ? g2.ekf_ivd_lim_auto : g2.ekf_ivd_lim_man;
+    const float ipn_limit = in_auto_mode ? g2.ec_ipn_lim_auto : g2.ec_ipn_lim_man;
+    const float ipe_limit = in_auto_mode ? g2.ec_ipe_lim_auto : g2.ec_ipe_lim_man;
+    const float ipd_limit = in_auto_mode ? g2.ec_ipd_lim_auto : g2.ec_ipd_lim_man;
+    const float ivn_limit = in_auto_mode ? g2.ec_ivn_lim_auto : g2.ec_ivn_lim_man;
+    const float ive_limit = in_auto_mode ? g2.ec_ive_lim_auto : g2.ec_ive_lim_man;
+    const float ivd_limit = in_auto_mode ? g2.ec_ivd_lim_auto : g2.ec_ivd_lim_man;
 
     // Check velocity innovations (XKF3.IVN, IVE, IVD)
     if (check_vel_innov) {
-        check_param(fabsf(velInnov.x), ivn_limit, ekf_param_check.ivn_count, ekf_param_check.ivn_severity,
+        check_param(fabsf(velInnov.x), ivn_limit, ec_param_check.ivn_count, ec_param_check.ivn_severity,
                     "0x171C", "0x171D", "0x171E", "IVN");
-        check_param(fabsf(velInnov.y), ive_limit, ekf_param_check.ive_count, ekf_param_check.ive_severity,
+        check_param(fabsf(velInnov.y), ive_limit, ec_param_check.ive_count, ec_param_check.ive_severity,
                     "0x171F", "0x1720", "0x1721", "IVE");
-        check_param(fabsf(velInnov.z), ivd_limit, ekf_param_check.ivd_count, ekf_param_check.ivd_severity,
+        check_param(fabsf(velInnov.z), ivd_limit, ec_param_check.ivd_count, ec_param_check.ivd_severity,
                     "0x1722", "0x1723", "0x1724", "IVD");
     }
 
     // Check position innovations (XKF3.IPN, IPE, IPD)
     if (check_pos_innov) {
-        check_param(fabsf(posInnov.x), ipn_limit, ekf_param_check.ipn_count, ekf_param_check.ipn_severity,
+        check_param(fabsf(posInnov.x), ipn_limit, ec_param_check.ipn_count, ec_param_check.ipn_severity,
                     "0x1725", "0x1726", "0x1727", "IPN");
-        check_param(fabsf(posInnov.y), ipe_limit, ekf_param_check.ipe_count, ekf_param_check.ipe_severity,
+        check_param(fabsf(posInnov.y), ipe_limit, ec_param_check.ipe_count, ec_param_check.ipe_severity,
                     "0x1728", "0x1729", "0x172A", "IPE");
-        check_param(fabsf(posInnov.z), ipd_limit, ekf_param_check.ipd_count, ekf_param_check.ipd_severity,
+        check_param(fabsf(posInnov.z), ipd_limit, ec_param_check.ipd_count, ec_param_check.ipd_severity,
                     "0x172B", "0x172C", "0x172D", "IPD");
     }
 
     // Check yaw innovation (XKF3.IYAW) - mode-independent
-    check_param(fabsf(degrees(yawInnov)), g2.ekf_iyaw_lim, ekf_param_check.iyaw_count, ekf_param_check.iyaw_severity,
+    check_param(fabsf(degrees(yawInnov)), g2.ec_iyaw_lim, ec_param_check.iyaw_count, ec_param_check.iyaw_severity,
                 "0x172E", "0x172F", "0x1730", "IYAW");
 }
