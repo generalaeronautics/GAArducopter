@@ -1437,6 +1437,13 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @Increment: 0.1
     AP_GROUPINFO("EC_VEL_ACCL_LIM", 34, ParametersG2, ekf_vel_accl_lim, 0.8),
 
+    // @Param: WS_TAR_RST_H_THR
+    // @DisplayName: Maximum distance from the Well at which position offset target is reset
+    // @Description: Maximum distance from the Well at which position offset target is reset. (Units: centimeters). Disabled = 0
+    // @Range: 10 1000
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("WS_TAR_RST_H_THR", 35, ParametersG2, ws_tar_reset_dist, 0),
 
     AP_GROUPEND
 };

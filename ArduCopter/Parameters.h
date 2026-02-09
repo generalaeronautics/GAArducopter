@@ -671,7 +671,8 @@ AP_Int16 angle_max_althold;   // cdeg; 0 => inherit ANGLE_MAX
 
 // Well snubber functionality parameters
 AP_Int8 ws_enable;
-AP_Int16 pit_threshold;;
+AP_Int16 ws_tar_reset_dist;
+AP_Int16 pit_threshold;
 AP_Int16 pit_hexit_threshold;
 AP_Int16 pit_vexit_threshold;
 AP_Int16 obj_det_threshold;
