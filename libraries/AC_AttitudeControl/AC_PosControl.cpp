@@ -783,9 +783,7 @@ void AC_PosControl::init_z_controller_no_descent()
 void AC_PosControl::init_z_controller_stopping_point()
 {
     // Initialise the position controller to the current throttle, position, velocity and acceleration.
-    float pos_off_z =  get_pos_offset_z_cm();
     init_z_controller();
-    set_pos_offset_z_cm(pos_off_z);
 
     get_stopping_point_z_cm(_pos_target.z);
     _vel_desired.z = 0.0f;
