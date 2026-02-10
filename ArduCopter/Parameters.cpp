@@ -1445,6 +1445,14 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     AP_GROUPINFO("WS_TAR_RST_H_THR", 35, ParametersG2, ws_tar_reset_dist, 0),
 
+    // @Param: WS_TAR_RST_V_THR
+    // @DisplayName: Maximum altitude difference wrt the Well detection altitude for which position offset target is reset
+    // @Description: Maximum altitude difference wrt the Well detection altitude for which position offset target is reset. (Units: centimeters). Disabled = 0
+    // @Range: 10 1000
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("WS_TAR_RST_V_THR", 35, ParametersG2, ws_tar_reset_vdist, 0),
+
     AP_GROUPEND
 };
 

@@ -641,6 +641,7 @@ private:
     uint16_t ws_obj_vexit_threshold = 0;
     uint16_t ws_hvr_terr_vchnge_threshold = 0;
     uint16_t well_snubber_reset_target_dist = 0;
+    uint16_t well_snubber_reset_target_vdist = 0;
 
     bool well_detected = false;
     bool prev_well_detected = false;
@@ -663,6 +664,7 @@ private:
     float salt_mod_past = 0;
     float curr_alt = 0;
     float prev_alt = 0;
+    float salt_target = 0.0f;
 
     bool standby_active;
 

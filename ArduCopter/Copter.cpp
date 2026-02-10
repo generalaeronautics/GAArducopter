@@ -939,6 +939,14 @@ void Copter::one_hz_check()
     }
     well_snubber_reset_target_dist = (uint16_t)g2.ws_tar_reset_dist;
 
+    check_val = constrain_int16(g2.ws_tar_reset_vdist.get(), 0, 1000); // reset pos-offset-target on well-altitude difference exceeding this value
+    if (check_val != (int16_t)g2.ws_tar_reset_vdist.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.ws_tar_reset_vdist.set_and_notify(check_val);
+        g2.ws_tar_reset_vdist.set_and_save(check_val);
+    }
+    well_snubber_reset_target_vdist = (uint16_t)g2.ws_tar_reset_vdist;
+
     check_val = constrain_int16(g2.pit_threshold.get(), 10, 3000); // well-snubber pit-detection's slope threshold
     if (check_val != (int16_t)g2.pit_threshold.get()) {
         // setting the parameter back within contraints if greater than the range defined
