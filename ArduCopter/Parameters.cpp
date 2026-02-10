@@ -1451,7 +1451,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @Range: 10 1000
     // @Increment: 1
     // @User: Advanced
-    AP_GROUPINFO("WS_TAR_RST_V_THR", 35, ParametersG2, ws_tar_reset_vdist, 0),
+    AP_GROUPINFO("WS_TAR_RST_V_THR", 36, ParametersG2, ws_tar_reset_vdist, 0),
 
     AP_GROUPEND
 };
