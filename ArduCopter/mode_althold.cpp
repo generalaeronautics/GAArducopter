@@ -31,28 +31,101 @@ void ModeAltHold::run()
     // apply SIMPLE mode transform to pilot inputs
     update_simple_mode();
 
-    // ---- angle handling with normalization ----
+    // ---- angle handling with maximum from history for roll and pitch ----
 
     // global max lean angle
     const int16_t global_angle_max_cdeg = copter.aparm.angle_max;
 
-    // AltHold-specific lean limit if set, else fallback to global
-    int16_t _althold_angle_max_cdeg = copter.g2.angle_max_althold.get();
-    if (_althold_angle_max_cdeg == 0 || _althold_angle_max_cdeg > global_angle_max_cdeg) {
-        _althold_angle_max_cdeg = global_angle_max_cdeg;
-    }
-    const int16_t althold_angle_max_cdeg = _althold_angle_max_cdeg;
+    // Get minimum and maximum angles from history for roll and pitch separately
+    float roll_min_rad, roll_max_rad, pitch_min_rad, pitch_max_rad;
+    attitude_control->get_historical_min_max_angles(roll_min_rad, roll_max_rad, pitch_min_rad, pitch_max_rad);
 
-    // get pilot desired lean angles using the global max
+    // Convert to centidegrees
+    int16_t roll_min_cdeg = degrees(roll_min_rad) * 100.0f;
+    int16_t roll_max_cdeg = degrees(roll_max_rad) * 100.0f;
+    int16_t pitch_min_cdeg = degrees(pitch_min_rad) * 100.0f;
+    int16_t pitch_max_cdeg = degrees(pitch_max_rad) * 100.0f;
+
+    // DEBUG: Print historical min/max angles from buffer (throttled to 1Hz)
+    static uint32_t last_debug_print_ms = 0;
+    uint32_t now_ms = AP_HAL::millis();
+    if (now_ms - last_debug_print_ms >= 1000) {
+        last_debug_print_ms = now_ms;
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Historical: roll(max_pos=%.2f, min_neg=%.2f) pitch(max_pos=%.2f, min_neg=%.2f) deg", 
+                      (double)(roll_max_cdeg * 0.01f),
+                      (double)(roll_min_cdeg * 0.01f),
+                      (double)(pitch_max_cdeg * 0.01f),
+                      (double)(pitch_min_cdeg * 0.01f));
+    }
+    
+    // DEBUG: Print final angle limits being used (throttled to 1Hz)
+    // if (now_ms - last_debug_print_ms < 100) {  // Only print if we just printed the historical values
+    //     int16_t angle_max_alth_cdeg_debug = (copter.g2.angle_max_althold > 0) ? copter.g2.angle_max_althold : global_angle_max_cdeg;
+        
+        // Calculate the actual limits that will be applied
+        // Upper = -min_neg (constrained by +angle_max_alth and +global_max)
+        // Lower = -max_pos (constrained by -global_max and -angle_max_alth)
+        // float roll_limit_upper = constrain_float(-roll_min_cdeg, angle_max_alth_cdeg_debug, global_angle_max_cdeg);
+        // float roll_limit_lower = constrain_float(-roll_max_cdeg, -global_angle_max_cdeg, -angle_max_alth_cdeg_debug);
+        // float pitch_limit_upper = constrain_float(-pitch_min_cdeg, angle_max_alth_cdeg_debug, global_angle_max_cdeg);
+        // float pitch_limit_lower = constrain_float(-pitch_max_cdeg, -global_angle_max_cdeg, -angle_max_alth_cdeg_debug);
+        
+        // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Limits: roll(%.2f to %.2f) pitch(%.2f to %.2f) deg", 
+        //               (double)(roll_limit_lower * 0.01f),
+        //               (double)(roll_limit_upper * 0.01f),
+        //               (double)(pitch_limit_lower * 0.01f),
+        //               (double)(pitch_limit_upper * 0.01f));
+    // }
+
+    // get pilot desired lean angles using the global max (for input scaling)
+    // Use global_angle_max for input scaling so pilot stick can access the full calculated range
+    // We will constrain the result by get_althold_lean_angle_max() manually below
     float target_roll, target_pitch;
-    get_pilot_desired_lean_angles(target_roll, target_pitch, global_angle_max_cdeg, attitude_control->get_althold_lean_angle_max());
+    get_pilot_desired_lean_angles(target_roll, target_pitch, global_angle_max_cdeg, global_angle_max_cdeg);
 
-    // min-max normalize from [-global, +global] to [-althold, +althold]
-    if ((althold_angle_max_cdeg > 0) && (althold_angle_max_cdeg < global_angle_max_cdeg)) {
-        const float scale = (float)althold_angle_max_cdeg / (float)global_angle_max_cdeg;
-        target_roll  *= scale;
-        target_pitch *= scale;
+    // Get ANGLE_MAX_ALTH parameter (with fallback to global max)
+    int16_t angle_max_alth_cdeg = (copter.g2.angle_max_althold > 0) ? copter.g2.angle_max_althold : global_angle_max_cdeg;
+    
+
+
+    // Implement asymmetric angle limits using negative of min/max:
+    // - Upper limit = constrain(-min_neg, +angle_max_alth, +global_angle_max)
+    // - Lower limit = constrain(-max_pos, -global_angle_max, -angle_max_alth)
+    
+    // Calculate Roll Limits (Buffer + Global Cap)
+    float roll_limit_upper = constrain_float(-roll_min_cdeg, angle_max_alth_cdeg, global_angle_max_cdeg);
+    float roll_limit_lower = constrain_float(-roll_max_cdeg, -global_angle_max_cdeg, -angle_max_alth_cdeg);
+    
+    // Calculate Pitch Limits (Buffer + Global Cap)
+    float pitch_limit_upper = constrain_float(-pitch_min_cdeg, angle_max_alth_cdeg, global_angle_max_cdeg);
+    float pitch_limit_lower = constrain_float(-pitch_max_cdeg, -global_angle_max_cdeg, -angle_max_alth_cdeg);
+
+    // Apply Final Constraints to Target
+    target_roll = constrain_float(target_roll, roll_limit_lower, roll_limit_upper);
+    target_pitch = constrain_float(target_pitch, pitch_limit_lower, pitch_limit_upper);
+    
+    // Use separate static timer for this debug block
+    static uint32_t last_limit_print_ms = 0;
+    // update now_ms if needed or just use the one from earlier
+    now_ms = AP_HAL::millis();
+    if (now_ms - last_limit_print_ms >= 1000) {
+        last_limit_print_ms = now_ms;
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Limits: roll(%.2f to %.2f) pitch(%.2f to %.2f) deg", 
+                        (double)(roll_limit_lower * 0.01f),
+                        (double)(roll_limit_upper * 0.01f),
+                        (double)(pitch_limit_lower * 0.01f),
+                        (double)(pitch_limit_upper * 0.01f));
+        
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Target: roll(%.2f) pitch(%.2f) deg", 
+                        (double)(target_roll * 0.01f),
+                        (double)(target_pitch * 0.01f));
     }
+    
+    // Use the maximum of the excursions for avoidance adjustments
+    // Ensure we include negative excursions and the base parameter max
+    int16_t max_roll_excursion = MAX(roll_max_cdeg, -roll_min_cdeg);
+    int16_t max_pitch_excursion = MAX(pitch_max_cdeg, -pitch_min_cdeg);
+    const int16_t althold_angle_max_cdeg = MAX(angle_max_alth_cdeg, MAX(max_roll_excursion, max_pitch_excursion));
 
     // get pilot's desired yaw rate
     float target_yaw_rate = get_pilot_desired_yaw_rate(channel_yaw->get_control_in());

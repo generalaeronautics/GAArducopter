@@ -281,6 +281,12 @@ public:
     // Return tilt angle limit for pilot input that prioritises altitude hold over lean angle
     virtual float get_althold_lean_angle_max() const;
 
+    // Update angle history buffer at 2Hz for weighted average calculation (16 samples = 8 seconds)
+    void update_angle_history_buffer(bool in_althold_mode, float angle_max_cdeg);
+
+    // Get minimum and maximum angles from history for roll and pitch separately
+    void get_historical_min_max_angles(float &roll_min_rad, float &roll_max_rad, float &pitch_min_rad, float &pitch_max_rad) const;
+
     // Return configured tilt angle limit in centidegrees
     float lean_angle_max() const { return _aparm.angle_max; }
 
@@ -458,6 +464,15 @@ protected:
 
     // Filtered Alt_Hold lean angle max - used to limit lean angle when throttle is saturated using Alt_Hold
     float               _althold_lean_angle_max = 0.0f;
+
+    // Circular buffer to track angle history and calculate maximum (16 samples at 2Hz = 8 seconds)
+    struct {
+        float roll_buffer[16];      // circular buffer of roll angles (radians)
+        float pitch_buffer[16];     // circular buffer of pitch angles (radians)
+        uint8_t next_index;         // next index to write to (0-15)
+        bool buffer_full;           // true once we've written 16 values
+        uint32_t last_update_ms;    // timestamp of last 2Hz update
+    } _angle_history;
 
     // desired throttle_low_comp value, actual throttle_low_comp is slewed towards this value over 1~2 seconds
     float               _throttle_rpy_mix_desired;

@@ -1107,3 +1107,124 @@ bool AC_AttitudeControl::pre_arm_checks(const char *param_prefix,
     }
     return true;
 }
+
+// Update angle history buffer at 2Hz to track maximum lean angles (16 samples = 8 seconds)
+void AC_AttitudeControl::update_angle_history_buffer(bool in_althold_mode, float angle_max_cdeg)
+{
+    uint32_t now_ms = AP_HAL::millis();
+    
+    // Check if 500ms has elapsed (2 Hz update rate)
+    if (now_ms - _angle_history.last_update_ms < 500) {
+        return;
+    }
+    
+    _angle_history.last_update_ms = now_ms;
+    
+    
+    if (in_althold_mode) {
+        // In AltHold mode: use the passed angle_max parameter value for both roll and pitch
+        float param_value = radians(angle_max_cdeg * 0.01f);
+        _angle_history.roll_buffer[_angle_history.next_index] = param_value;
+        _angle_history.pitch_buffer[_angle_history.next_index] = param_value;
+        
+        // DEBUG: Print what's being stored in AltHold mode (in degrees)
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "AltHold buffer[%d]: roll=%.2f pitch=%.2f deg", 
+                      _angle_history.next_index,
+                      (double)degrees(_angle_history.roll_buffer[_angle_history.next_index]),
+                      (double)degrees(_angle_history.pitch_buffer[_angle_history.next_index]));
+    } else {
+        // In other modes: use actual roll and pitch angles
+        Quaternion attitude_body;
+        _ahrs.get_quat_body_to_ned(attitude_body);
+        
+        Vector3f euler;
+        attitude_body.to_euler(euler.x, euler.y, euler.z);
+        
+        // Store the actual roll and pitch angles
+        _angle_history.roll_buffer[_angle_history.next_index] = euler.x;
+        _angle_history.pitch_buffer[_angle_history.next_index] = euler.y;
+        
+        // DEBUG: Print what's being stored in non-AltHold mode (in degrees)
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Non-AltHold buffer[%d]: roll=%.2f pitch=%.2f deg", 
+                      _angle_history.next_index,
+                      (double)degrees(_angle_history.roll_buffer[_angle_history.next_index]),
+                      (double)degrees(_angle_history.pitch_buffer[_angle_history.next_index]));
+    }
+    
+    // Move to next index
+    _angle_history.next_index++;
+    if (_angle_history.next_index >= 16) {
+        _angle_history.next_index = 0;
+        _angle_history.buffer_full = true;
+    }
+}
+
+// Calculate minimum and maximum angles from history for roll and pitch separately
+void AC_AttitudeControl::get_historical_min_max_angles(float &roll_min_rad, float &roll_max_rad, float &pitch_min_rad, float &pitch_max_rad) const
+{
+    // If buffer is not full, use current parameter value
+    if (!_angle_history.buffer_full) {
+        float param_value = radians(_aparm.angle_max * 0.01f);
+        roll_min_rad = -param_value;
+        roll_max_rad = param_value;
+        pitch_min_rad = -param_value;
+        pitch_max_rad = param_value;
+        return;
+    }
+    
+    // Get the latest entry (previous index since we incremented after storing)
+    uint8_t latest_index = (_angle_history.next_index == 0) ? 15 : (_angle_history.next_index - 1);
+    float latest_roll = _angle_history.roll_buffer[latest_index];
+    float latest_pitch = _angle_history.pitch_buffer[latest_index];
+    
+    // Separate positive and negative values
+    // For positive values: find MAX
+    // For negative values: find MIN (most negative)
+    roll_max_rad = 0.0f;  // Max of positive values
+    roll_min_rad = 0.0f;  // Min of negative values (most negative)
+    pitch_max_rad = 0.0f;
+    pitch_min_rad = 0.0f;
+    
+    for (uint8_t i = 0; i < 16; i++) {
+        // Roll: separate positive and negative
+        if (_angle_history.roll_buffer[i] >= 0.0f) {
+            // Positive value: find max
+            if (_angle_history.roll_buffer[i] > roll_max_rad) {
+                roll_max_rad = _angle_history.roll_buffer[i];
+            }
+        } else {
+            // Negative value: find min (most negative)
+            if (_angle_history.roll_buffer[i] < roll_min_rad) {
+                roll_min_rad = _angle_history.roll_buffer[i];
+            }
+        }
+        
+        // Pitch: separate positive and negative
+        if (_angle_history.pitch_buffer[i] >= 0.0f) {
+            // Positive value: find max
+            if (_angle_history.pitch_buffer[i] > pitch_max_rad) {
+                pitch_max_rad = _angle_history.pitch_buffer[i];
+            }
+        } else {
+            // Negative value: find min (most negative)
+            if (_angle_history.pitch_buffer[i] < pitch_min_rad) {
+                pitch_min_rad = _angle_history.pitch_buffer[i];
+            }
+        }
+    }
+    
+    // DEBUG: Print latest entry, min and max values (throttled to 1Hz to avoid spam)
+    static uint32_t last_print_ms = 0;
+    uint32_t now_ms = AP_HAL::millis();
+    if (now_ms - last_print_ms >= 1000) {
+        last_print_ms = now_ms;
+        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Buffer[%d]: latest=%.2f/%.2f | max_pos=%.2f/%.2f | min_neg=%.2f/%.2f deg",
+                      latest_index,
+                      (double)degrees(latest_roll),
+                      (double)degrees(latest_pitch),
+                      (double)degrees(roll_max_rad),
+                      (double)degrees(pitch_max_rad),
+                      (double)degrees(roll_min_rad),
+                      (double)degrees(pitch_min_rad));
+    }
+}

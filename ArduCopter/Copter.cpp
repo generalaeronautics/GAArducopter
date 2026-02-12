@@ -269,6 +269,12 @@ void Copter::fast_loop()
         Log_Sensor_Health();
     }
 
+    // Update angle history buffer at 2Hz to track maximum lean angles (16 samples = 8 seconds)
+    bool in_althold = (flightmode == &mode_althold);
+    // Use ANGLE_MAX_ALTH if set (non-zero), otherwise fall back to general ANGLE_MAX
+    float angle_max_for_althold = (g2.angle_max_althold > 0) ? g2.angle_max_althold : aparm.angle_max;
+    attitude_control->update_angle_history_buffer(in_althold, angle_max_for_althold);
+
     AP_Vehicle::fast_loop();
 }
 
