@@ -671,7 +671,9 @@ AP_Int16 angle_max_althold;   // cdeg; 0 => inherit ANGLE_MAX
 
 // Well snubber functionality parameters
 AP_Int8 ws_enable;
-AP_Int16 pit_threshold;;
+AP_Int16 ws_tar_reset_dist;
+AP_Int16 ws_tar_reset_vdist;
+AP_Int16 pit_threshold;
 AP_Int16 pit_hexit_threshold;
 AP_Int16 pit_vexit_threshold;
 AP_Int16 obj_det_threshold;
@@ -690,33 +692,33 @@ AP_Int16 log_rotation_num;
 
 // EKF parameter limit monitoring
 // XKF4 Standard Deviation Limits (mode-independent)
-AP_Float ekf_sv_lim;           // Velocity sigma limit
-AP_Float ekf_sp_lim;           // Position sigma limit
-AP_Float ekf_sh_lim;           // Height sigma limit
-AP_Float ekf_sm_lim;           // Magnetic sigma limit
+AP_Float ec_sv_lim;           // Velocity sigma limit
+AP_Float ec_sp_lim;           // Position sigma limit
+AP_Float ec_sh_lim;           // Height sigma limit
+AP_Float ec_sm_lim;           // Magnetic sigma limit
 
 // Innovation Limits - Manual Mode
-AP_Float ekf_ipn_lim_man;      // Position North innovation - Manual
-AP_Float ekf_ipe_lim_man;      // Position East innovation - Manual
-AP_Float ekf_ipd_lim_man;      // Position Down innovation - Manual
-AP_Float ekf_ivn_lim_man;      // Velocity North innovation - Manual
-AP_Float ekf_ive_lim_man;      // Velocity East innovation - Manual
-AP_Float ekf_ivd_lim_man;      // Velocity Down innovation - Manual
+AP_Float ec_ipn_lim_man;      // Position North innovation - Manual
+AP_Float ec_ipe_lim_man;      // Position East innovation - Manual
+AP_Float ec_ipd_lim_man;      // Position Down innovation - Manual
+AP_Float ec_ivn_lim_man;      // Velocity North innovation - Manual
+AP_Float ec_ive_lim_man;      // Velocity East innovation - Manual
+AP_Float ec_ivd_lim_man;      // Velocity Down innovation - Manual
 
 //Innovation Limits - AUTO Mode
-AP_Float ekf_ipn_lim_auto;     // Position North innovation - AUTO
-AP_Float ekf_ipe_lim_auto;     // Position East innovation - AUTO
-AP_Float ekf_ipd_lim_auto;     // Position Down innovation - AUTO
-AP_Float ekf_ivn_lim_auto;     // Velocity North innovation - AUTO
-AP_Float ekf_ive_lim_auto;     // Velocity East innovation - AUTO
-AP_Float ekf_ivd_lim_auto;     // Velocity Down innovation - AUTO
+AP_Float ec_ipn_lim_auto;     // Position North innovation - AUTO
+AP_Float ec_ipe_lim_auto;     // Position East innovation - AUTO
+AP_Float ec_ipd_lim_auto;     // Position Down innovation - AUTO
+AP_Float ec_ivn_lim_auto;     // Velocity North innovation - AUTO
+AP_Float ec_ive_lim_auto;     // Velocity East innovation - AUTO
+AP_Float ec_ivd_lim_auto;     // Velocity Down innovation - AUTO
 
 // Yaw Innovation (mode-independent)
-AP_Float ekf_iyaw_lim;         // Yaw innovation limit (degrees)
+AP_Float ec_iyaw_lim;         // Yaw innovation limit (degrees)
 
 // Acceleration gating parameters
-AP_Float ekf_psc_accl_lim;     // Position innovation accel limit (m/s²)
-AP_Float ekf_vel_accl_lim;     // Velocity innovation accel limit (m/s²)
+AP_Float ec_psc_accl_lim;     // Position innovation accel limit (m/s²)
+AP_Float ec_vel_accl_lim;     // Velocity innovation accel limit (m/s²)
 };
 
 extern const AP_Param::Info        var_info[];

@@ -140,7 +140,7 @@ const AP_Scheduler::Task Copter::scheduler_tasks[] = {
     SCHED_TASK_CLASS(AP_Notify,            &copter.notify,              update,          50,  90),
     SCHED_TASK(one_hz_loop,            1,    100),
     SCHED_TASK(ekf_check,             10,     75),
-    SCHED_TASK(check_ekf_param_limits, 10,    75),
+    SCHED_TASK(check_ec_param_limits, 10,    75),
     SCHED_TASK(check_vibration,       10,     50),
     SCHED_TASK(gpsglitch_check,       10,     50),
     SCHED_TASK_CLASS(AP_GPS,               &copter.gps,                check_gps_parameters, 10, 50),
@@ -936,6 +936,22 @@ void Copter::one_hz_check()
         g2.ws_enable.set_and_save(check_val);
     }
     well_snubber_enable = (uint8_t)g2.ws_enable;
+
+    check_val = constrain_int16(g2.ws_tar_reset_dist.get(), 0, 1000); // reset pos-offset-target on well-distance exceeding this value
+    if (check_val != (int16_t)g2.ws_tar_reset_dist.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.ws_tar_reset_dist.set_and_notify(check_val);
+        g2.ws_tar_reset_dist.set_and_save(check_val);
+    }
+    well_snubber_reset_target_dist = (uint16_t)g2.ws_tar_reset_dist;
+
+    check_val = constrain_int16(g2.ws_tar_reset_vdist.get(), 0, 1000); // reset pos-offset-target on well-altitude difference exceeding this value
+    if (check_val != (int16_t)g2.ws_tar_reset_vdist.get()) {
+        // setting the parameter back within contraints if greater than the range defined
+        g2.ws_tar_reset_vdist.set_and_notify(check_val);
+        g2.ws_tar_reset_vdist.set_and_save(check_val);
+    }
+    well_snubber_reset_target_vdist = (uint16_t)g2.ws_tar_reset_vdist;
 
     check_val = constrain_int16(g2.pit_threshold.get(), 10, 3000); // well-snubber pit-detection's slope threshold
     if (check_val != (int16_t)g2.pit_threshold.get()) {

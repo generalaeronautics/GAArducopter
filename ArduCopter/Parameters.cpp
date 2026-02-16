@@ -1288,7 +1288,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     // @Range: 0.1 1.0
     // @Increment: 0.01
-    AP_GROUPINFO("EC_SV_LIM", 16, ParametersG2, ekf_sv_lim, 0.3),
+    AP_GROUPINFO("EC_SV_LIM", 16, ParametersG2, ec_sv_lim, 0.3),
 
     // @Param: EC_SP_LIM
     // @DisplayName: EKF Position Sigma Limit
@@ -1296,7 +1296,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     // @Range: 0.1 1.0
     // @Increment: 0.01
-    AP_GROUPINFO("EC_SP_LIM", 17, ParametersG2, ekf_sp_lim, 0.3),
+    AP_GROUPINFO("EC_SP_LIM", 17, ParametersG2, ec_sp_lim, 0.3),
 
     // @Param: EC_SH_LIM
     // @DisplayName: EKF Height Sigma Limit
@@ -1304,7 +1304,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     // @Range: 0.1 1.0
     // @Increment: 0.01
-    AP_GROUPINFO("EC_SH_LIM", 18, ParametersG2, ekf_sh_lim, 0.3),
+    AP_GROUPINFO("EC_SH_LIM", 18, ParametersG2, ec_sh_lim, 0.3),
 
     // @Param: EC_SM_LIM
     // @DisplayName: EKF Magnetic Sigma Limit
@@ -1312,7 +1312,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     // @Range: 0.1 1.0
     // @Increment: 0.01
-    AP_GROUPINFO("EC_SM_LIM", 19, ParametersG2, ekf_sm_lim, 0.3),
+    AP_GROUPINFO("EC_SM_LIM", 19, ParametersG2, ec_sm_lim, 0.3),
 
     // @Param: EC_IPN_LIM_MAN
     // @DisplayName: EKF Position North Innovation Limit (Manual)
@@ -1320,7 +1320,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     // @Range: 0.1 2.0
     // @Increment: 0.1
-    AP_GROUPINFO("EC_IPN_LIM_MAN", 20, ParametersG2, ekf_ipn_lim_man, 0.7),
+    AP_GROUPINFO("EC_IPN_LIM_MAN", 20, ParametersG2, ec_ipn_lim_man, 0.7),
 
     // @Param: EC_IPE_LIM_MAN
     // @DisplayName: EKF Position East Innovation Limit (Manual)
@@ -1328,7 +1328,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     // @Range: 0.1 2.0
     // @Increment: 0.1
-    AP_GROUPINFO("EC_IPE_LIM_MAN", 21, ParametersG2, ekf_ipe_lim_man, 0.7),
+    AP_GROUPINFO("EC_IPE_LIM_MAN", 21, ParametersG2, ec_ipe_lim_man, 0.7),
 
     // @Param: EC_IPD_LIM_MAN
     // @DisplayName: EKF Position Down Innovation Limit (Manual)
@@ -1336,7 +1336,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     // @Range: 0.1 2.0
     // @Increment: 0.1
-    AP_GROUPINFO("EC_IPD_LIM_MAN", 22, ParametersG2, ekf_ipd_lim_man, 0.7),
+    AP_GROUPINFO("EC_IPD_LIM_MAN", 22, ParametersG2, ec_ipd_lim_man, 0.7),
 
     // @Param: EC_IVN_LIM_MAN
     // @DisplayName: EKF Velocity North Innovation Limit (Manual)
@@ -1344,7 +1344,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     // @Range: 0.1 2.0
     // @Increment: 0.1
-    AP_GROUPINFO("EC_IVN_LIM_MAN", 23, ParametersG2, ekf_ivn_lim_man, 0.7),
+    AP_GROUPINFO("EC_IVN_LIM_MAN", 23, ParametersG2, ec_ivn_lim_man, 0.7),
 
     // @Param: EC_IVE_LIM_MAN
     // @DisplayName: EKF Velocity East Innovation Limit (Manual)
@@ -1352,7 +1352,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     // @Range: 0.1 2.0
     // @Increment: 0.1
-    AP_GROUPINFO("EC_IVE_LIM_MAN", 24, ParametersG2, ekf_ive_lim_man, 0.7),
+    AP_GROUPINFO("EC_IVE_LIM_MAN", 24, ParametersG2, ec_ive_lim_man, 0.7),
 
     // @Param: EC_IVD_LIM_MAN
     // @DisplayName: EKF Velocity Down Innovation Limit (Manual)
@@ -1360,7 +1360,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     // @Range: 0.1 2.0
     // @Increment: 0.1
-    AP_GROUPINFO("EC_IVD_LIM_MAN", 25, ParametersG2, ekf_ivd_lim_man, 0.7),
+    AP_GROUPINFO("EC_IVD_LIM_MAN", 25, ParametersG2, ec_ivd_lim_man, 0.7),
 
     // @Param: EC_IPN_LIM_AUTO
     // @DisplayName: EKF Position North Innovation Limit (AUTO)
@@ -1368,7 +1368,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     // @Range: 0.1 2.0
     // @Increment: 0.1
-    AP_GROUPINFO("EC_IPN_LIM_AUTO", 26, ParametersG2, ekf_ipn_lim_auto, 0.4),
+    AP_GROUPINFO("EC_IPN_LIM_AUTO", 26, ParametersG2, ec_ipn_lim_auto, 0.4),
 
     // @Param: EC_IPE_LIM_AUTO
     // @DisplayName: EKF Position East Innovation Limit (AUTO)
@@ -1376,7 +1376,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     // @Range: 0.1 2.0
     // @Increment: 0.1
-    AP_GROUPINFO("EC_IPE_LIM_AUTO", 27, ParametersG2, ekf_ipe_lim_auto, 0.4),
+    AP_GROUPINFO("EC_IPE_LIM_AUTO", 27, ParametersG2, ec_ipe_lim_auto, 0.4),
 
     // @Param: EC_IPD_LIM_AUTO
     // @DisplayName: EKF Position Down Innovation Limit (AUTO)
@@ -1384,7 +1384,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     // @Range: 0.1 2.0
     // @Increment: 0.1
-    AP_GROUPINFO("EC_IPD_LIM_AUTO", 28, ParametersG2, ekf_ipd_lim_auto, 0.5),
+    AP_GROUPINFO("EC_IPD_LIM_AUTO", 28, ParametersG2, ec_ipd_lim_auto, 0.5),
 
     // @Param: EC_IVN_LIM_AUTO
     // @DisplayName: EKF Velocity North Innovation Limit (AUTO)
@@ -1392,7 +1392,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     // @Range: 0.1 2.0
     // @Increment: 0.1
-    AP_GROUPINFO("EC_IVN_LIM_AUTO", 29, ParametersG2, ekf_ivn_lim_auto, 0.4),
+    AP_GROUPINFO("EC_IVN_LIM_AUTO", 29, ParametersG2, ec_ivn_lim_auto, 0.4),
 
     // @Param: EC_IVE_LIM_AUTO
     // @DisplayName: EKF Velocity East Innovation Limit (AUTO)
@@ -1400,7 +1400,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     // @Range: 0.1 2.0
     // @Increment: 0.1
-    AP_GROUPINFO("EC_IVE_LIM_AUTO", 30, ParametersG2, ekf_ive_lim_auto, 0.4),
+    AP_GROUPINFO("EC_IVE_LIM_AUTO", 30, ParametersG2, ec_ive_lim_auto, 0.4),
 
     // @Param: EC_IVD_LIM_AUTO
     // @DisplayName: EKF Velocity Down Innovation Limit (AUTO)
@@ -1408,7 +1408,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     // @Range: 0.1 2.0
     // @Increment: 0.1
-    AP_GROUPINFO("EC_IVD_LIM_AUTO", 31, ParametersG2, ekf_ivd_lim_auto, 0.6),
+    AP_GROUPINFO("EC_IVD_LIM_AUTO", 31, ParametersG2, ec_ivd_lim_auto, 0.6),
 
     // @Param: EC_IYAW_LIM
     // @DisplayName: EKF Yaw Innovation Limit
@@ -1417,7 +1417,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @Units: deg
     // @Range: 5 30
     // @Increment: 1
-    AP_GROUPINFO("EC_IYAW_LIM", 32, ParametersG2, ekf_iyaw_lim, 12),
+    AP_GROUPINFO("EC_IYAW_LIM", 32, ParametersG2, ec_iyaw_lim, 12),
 
     // @Param: EC_PSC_ACCL_LIM
     // @DisplayName: EKF Position Innovation Acceleration Gate
@@ -1426,7 +1426,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @Units: m/s/s
     // @Range: 0.5 2.0
     // @Increment: 0.1
-    AP_GROUPINFO("EC_PSC_ACCL_LIM", 33, ParametersG2, ekf_psc_accl_lim, 1.0),
+    AP_GROUPINFO("EC_PSC_ACCL_LIM", 33, ParametersG2, ec_psc_accl_lim, 1.0),
 
     // @Param: EC_VEL_ACCL_LIM
     // @DisplayName: EKF Velocity Innovation Acceleration Gate
@@ -1435,8 +1435,23 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @Units: m/s/s
     // @Range: 0.5 2.0
     // @Increment: 0.1
-    AP_GROUPINFO("EC_VEL_ACCL_LIM", 34, ParametersG2, ekf_vel_accl_lim, 0.8),
+    AP_GROUPINFO("EC_VEL_ACCL_LIM", 34, ParametersG2, ec_vel_accl_lim, 0.8),
 
+    // @Param: WS_TAR_RST_H_THR
+    // @DisplayName: Maximum distance from the Well at which position offset target is reset
+    // @Description: Maximum distance from the Well at which position offset target is reset. (Units: centimeters). Disabled = 0
+    // @Range: 10 1000
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("WS_TAR_RST_H_THR", 35, ParametersG2, ws_tar_reset_dist, 0),
+
+    // @Param: WS_TAR_RST_V_THR
+    // @DisplayName: Maximum altitude difference wrt the Well detection altitude for which position offset target is reset
+    // @Description: Maximum altitude difference wrt the Well detection altitude for which position offset target is reset. (Units: centimeters). Disabled = 0
+    // @Range: 10 1000
+    // @Increment: 1
+    // @User: Advanced
+    AP_GROUPINFO("WS_TAR_RST_V_THR", 36, ParametersG2, ws_tar_reset_vdist, 0),
 
     AP_GROUPEND
 };
