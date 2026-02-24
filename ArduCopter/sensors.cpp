@@ -548,15 +548,21 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
         // when exiting well logic, set the target_pos_off_z as current rangefinder_alt_cm to prevent altitude corrections
         bool enable_reset_target = (well_snubber_reset_target_dist > 1);
         bool enable_reset_target_v = (well_snubber_reset_target_vdist > 1);
-        if (enable_reset_target && enable_reset_target_v && (prev_well_detected && !well_detected)) {
+        bool enable_reset_target_obj = (well_snubber_reset_target_obj >= 1);
+
+        bool reset_target_for_well = (enable_reset_target && enable_reset_target_v && (prev_well_detected && !well_detected) &&
+                                        (del_dist_well > float(well_snubber_reset_target_dist)));
+        bool reset_target_for_object = (enable_reset_target_obj && enable_reset_target_v && l_step_detected);
+        if (reset_target_for_well || reset_target_for_object) {
             float min_tar_pos_offset = 150.0f; // for safety reasons and to prevent crashes due to severe glitches, the minimum target pos_offset is limited to 1m (with 0.5m buffer)
             const float reset_surface_alt_cm = MIN(copter.pos_control->get_pos_target_z_cm() - rangefinder_alt_cm, copter.pos_control->get_pos_target_z_cm() - min_tar_pos_offset);
-            if ((abs(reset_surface_alt_cm - salt_target) > well_snubber_reset_target_vdist) &&
-                    (del_dist_well > float(well_snubber_reset_target_dist))) {
+            if (abs(reset_surface_alt_cm - salt_target) > well_snubber_reset_target_vdist) {
                 copter.pos_control->set_pos_offset_z_cm(reset_surface_alt_cm);
             }
         }
+        l_step_detected = false;
     }
+    gcs().well_detected = (uint8_t)well_detected;
 }
 
 // This function updates the reference position, altitude and rangefinder altitude for well snubber

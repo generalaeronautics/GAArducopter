@@ -362,7 +362,7 @@ void GCS_MAVLINK::send_rangefinder() const
     mavlink_msg_rangefinder_send(
             chan,
             (s->status() == RangeFinder::Status::Good ? s->distance_glitch_prot_cm() : -100) * 0.01f,           // glitch & status protected value   
-            s->voltage_mv() * 0.001f);
+            (float)gcs().well_detected);
 }
 
 void GCS_MAVLINK::send_proximity()

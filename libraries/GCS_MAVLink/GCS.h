@@ -1073,6 +1073,7 @@ public:
     MAV_RESULT set_message_interval(uint8_t port_num, uint32_t msg_id, int32_t interval_us);
 
     uint8_t get_channel_from_port_number(uint8_t port_num);
+    uint8_t well_detected = 0;
 
     struct {
         char dtstring[25];

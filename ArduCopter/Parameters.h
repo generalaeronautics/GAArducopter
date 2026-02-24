@@ -673,6 +673,7 @@ AP_Int16 angle_max_althold;   // cdeg; 0 => inherit ANGLE_MAX
 AP_Int8 ws_enable;
 AP_Int16 ws_tar_reset_dist;
 AP_Int16 ws_tar_reset_vdist;
+AP_Int16 ws_tar_reset_obj;
 AP_Int16 pit_threshold;
 AP_Int16 pit_hexit_threshold;
 AP_Int16 pit_vexit_threshold;
