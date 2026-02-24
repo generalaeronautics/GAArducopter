@@ -94,11 +94,28 @@ void ModeLoiter::run()
         // convert pilot input to lean angles
         get_pilot_desired_lean_angles(target_roll, target_pitch, loiter_nav->get_angle_max_cd(), attitude_control->get_althold_lean_angle_max());
 
-        // process pilot's roll and pitch input
-        loiter_nav->set_pilot_desired_acceleration(target_roll, target_pitch);
-
+              
         // get pilot's desired yaw rate
         target_yaw_rate = get_pilot_desired_yaw_rate(channel_yaw->get_control_in());
+
+
+        // block pilot roll, pitch and yaw inputs while takeoff I-gain reduction is active
+        // uses same altitude + timeout conditions as toggle_gain_reduc() via TKOFF_IGL_ALTMAX and TKOFF_IGL_TMOUT
+        if (attitude_control->get_rate_roll_pid()._enable_gain_reduc ||
+            attitude_control->get_rate_pitch_pid()._enable_gain_reduc) {
+            target_roll = 0.0f;
+            target_pitch = 0.0f;
+            target_yaw_rate = 0.0f;
+            static uint32_t last_print_ms = 0;
+            uint32_t now_ms = AP_HAL::millis();
+            if (now_ms - last_print_ms >= 1000) {
+                last_print_ms = now_ms;
+                GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Loiter: RC roll/pitch/yaw inputs blocked");
+            }
+        }
+
+        // process pilot's roll and pitch input (will be zero if blocked above)
+        loiter_nav->set_pilot_desired_acceleration(target_roll, target_pitch);
 
         // get pilot desired climb rate
         target_climb_rate = get_pilot_desired_climb_rate(channel_throttle->get_control_in());
