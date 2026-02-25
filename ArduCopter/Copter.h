@@ -666,6 +666,11 @@ private:
     float curr_alt = 0;
     float prev_alt = 0;
     float salt_target = 0.0f;
+    float curr_dsalt = 0.0f;
+    float reset_surface_alt_cm_val = 0.0f;
+    bool reset_target_for_well = false;
+    bool reset_target_for_object = false;
+    bool resetted_target_poz = false;
 
     bool standby_active;
 

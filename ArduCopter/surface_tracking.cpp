@@ -148,6 +148,19 @@ void Copter::SurfaceTracking::log_surface_tracking()
                     copter.del_dist_since_well * 0.01f,
                     copter.del_dist_since_l_step * 0.01f
                     );
+
+                AP::logger().Write( "WSFR", "TimeUS, RSTW, RSTO, RSTPozT, DSAlt, RSTval, SAltT",
+                    "s---mmm",
+                    "F------",
+                    "QBBBfff",
+                    AP_HAL::micros64(),
+                    uint8_t(copter.reset_target_for_well),
+                    uint8_t(copter.reset_target_for_object),
+                    uint8_t(copter.resetted_target_poz),
+                    copter.curr_dsalt * 0.01f,
+                    copter.reset_surface_alt_cm_val * 0.01f,
+                    copter.salt_target * 0.01f
+                    );
             }
     }
 }
