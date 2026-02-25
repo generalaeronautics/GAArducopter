@@ -201,6 +201,9 @@ void ModeRTL::climb_return_run()
         }
     }
 
+    // log nudge status
+    wp_nav->log_nudge_data(_altitude_offset_cm);
+
     // set motors to full range
     motors->set_desired_spool_state(AP_Motors::DesiredSpoolState::THROTTLE_UNLIMITED);
 
@@ -291,6 +294,9 @@ void ModeRTL::loiterathome_run()
         }
         }
     }
+
+    // log nudge status
+    wp_nav->log_nudge_data(_altitude_offset_cm);
 
     // set motors to full range
     motors->set_desired_spool_state(AP_Motors::DesiredSpoolState::THROTTLE_UNLIMITED);

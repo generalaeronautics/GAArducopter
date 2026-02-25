@@ -959,6 +959,7 @@ private:
     SubMode guided_mode = SubMode::TakeOff;
     bool send_notification;     // used to send one time notification to ground station
     bool takeoff_complete;      // true once takeoff has completed (used to trigger retracting of landing gear)
+    float _nudge_alt_offset_cm = 0.0f;  // cumulative altitude offset from nudge in cm
 };
 
 

@@ -46,6 +46,7 @@ bool ModeGuided::init(bool ignore_checks)
     guided_vel_target_cms.zero();
     guided_accel_target_cmss.zero();
     send_notification = false;
+    _nudge_alt_offset_cm = 0.0f;
     return true;
 }
 
@@ -701,7 +702,7 @@ void ModeGuided::pos_control_run()
     
     // RC Throttle altitude control (velocity-based for immediate response)
     float rc_climb_rate = 0.0f;
-    if (!copter.failsafe.radio) {
+    if (wp_nav->is_pilot_nudge_enabled() && !copter.failsafe.radio) {
         const float throttle_control = channel_throttle->get_control_in();
         const float mid_stick = copter.get_throttle_mid();
         const float deadband_top = mid_stick + copter.g.throttle_deadzone;
@@ -721,11 +722,19 @@ void ModeGuided::pos_control_run()
             uint32_t throttle_now_ms = millis();
             if (throttle_now_ms - last_throttle_debug_ms > 2000) {
                 last_throttle_debug_ms = throttle_now_ms;
-                // gcs().send_text(MAV_SEVERITY_INFO, "[GUIDED_RC] Throttle: %.0f, Active ClimbRate: %.2f cm/s",
-                //                 (double)throttle_control, (double)rc_climb_rate);
+                gcs().send_text(MAV_SEVERITY_INFO, "[GUIDED_RC] Throttle: %.0f, Active ClimbRate: %.2f cm/s",
+                                (double)throttle_control, (double)rc_climb_rate);
             }
         }
     }
+
+    // track cumulative nudge altitude offset
+    if (!is_zero(rc_climb_rate)) {
+        _nudge_alt_offset_cm += rc_climb_rate * G_Dt;
+    }
+
+    // log nudge status
+    wp_nav->log_nudge_data(_nudge_alt_offset_cm);
 
     // calculate terrain adjustments
     float terr_offset = 0.0f;

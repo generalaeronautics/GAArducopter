@@ -881,16 +881,19 @@ void ModeAuto::wp_run()
             wp_nav->shift_wp_origin_and_destination_z(z_change_cm);
             _altitude_offset_cm += z_change_cm;
             
-            // static uint32_t last_print_ms = 0;
-            // if (AP_HAL::millis() - last_print_ms > 1000) { // Print at 5Hz max
-            //     last_print_ms = AP_HAL::millis();
-            //     gcs().send_text(MAV_SEVERITY_INFO, "Auto Nudge: Input: %.2f, ClimbRate: %.2f, Offset: %.2f",
-            //                     (double)throttle_control,
-            //                     (double)target_climb_rate,
-            //                     (double)_altitude_offset_cm);
-            // }
+            static uint32_t last_print_ms = 0;
+            if (AP_HAL::millis() - last_print_ms > 1000) { // Print at 5Hz max
+                last_print_ms = AP_HAL::millis();
+                gcs().send_text(MAV_SEVERITY_INFO, "Auto Nudge: Input: %.2f, ClimbRate: %.2f, Offset: %.2f",
+                                (double)throttle_control,
+                                (double)target_climb_rate,
+                                (double)_altitude_offset_cm);
+            }
         }
     }
+
+    // log nudge status
+    wp_nav->log_nudge_data(_altitude_offset_cm);
 
     // set motors to full range
     motors->set_desired_spool_state(AP_Motors::DesiredSpoolState::THROTTLE_UNLIMITED);

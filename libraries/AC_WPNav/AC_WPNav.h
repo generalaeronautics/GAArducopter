@@ -47,6 +47,7 @@ public:
     };
     uint8_t get_gps_offset_mask() const; 
     bool is_pilot_nudge_enabled() const;
+    void log_nudge_data(float alt_offset_cm) const;
     void set_vehicle_mode_number(int16_t mode_number);
     void set_current_nav_cmd(uint16_t nav_cmd); 
 

@@ -113,7 +113,7 @@ const AP_Param::GroupInfo AC_WPNav::var_info[] = {
     // @Param: NUDGE_MODE
     // @DisplayName: Pilot Nudge Mode
     // @Description: Controls in which flight modes the pilot can nudge the altitude using throttle stick.
-    // @Values: Bit 0 (1) → AUTO mode, Bit 1 (2) → GUIDED mode, Bit 2 (4) → RTL mode
+    // @Values: Bit 0 (1) → AUTO mode, Bit 1 (2) → AUTO_RTL mode, Bit 2 (4) → RTL mode, Bit 3 (8) → GUIDED mode
     // @User: Advanced
     AP_GROUPINFO("NUDGE_MODE", 15, AC_WPNav, _nudge_mode, 0),
 
@@ -182,12 +182,16 @@ bool AC_WPNav::is_pilot_nudge_enabled() const
     
     // Define bits again for clarity (or reuse if defined globally)
     // Using simple values for now
-    const uint8_t MASK_AUTO   = (1 << 0);
-    const uint8_t MASK_GUIDED = (1 << 1);
-    const uint8_t MASK_RTL    = (1 << 2);
+    const uint8_t MASK_AUTO    = (1 << 0);
+    const uint8_t MASK_AUTORTL = (1 << 1);
+    const uint8_t MASK_RTL     = (1 << 2);
+    const uint8_t MASK_GUIDED  = (1 << 3);
 
     switch (_vehicle_mode_number) {
         case 3: // AUTO
+            if (_current_nav_cmd == MAV_CMD_NAV_RETURN_TO_LAUNCH) {
+                return (nudge_mask & MASK_AUTORTL) != 0;
+            }
             return (nudge_mask & MASK_AUTO) != 0;
         case 4: // GUIDED
             return (nudge_mask & MASK_GUIDED) != 0;
@@ -198,6 +202,24 @@ bool AC_WPNav::is_pilot_nudge_enabled() const
     }
 }
 
+void AC_WPNav::log_nudge_data(float alt_offset_cm) const
+{
+    // throttle log rate to ~2Hz
+    static uint32_t last_log_ms = 0;
+    const uint32_t now_ms = AP_HAL::millis();
+    if (now_ms - last_log_ms < 500) {
+        return;
+    }
+    last_log_ms = now_ms;
+
+    AP::logger().Write("NUDG", "TimeUS,NudgFlag,AltOfs",
+                       "s-m",
+                       "F--",
+                       "QBf",
+                       AP_HAL::micros64(),
+                       (uint8_t)(is_pilot_nudge_enabled() ? 1 : 0),
+                       alt_offset_cm * 0.01f);
+}
 
 void AC_WPNav::set_vehicle_mode_number(int16_t mode_number)
 {
