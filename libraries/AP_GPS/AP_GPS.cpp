@@ -21,6 +21,7 @@
 #include <GCS_MAVLink/GCS.h>
 #include <AP_BoardConfig/AP_BoardConfig.h>
 #include <AP_RTC/AP_RTC.h>
+#include <AP_Arming/AP_Arming.h>
 #include <climits>
 
 #include "AP_GPS_NOVA.h"
@@ -1247,6 +1248,174 @@ void AP_GPS::update(void)
     AP_Notify::flags.gps_num_sats = state[primary_instance].num_sats;
 #endif
 }
+
+// Check GPS parameters against arming thresholds and generate error codes
+// This function implements level-based error logging:
+// Error messages sent when threshold is crossed (becomes bad)
+// Cleared messages sent when returning to normal (becomes good)
+void AP_GPS::check_gps_parameters()
+{
+#ifndef HAL_BUILD_AP_PERIPH
+    // Only check the primary instance
+    const uint8_t instance = primary_instance;
+    
+    // Get arming parameters via AP::arming()
+    AP_Arming *arming = AP_Arming::get_singleton();
+    if (arming == nullptr) {
+        return;
+    }
+    
+    const uint8_t min_nsats = arming->get_min_nsats();
+    const uint8_t max_hdop = arming->get_max_hdop();
+    const uint8_t required_status = arming->get_gps_status_check();
+    
+    const uint8_t current_nsats = num_sats(instance);
+    const uint16_t current_hdop = get_hdop(instance);
+    const GPS_Status current_status = status(instance);
+    
+    // NSats Check (0x1620 lim, 0x1621 cleared)
+    if (min_nsats > 0) {
+        const bool nsats_bad = (current_nsats < min_nsats);
+        
+        if (nsats_bad && !gps_error_state[instance].nsats_error_active) {
+            gcs().send_error_code("0x1620", "NSats_lim");
+            gps_error_state[instance].nsats_error_active = true;
+        } else if (!nsats_bad && gps_error_state[instance].nsats_error_active) {
+            gcs().send_error_code("0x1621", "NSats_cleared");
+            gps_error_state[instance].nsats_error_active = false;
+        }
+    }
+    
+    // HDOP Check (0x1622 lim, 0x1623 cleared)
+    if (max_hdop > 0) {
+        const bool hdop_bad = (current_hdop > max_hdop);
+        
+        if (hdop_bad && !gps_error_state[instance].hdop_error_active) {
+            gcs().send_error_code("0x1622", "HDop_lim");
+            gps_error_state[instance].hdop_error_active = true;
+        } else if (!hdop_bad && gps_error_state[instance].hdop_error_active) {
+            gcs().send_error_code("0x1623", "HDop_cleared");
+            gps_error_state[instance].hdop_error_active = false;
+        }
+    }
+    
+    // Status Check (0x1624 lim, 0x1625 cleared)
+    if (required_status >= GPS_OK_FIX_3D && required_status <= GPS_OK_FIX_3D_RTK_FIXED) {
+        const bool status_bad = (current_status != (GPS_Status)required_status);
+        
+        if (status_bad && !gps_error_state[instance].status_error_active) {
+            gcs().send_error_code("0x1624", "Status_lim");
+            gps_error_state[instance].status_error_active = true;
+        } else if (!status_bad && gps_error_state[instance].status_error_active) {
+            gcs().send_error_code("0x1625", "Status_cleared");
+            gps_error_state[instance].status_error_active = false;
+        }
+    }
+    
+    // SNR and SNRQ checks
+    // Support both K827/BD992 modules (K827 has primary and secondary, BD992 has only primary SNR Logging)
+    if (drivers[instance]) {
+        // Helper lambda for checking SNR/SNRQ thresholds
+        auto check_threshold = [&](uint8_t value, uint8_t threshold, bool &error_state, 
+                                    const char *error_code, const char *msg_suffix) {
+            const bool below_threshold = (value < threshold);
+            if (below_threshold && !error_state) {
+                gcs().send_error_code(error_code, "%s", msg_suffix);
+                error_state = true;
+            } else if (!below_threshold && error_state) {
+                // Cleared - value is now above threshold
+                error_state = false;
+            }
+        };
+        
+        // K827 GPS module checks 
+        if (drivers[instance]->have_k827_stations_info) {
+            const uint8_t snr1 = drivers[instance]->base_snr_value;
+            const uint8_t snrq1 = drivers[instance]->base_snr_quality;
+            const uint8_t snr2 = drivers[instance]->rover_snr_value;
+            const uint8_t snrq2 = drivers[instance]->rover_snr_quality;
+            
+            // SNR1 checks - 3 levels: 36, 40, 44
+            check_threshold(snr1, 36, gps_error_state[instance].snr1_36_active, "0x1626", "SNR1_36");
+            check_threshold(snr1, 40, gps_error_state[instance].snr1_40_active, "0x1627", "SNR1_40");
+            check_threshold(snr1, 44, gps_error_state[instance].snr1_44_active, "0x1628", "SNR1_44");
+            
+            // SNR2 checks - 3 levels: 36, 40, 44
+            check_threshold(snr2, 36, gps_error_state[instance].snr2_36_active, "0x1629", "SNR2_36");
+            check_threshold(snr2, 40, gps_error_state[instance].snr2_40_active, "0x162A", "SNR2_40");
+            check_threshold(snr2, 44, gps_error_state[instance].snr2_44_active, "0x162B", "SNR2_44");
+            
+            // SNRQ1 checks - 3 levels: 75, 80, 85
+            check_threshold(snrq1, 75, gps_error_state[instance].snrq1_75_active, "0x162C", "SNRQ1_75");
+            check_threshold(snrq1, 80, gps_error_state[instance].snrq1_80_active, "0x162D", "SNRQ1_80");
+            check_threshold(snrq1, 85, gps_error_state[instance].snrq1_85_active, "0x162E", "SNRQ1_85");
+            
+            // SNRQ2 checks - 3 levels: 75, 80, 85
+            check_threshold(snrq2, 75, gps_error_state[instance].snrq2_75_active, "0x162F", "SNRQ2_75");
+            check_threshold(snrq2, 80, gps_error_state[instance].snrq2_80_active, "0x1630", "SNRQ2_80");
+            check_threshold(snrq2, 85, gps_error_state[instance].snrq2_85_active, "0x1631", "SNRQ2_85");
+            
+           
+        }
+        // BD992 GPS module checks (L-band SNR)
+        else if (drivers[instance]->gsof_msg_num[40]) {
+            // BD992 uses g_lband_sat_snr (float) - convert to uint8_t for threshold checking
+            const uint8_t bd992_snr = (uint8_t)drivers[instance]->g_lband_sat_snr;
+            
+            // Use SNR1 codes for BD992 
+            check_threshold(bd992_snr, 36, gps_error_state[instance].snr1_36_active, "0x1626", "SNR1_36");
+            check_threshold(bd992_snr, 40, gps_error_state[instance].snr1_40_active, "0x1627", "SNR1_40");
+            check_threshold(bd992_snr, 44, gps_error_state[instance].snr1_44_active, "0x1628", "SNR1_44");
+            
+        }
+    }
+    
+    // Antenna Range Check 
+    // Check both YBM and GSOF antenna range
+    bool antenna_range_est_good = true;
+    if (drivers[instance]) {
+        const float expected_range_cm = arming->get_antenna_range_expected();
+
+        if (expected_range_cm >= 0.1f) {
+            const float tolerance_cm = 5.5f; // ±5.5cm tolerance
+            float measured_range_cm = 0.0f;
+            bool have_range_data = false;
+            
+            // Check YBM (in meters, convert to cm)
+            if (drivers[instance]->ybm_enabled) {
+                measured_range_cm = drivers[instance]->ybm_baseline_length * 100.0f;
+                have_range_data = true;
+                antenna_range_est_good = false;
+            }
+            // Check GSOF antenna range (in meters, convert to cm)
+            else if (drivers[instance]->gsof_msg_num[27]) {
+                measured_range_cm = (float)drivers[instance]->g_antennae_range * 100.0f;
+                have_range_data = true;
+                antenna_range_est_good = false;
+            }
+            
+            if (have_range_data) {
+                const float lower_limit = expected_range_cm - tolerance_cm;
+                const float upper_limit = expected_range_cm + tolerance_cm;
+                const bool out_of_range = (measured_range_cm < lower_limit) || (measured_range_cm > upper_limit);
+                
+                antenna_range_est_good = out_of_range ? false : true;
+
+                if (out_of_range && !gps_error_state[instance].antenna_range_error_active) {
+                    gcs().send_error_code("0x1632", "AntRng_err");
+                    gps_error_state[instance].antenna_range_error_active = true;
+                } else if (!out_of_range && gps_error_state[instance].antenna_range_error_active) {
+                    // Cleared - back within tolerance
+                    gcs().send_error_code("0x1633", "AntRng_cleared");
+                    gps_error_state[instance].antenna_range_error_active = false;
+                }
+            }
+        }
+    }
+    arming->antenna_range_good = antenna_range_est_good;
+#endif // HAL_BUILD_AP_PERIPH
+}
+
 
 /*
   update primary GPS instance

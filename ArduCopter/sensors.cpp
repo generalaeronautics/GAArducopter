@@ -253,26 +253,7 @@ void Copter::read_rangefinder(void)
         const bool timed_out = (now - rf_state.last_healthy_ms) > RANGEFINDER_TIMEOUT_MS;
         if (rf_state.alt_healthy) {
             if (timed_out) {
-                // reset filter if we haven't used it within the last second
-                if (abs(rf_tmp_state.glitch_count) != 0) {
-                    // reset glitch_protected_value if we haven't used rangefinder within the last second
-                    // to account for possibilities where, when the rangefinder recovers the new value might be 
-                    // rangefinder_glitch_alt_cm more than the previous proper value and is detected as a glitch
-                    const float timed_out_duration_ms_reset_limit = 10000;
-                    if ((now - rf_state.last_healthy_ms) >= timed_out_duration_ms_reset_limit) {
-                        rf_tmp_state.glitch_count = 0;
-                        rf_tmp_state.alt_cm_glitch_protected = rf_tmp_state.alt_cm;
-                        rf_tmp_state.glitch_cleared_ms = AP_HAL::millis();
-                    }
-                    if (abs(rf_state.glitch_count) != 0) {
-                        rf_state.alt_cm_glitch_protected = rf_tmp_state.alt_cm_glitch_protected;
-                        rf_state.alt_cm_filt.reset(rf_state.alt_cm_glitch_protected);
-                    }
-                } else {
-                    rf_state.alt_cm_filt.reset(rf_state.alt_cm);
-                }
-            } else if (((now - rf_tmp_state.glitch_cleared_ms) < 10) || (abs(rf_tmp_state.glitch_count) != 0)) {
-                // do not apply filter if glitch was cleared in this sample or when glitch exists
+                rf_state.alt_cm_filt.reset(rf_state.alt_cm);
             } else {
                 rf_state.alt_cm_filt.apply(rf_state.alt_cm, 0.05f);
             }
@@ -434,6 +415,7 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
     if (ap.land_complete || ap.land_complete_maybe) {
         well_snubber_update_ref(inertial_position, inertial_altitude, rangefinder_alt_cm);
         well_detected = false;
+        prev_well_detected = false;
         actual_terr = 0;
         del_dist_since_l_step = 0;
         del_dist_since_well = 0;
@@ -444,6 +426,7 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
         prev_alt = curr_alt;
         reset_target_count = 0;
         pos_offset_z_cm_past = 0;
+        salt_target = 0.0f;
 
     } else {
         Vector3f curr_pos = inertial_position;
@@ -453,7 +436,10 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
         salt_mod_past = salt_mod;
         salt_mod = rangefinder_alt_cm;
 
+        prev_well_detected = well_detected;
+
         add_alt_offset = 0;
+        float del_dist_well = 0.0f;
         float del_dist = (curr_pos - ws_ref.pos).xy().length();
         if (del_dist >= DIST_LIM) {
             terr_change = (rangefinder_alt_cm - ws_ref.rfnd_alt) - (curr_alt - ws_ref.alt);
@@ -528,6 +514,7 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
                 del_dist_since_l_step = 0;
             }
             if (!well_detected) {
+                del_dist_well = del_dist_since_well;
                 del_dist_since_well = 0;
             }
         } else if (((salt_mod - salt_mod_past) - (curr_alt - prev_alt)) >= ws_hvr_terr_vchnge_threshold) {
@@ -552,12 +539,30 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
                 pos_offset_z_cm_past = copter.pos_control->get_pos_offset_z_cm();
             }
 
-            float salt_target = (copter.pos_control->get_pos_target_z_cm() - pos_offset_z_cm_past);
+            salt_target = (copter.pos_control->get_pos_target_z_cm() - pos_offset_z_cm_past);
             rangefinder_alt_cm = salt_target;
         } else {
             rangefinder_alt_cm = salt_mod + add_alt_offset;
         }
+
+        // when exiting well logic, set the target_pos_off_z as current rangefinder_alt_cm to prevent altitude corrections
+        bool enable_reset_target = (well_snubber_reset_target_dist > 1);
+        bool enable_reset_target_v = (well_snubber_reset_target_vdist > 1);
+        bool enable_reset_target_obj = (well_snubber_reset_target_obj >= 1);
+
+        bool reset_target_for_well = (enable_reset_target && enable_reset_target_v && (prev_well_detected && !well_detected) &&
+                                        (del_dist_well > float(well_snubber_reset_target_dist)));
+        bool reset_target_for_object = (enable_reset_target_obj && enable_reset_target_v && l_step_detected);
+        if (reset_target_for_well || reset_target_for_object) {
+            float min_tar_pos_offset = 150.0f; // for safety reasons and to prevent crashes due to severe glitches, the minimum target pos_offset is limited to 1m (with 0.5m buffer)
+            const float reset_surface_alt_cm = MIN(copter.pos_control->get_pos_target_z_cm() - rangefinder_alt_cm, copter.pos_control->get_pos_target_z_cm() - min_tar_pos_offset);
+            if (abs(reset_surface_alt_cm - salt_target) > well_snubber_reset_target_vdist) {
+                copter.pos_control->set_pos_offset_z_cm(reset_surface_alt_cm);
+            }
+        }
+        l_step_detected = false;
     }
+    gcs().well_detected = (uint8_t)well_detected;
 }
 
 // This function updates the reference position, altitude and rangefinder altitude for well snubber
