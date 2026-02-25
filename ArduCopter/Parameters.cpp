@@ -1453,9 +1453,9 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     AP_GROUPINFO("WS_TAR_RST_V_THR", 36, ParametersG2, ws_tar_reset_vdist, 0),
 
-    // @Param: WS_TAR_RST_V_THR
+    // @Param: WS_TAR_RST_OBJ
     // @DisplayName: Controls whether to reset the position offset target on object detection
-    // @Description: Controls whether to reset the position offset target on object detection. Disabled = 0
+    // @Description: Controls whether to reset the position offset target on object detection (has dependency on WS_TAR_RST_V_THR too). Disabled = 0
     // @Range: 0 2
     // @Increment: 1
     // @User: Advanced
