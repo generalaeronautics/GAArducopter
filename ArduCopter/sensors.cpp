@@ -438,6 +438,12 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
 
         prev_well_detected = well_detected;
 
+        if (is_zero(copter.pos_control->get_pos_offset_z_cm())) {
+            float origin_terr_offset;
+            wp_nav->get_terrain_offset(origin_terr_offset, true);
+            pos_offset_z_cm_past = origin_terr_offset;
+        }
+
         add_alt_offset = 0;
         float del_dist_well = 0.0f;
         float del_dist = (curr_pos - ws_ref.pos).xy().length();
@@ -535,7 +541,7 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
             }
 
             // hold pos_z_offset during reset_target process (also with count-out)
-            if (!surface_tracking.get_reset_target() || reset_target_count >= 100) {
+            if ((!surface_tracking.get_reset_target() || reset_target_count >= 100) && (!is_zero(copter.pos_control->get_pos_offset_z_cm()))) {
                 pos_offset_z_cm_past = copter.pos_control->get_pos_offset_z_cm();
             }
 
@@ -558,7 +564,7 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
         if (reset_target_for_well || reset_target_for_object) {
             float min_tar_pos_offset = 150.0f; // for safety reasons and to prevent crashes due to severe glitches, the minimum target pos_offset is limited to 1m (with 0.5m buffer)
             reset_surface_alt_cm_val = MIN(copter.pos_control->get_pos_target_z_cm() - rangefinder_alt_cm, copter.pos_control->get_pos_target_z_cm() - min_tar_pos_offset);           
-            curr_dsalt = reset_target_for_well ? salt_target : (copter.pos_control->get_pos_target_z_cm() - copter.pos_control->get_pos_offset_z_cm());
+            curr_dsalt = reset_target_for_well ? salt_target : (copter.pos_control->get_pos_target_z_cm() - pos_offset_z_cm_past);
             
             if (abs(reset_surface_alt_cm_val - curr_dsalt) > well_snubber_reset_target_vdist) {
                 copter.pos_control->set_pos_offset_z_cm(reset_surface_alt_cm_val);
