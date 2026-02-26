@@ -508,6 +508,7 @@ bool ModeGuided::set_destination(const Location& dest_loc, bool use_yaw, float y
     // log target
     send_notification = true;
     copter.Log_Write_GuidedTarget(guided_mode, dest_loc, guided_pos_terrain_alt, guided_vel_target_cms, guided_accel_target_cmss);
+    copter.Log_Write_GuidedNEUTarget(guided_mode, pos_target_f.x, pos_target_f.y, pos_target_f.z, guided_pos_terrain_alt);
     return true;
 }
 

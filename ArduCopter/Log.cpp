@@ -422,6 +422,22 @@ void Copter::Log_Write_GuidedTarget(ModeGuided::SubMode target_type, const Locat
     logger.WriteBlock(&pkt, sizeof(pkt));
 }
 
+void Copter::Log_Write_GuidedNEUTarget(ModeGuided::SubMode target_type, float neu_x, float neu_y, float neu_z, bool terrain_alt)
+{
+    AP::logger().Write("GNEU",                                     
+        "TimeUS,Type,X,Y,Z,Terrain",                     
+        "s-mmm-",                                   
+        "F-----",                                   
+        "QBfffB",                                    
+        AP_HAL::micros64(),
+        (uint8_t)target_type,
+        neu_x * 0.01f,
+        neu_y * 0.01f,
+        neu_z * 0.01f,
+        (uint8_t)terrain_alt
+    );
+}
+
 // type and unit information can be found in
 // libraries/AP_Logger/Logstructure.h; search for "log_Units" for
 // units and "Format characters" for field type information
