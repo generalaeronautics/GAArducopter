@@ -752,20 +752,30 @@ void ModeGuided::pos_control_run()
 
     // send position and velocity targets to position controller
     guided_accel_target_cmss.zero();
-    
+
     // XY: use position control with zero velocity
     guided_vel_target_cms.x = 0.0f;
     guided_vel_target_cms.y = 0.0f;
-    
+
     // Z: use velocity control when RC throttle is active, otherwise position control
     if (!is_zero(rc_climb_rate)) {
         // Pilot is actively controlling altitude - use velocity control
         guided_vel_target_cms.z = rc_climb_rate;
-        // Update position target to current position so when throttle is released, it holds current alt
-        guided_pos_target_cm.z = pos_control->get_pos_target_cm().z;
+        // Update position target to current flat-earth Z so when throttle is released, it holds current alt.
+        // Must subtract _pos_offset_z because get_pos_target_cm().z is terrain-inclusive in this codebase
+        // (_pos_target.z always has _pos_offset_z baked in after input_pos_xyz), but guided_pos_target_cm.z
+        // must remain terrain-stripped for correct input to input_pos_xyz on the next non-RC iteration.
+        guided_pos_target_cm.z = pos_control->get_pos_target_cm().z - pos_control->get_pos_offset_z_cm();
     } else {
         // No pilot input - use position control to hold altitude
         guided_vel_target_cms.z = 0.0f;
+    }
+
+    // vertical buffer to smooth terrain-following Z corrections
+    // Computed AFTER guided_pos_target_cm.z is finalised by the RC block above
+    float pos_offset_z_buffer = 0.0f;
+    if (guided_pos_terrain_alt) {
+        pos_offset_z_buffer = MIN(copter.wp_nav->get_terrain_margin() * 100.0, 0.5 * fabsf(guided_pos_target_cm.z));
     }
     
     Vector3f offset_target = guided_pos_target_cm.tofloat();
@@ -780,20 +790,22 @@ void ModeGuided::pos_control_run()
 
     if (mask & AC_WPNav::OFFSET_Z) {
         offset_target.z -= gcs()._gps_offset_info.gps_offset_down;
-
     }
 
     // Send targets to position controller
-    // XY: position control (convert to Vector3p for input functions)
     Vector3p offset_target_p = offset_target.todouble();
-    pos_control->input_pos_vel_accel_xy(offset_target_p.xy(), guided_vel_target_cms.xy(), guided_accel_target_cmss.xy(), false);
-    
-    // Z: velocity control if RC active, position control otherwise
+
     if (!is_zero(rc_climb_rate)) {
+        // RC active: XY position control + Z velocity control separately
+        // terr_offset not applied to Z since pilot is commanding velocity directly
+        pos_control->input_pos_vel_accel_xy(offset_target_p.xy(), guided_vel_target_cms.xy(), guided_accel_target_cmss.xy(), false);
         pos_control->input_vel_accel_z(guided_vel_target_cms.z, 0.0f, false, false);
     } else {
-        float pz = offset_target_p.z;
-        pos_control->input_pos_vel_accel_z(pz, guided_vel_target_cms.z, 0.0f, false);
+        // No RC input: use unified input_pos_xyz which correctly:
+        //   - calls update_pos_offset_z(terr_offset) to S-curve _pos_offset_z toward current terrain
+        //   - computes terrain velocity scaler using pos_offset_z_buffer to slow XY when Z is lagging
+        //   - handles XY and Z together for consistent 3D kinematic limiting
+        pos_control->input_pos_xyz(offset_target_p, terr_offset, pos_offset_z_buffer);
     }
 
     // run position controllers

@@ -149,7 +149,7 @@ void Copter::SurfaceTracking::log_surface_tracking()
                     copter.del_dist_since_l_step * 0.01f
                     );
 
-                AP::logger().Write( "WSFR", "TimeUS, RSTW, RSTO, RSTPozT, DSAlt, RSTval, SAltT",
+                AP::logger().Write( "WSFR", "TimeUS, RstW, RstO, RstTPoz, DSAlt, RstVal, TSAlt",
                     "s---mmm",
                     "F------",
                     "QBBBfff",

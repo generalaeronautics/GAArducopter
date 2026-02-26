@@ -167,10 +167,12 @@ void ModeRTL::climb_return_run()
         if (!is_zero(target_yaw_rate)) {
             auto_yaw.set_mode(AUTO_YAW_HOLD);
         }
+    }
 
-        if (wp_nav->is_pilot_nudge_enabled()) {
-            float target_climb_rate = 0.0f;
-            const float throttle_control = channel_throttle->get_control_in();
+    // process pilot's throttle input for altitude nudge - independent of yaw control state
+    if (wp_nav->is_pilot_nudge_enabled() && !copter.failsafe.radio) {
+        float target_climb_rate = 0.0f;
+        const float throttle_control = channel_throttle->get_control_in();
         const float mid_stick = copter.get_throttle_mid();
         const float deadband_top = mid_stick + copter.g.throttle_deadzone;
         const float deadband_bottom = mid_stick - copter.g.throttle_deadzone;
@@ -187,17 +189,16 @@ void ModeRTL::climb_return_run()
             float z_change_cm = target_climb_rate * G_Dt;
             wp_nav->shift_wp_origin_and_destination_z(z_change_cm);
             _altitude_offset_cm += z_change_cm;
-            
+
             // Debug print (throttled)
             static uint32_t last_print_ms = 0;
-            if (AP_HAL::millis() - last_print_ms > 200) { 
+            if (AP_HAL::millis() - last_print_ms > 200) {
                 last_print_ms = AP_HAL::millis();
                 gcs().send_text(MAV_SEVERITY_INFO, "RTL Nudge: Input: %.2f, ClimbRate: %.2f, Offset: %.2f",
                                 (double)throttle_control,
                                 (double)target_climb_rate,
                                 (double)_altitude_offset_cm);
             }
-        }
         }
     }
 
@@ -260,11 +261,12 @@ void ModeRTL::loiterathome_run()
         if (!is_zero(target_yaw_rate)) {
             auto_yaw.set_mode(AUTO_YAW_HOLD);
         }
+    }
 
-        // process pilot's throttle input for altitude nudge
-        if (wp_nav->is_pilot_nudge_enabled()) {
-            float target_climb_rate = 0.0f;
-            const float throttle_control = channel_throttle->get_control_in();
+    // process pilot's throttle input for altitude nudge - independent of yaw control state
+    if (wp_nav->is_pilot_nudge_enabled() && !copter.failsafe.radio) {
+        float target_climb_rate = 0.0f;
+        const float throttle_control = channel_throttle->get_control_in();
         const float mid_stick = copter.get_throttle_mid();
         const float deadband_top = mid_stick + copter.g.throttle_deadzone;
         const float deadband_bottom = mid_stick - copter.g.throttle_deadzone;
@@ -281,17 +283,16 @@ void ModeRTL::loiterathome_run()
             float z_change_cm = target_climb_rate * G_Dt;
             wp_nav->shift_wp_origin_and_destination_z(z_change_cm);
             _altitude_offset_cm += z_change_cm;
-            
+
             // Debug print (throttled)
             static uint32_t last_print_ms = 0;
-            if (AP_HAL::millis() - last_print_ms > 200) { 
+            if (AP_HAL::millis() - last_print_ms > 200) {
                 last_print_ms = AP_HAL::millis();
                 gcs().send_text(MAV_SEVERITY_INFO, "RTL Loiter Nudge: Input: %.2f, ClimbRate: %.2f, Offset: %.2f",
                                 (double)throttle_control,
                                 (double)target_climb_rate,
                                 (double)_altitude_offset_cm);
             }
-        }
         }
     }
 
