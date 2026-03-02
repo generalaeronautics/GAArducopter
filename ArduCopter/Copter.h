@@ -653,7 +653,6 @@ private:
     Vector3f l_step_pos{0, 0, 0};
     float actual_salt = 0;
     float pos_offset_z_cm_past = 0;
-    uint8_t reset_target_count = 0;
     float terr_change = 0;
     float terr_change_per_m = 0;
     float actual_terr = 0;
@@ -668,6 +667,7 @@ private:
     float salt_target = 0.0f;
     float curr_dsalt = 0.0f;
     float reset_surface_alt_cm_val = 0.0f;
+    uint8_t reset_target_type = 0;
     bool reset_target_for_well = false;
     bool reset_target_for_object = false;
     bool resetted_target_poz = false;

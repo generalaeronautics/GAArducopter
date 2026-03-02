@@ -424,9 +424,9 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
         salt_mod_past = salt_mod;
         curr_alt = inertial_altitude;
         prev_alt = curr_alt;
-        reset_target_count = 0;
         pos_offset_z_cm_past = 0;
         salt_target = 0.0f;
+        reset_target_type = 0;
 
     } else {
         Vector3f curr_pos = inertial_position;
@@ -438,15 +438,26 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
 
         prev_well_detected = well_detected;
 
-        if (is_zero(copter.pos_control->get_pos_offset_z_cm())) {
+        if (!well_detected && !is_zero(copter.pos_control->get_pos_offset_z_cm()) && !surface_tracking.get_reset_target()) {
+            pos_offset_z_cm_past = copter.pos_control->get_pos_offset_z_cm();
+        } else if (!well_detected && is_zero(copter.pos_control->get_pos_offset_z_cm())) {
             float origin_terr_offset;
-            wp_nav->get_terrain_offset(origin_terr_offset, true);
-            pos_offset_z_cm_past = origin_terr_offset;
+            if (wp_nav->get_terrain_offset(origin_terr_offset, true) && !is_zero(origin_terr_offset)) {
+                pos_offset_z_cm_past = origin_terr_offset;
+            }
+        }
+        if (well_detected && !is_zero(copter.pos_control->get_pos_offset_z_cm()) && !surface_tracking.get_reset_target()) {
+            pos_offset_z_cm_past = copter.pos_control->get_pos_offset_z_cm();
+        } else if (well_detected && (is_zero(copter.pos_control->get_pos_offset_z_cm()) || surface_tracking.get_reset_target())) {
+            // pos_offset_z_cm_past is retained
         }
 
         add_alt_offset = 0;
         float del_dist_well = 0.0f;
         float del_dist = (curr_pos - ws_ref.pos).xy().length();
+        if (del_dist > 100) {
+            well_detected = true;
+        }
         if (del_dist >= DIST_LIM) {
             terr_change = (rangefinder_alt_cm - ws_ref.rfnd_alt) - (curr_alt - ws_ref.alt);
             terr_change_per_m = terr_change/(del_dist/100);
@@ -531,20 +542,6 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
 
         actual_salt = rangefinder_alt_cm;
         if (well_detected) {
-            // update reset_target_count
-            if (surface_tracking.get_reset_target()) {
-                if (reset_target_count < 100) {
-                    reset_target_count++;
-                }
-            } else {
-                reset_target_count = 0;
-            }
-
-            // hold pos_z_offset during reset_target process (also with count-out)
-            if ((!surface_tracking.get_reset_target() || reset_target_count >= 100) && (!is_zero(copter.pos_control->get_pos_offset_z_cm()))) {
-                pos_offset_z_cm_past = copter.pos_control->get_pos_offset_z_cm();
-            }
-
             salt_target = (copter.pos_control->get_pos_target_z_cm() - pos_offset_z_cm_past);
             rangefinder_alt_cm = salt_target;
         } else {
@@ -560,14 +557,16 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
         reset_target_for_well = (enable_reset_target && enable_reset_target_v && (prev_well_detected && !well_detected) &&
                                         (del_dist_well > float(well_snubber_reset_target_dist)));
         reset_target_for_object = (enable_reset_target_obj && enable_reset_target_v && l_step_detected);
+        reset_target_type = ((uint8_t)reset_target_for_well * 1) + ((uint8_t)reset_target_for_object * 2); // reset_target bitmask
         
         if (reset_target_for_well || reset_target_for_object) {
             float min_tar_pos_offset = 150.0f; // for safety reasons and to prevent crashes due to severe glitches, the minimum target pos_offset is limited to 1m (with 0.5m buffer)
             reset_surface_alt_cm_val = MIN(copter.pos_control->get_pos_target_z_cm() - rangefinder_alt_cm, copter.pos_control->get_pos_target_z_cm() - min_tar_pos_offset);           
             curr_dsalt = reset_target_for_well ? salt_target : (copter.pos_control->get_pos_target_z_cm() - pos_offset_z_cm_past);
             
-            if (abs(reset_surface_alt_cm_val - curr_dsalt) > well_snubber_reset_target_vdist) {
+            if ((abs(reset_surface_alt_cm_val - curr_dsalt) > well_snubber_reset_target_vdist)) {
                 copter.pos_control->set_pos_offset_z_cm(reset_surface_alt_cm_val);
+                pos_offset_z_cm_past = reset_surface_alt_cm_val;
                 resetted_target_poz = true;
             }
         }
