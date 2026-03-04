@@ -463,7 +463,7 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
         }
 
         add_alt_offset = 0;
-        float del_dist_well = 0.0f;
+        // float del_dist_well = 0.0f;
         float del_dist = (curr_pos - ws_ref.pos).xy().length();
         if (del_dist >= DIST_LIM) {
             terr_change = (rangefinder_alt_cm - ws_ref.rfnd_alt) - (curr_alt - ws_ref.alt);
@@ -538,7 +538,7 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
                 del_dist_since_l_step = 0;
             }
             if (!well_detected) {
-                del_dist_well = del_dist_since_well;
+                // del_dist_well = del_dist_since_well;
                 del_dist_since_well = 0;
             }
         } else if (((salt_mod - salt_mod_past) - (curr_alt - prev_alt)) >= ws_hvr_terr_vchnge_threshold) {
