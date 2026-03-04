@@ -667,9 +667,13 @@ private:
     float salt_target = 0.0f;
     float curr_dsalt = 0.0f;
     float reset_surface_alt_cm_val = 0.0f;
-    uint8_t reset_target_type = 0;
+    uint16_t reset_target_type = 0;
+    uint8_t poz_branch_num = 0;
+    uint8_t prev_mode_num = 0;
     bool reset_target_for_well = false;
     bool reset_target_for_object = false;
+    bool reset_allowed_for_mode = false;
+    bool reset_target_for_no_correction = false;
     bool resetted_target_poz = false;
 
     bool standby_active;
@@ -985,7 +989,7 @@ private:
     void accel_cal_update(void);
     void init_proximity();
     void update_proximity();
-    void well_snubber(Vector3f inertial_position, float inertial_altitude, int16_t &rangefinder_alt_cm);
+    void well_snubber(Vector3f inertial_position, float inertial_altitude, int16_t &rangefinder_alt_cm, uint8_t mode_number);
     void well_snubber_update_ref(Vector3f inertial_position, float inertial_altitude, int16_t &rangefinder_alt_cm);
 
     // RC_Channel.cpp
