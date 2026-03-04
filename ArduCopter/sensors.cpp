@@ -561,28 +561,26 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
         bool enable_reset_target_obj = (well_snubber_reset_target_obj >= 1);
         resetted_target_poz = false;
 
-        reset_allowed_for_mode =         (!(mode_number == (uint8_t)Mode::Number::AUTO) && !(mode_number == (uint8_t)Mode::Number::RTL) && !(mode_number == (uint8_t)Mode::Number::GUIDED));
-        reset_target_for_no_correction = ((prev_mode_num == (uint8_t)Mode::Number::GUIDED) && ((mode_number == (uint8_t)Mode::Number::AUTO) || (mode_number == (uint8_t)Mode::Number::RTL)) && well_detected);
-
+        reset_target_for_no_correction = ((prev_mode_num != (uint8_t)Mode::Number::AUTO) && ((mode_number == (uint8_t)Mode::Number::AUTO) || (mode_number == (uint8_t)Mode::Number::RTL)) && well_detected);
         reset_target_for_well = (enable_reset_target && enable_reset_target_v && (prev_well_detected && !well_detected));
         reset_target_for_object = (enable_reset_target_obj && enable_reset_target_v && l_step_detected);
-        reset_target_type = ((uint8_t)reset_target_for_well * 1) + ((uint8_t)reset_target_for_object * 2) + ((uint8_t)reset_allowed_for_mode * 4) + ((uint8_t)reset_target_for_no_correction * 8); // reset_target bitmask
+        reset_target_type = ((uint8_t)reset_target_for_well * 1) + ((uint8_t)reset_target_for_object * 2) + ((uint8_t)reset_target_for_no_correction * 4); // reset_target bitmask
 
-        if (reset_allowed_for_mode && (reset_target_for_well || reset_target_for_object)) {
-            float min_tar_pos_offset = 150.0f; // for safety reasons and to prevent crashes due to severe glitches, the minimum target pos_offset is limited to 1m (with 0.5m buffer)
-            reset_surface_alt_cm_val = MIN(copter.pos_control->get_pos_target_z_cm() - rangefinder_alt_cm, copter.pos_control->get_pos_target_z_cm() - min_tar_pos_offset);           
-            curr_dsalt = reset_target_for_well ? salt_target : (copter.pos_control->get_pos_target_z_cm() - pos_offset_z_cm_past);
-            
-            if ((abs(reset_surface_alt_cm_val - curr_dsalt) > well_snubber_reset_target_vdist)) {
+        if (reset_target_for_no_correction) {
+            if (wp_nav->origin_and_destination_are_terrain_alt()) {
+                float terrain_alt_target = wp_nav->get_wp_destination().z;
+                reset_surface_alt_cm_val = copter.pos_control->get_pos_target_z_cm() - terrain_alt_target;
                 copter.pos_control->set_pos_offset_z_cm(reset_surface_alt_cm_val);
                 pos_offset_z_cm_past = reset_surface_alt_cm_val;
                 poz_branch_num = 5;
                 resetted_target_poz = true;
             }
-        } else if (reset_target_for_no_correction) {
-            if (wp_nav->origin_and_destination_are_terrain_alt()) {
-                float terrain_alt_target = wp_nav->get_wp_destination().z;
-                reset_surface_alt_cm_val = copter.pos_control->get_pos_target_z_cm() - terrain_alt_target;
+        } else if (reset_target_for_well || reset_target_for_object) {
+            float min_tar_pos_offset = 150.0f; // for safety reasons and to prevent crashes due to severe glitches, the minimum target pos_offset is limited to 1m (with 0.5m buffer)
+            reset_surface_alt_cm_val = MIN(copter.pos_control->get_pos_target_z_cm() - rangefinder_alt_cm, copter.pos_control->get_pos_target_z_cm() - min_tar_pos_offset);           
+            curr_dsalt = reset_target_for_well ? salt_target : (copter.pos_control->get_pos_target_z_cm() - pos_offset_z_cm_past);
+            
+            if ((abs(reset_surface_alt_cm_val - curr_dsalt) > well_snubber_reset_target_vdist)) {
                 copter.pos_control->set_pos_offset_z_cm(reset_surface_alt_cm_val);
                 pos_offset_z_cm_past = reset_surface_alt_cm_val;
                 poz_branch_num = 6;
