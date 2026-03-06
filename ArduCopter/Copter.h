@@ -294,6 +294,7 @@ private:
     uint32_t last_valid_rfnd_meas_ms;  // recent timestamp when rangefinder measurement was valid
 
     bool process_well_snubber = false;
+    bool disable_terrain_tracking = false;
 
     /*
       return rangefinder height interpolated using inertial altitude
@@ -640,9 +641,7 @@ private:
     uint16_t ws_obj_hexit_threshold = 0;
     uint16_t ws_obj_vexit_threshold = 0;
     uint16_t ws_hvr_terr_vchnge_threshold = 0;
-    uint16_t well_snubber_reset_target_dist = 0;
-    uint16_t well_snubber_reset_target_vdist = 0;
-    uint16_t well_snubber_reset_target_obj = 0;
+    uint8_t orchard_mode_enable = 0;
 
     bool well_detected = false;
     bool prev_well_detected = false;
@@ -665,16 +664,10 @@ private:
     float curr_alt = 0;
     float prev_alt = 0;
     float salt_target = 0.0f;
-    float curr_dsalt = 0.0f;
-    float reset_surface_alt_cm_val = 0.0f;
-    uint16_t reset_target_type = 0;
-    uint8_t poz_branch_num = 0;
     uint8_t prev_mode_num = 0;
-    bool reset_target_for_well = false;
-    bool reset_target_for_object = false;
-    bool reset_allowed_for_mode = false;
-    bool reset_target_for_no_correction = false;
-    bool resetted_target_poz = false;
+    uint8_t poz_branch_num = 0;
+    bool terrain_tracking_enabled = true;
+    bool cc_well_detected_flag = false;
 
     bool standby_active;
 

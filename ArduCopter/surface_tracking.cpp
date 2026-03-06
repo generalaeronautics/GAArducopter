@@ -149,17 +149,15 @@ void Copter::SurfaceTracking::log_surface_tracking()
                     copter.del_dist_since_l_step * 0.01f
                     );
 
-                AP::logger().Write( "WSFR", "TimeUS, Rst, RstType, PozType, OldPoz, DSAlt, RstVal, TSAlt",
-                    "s---mmmm",
-                    "F-------",
-                    "QBHBffff",
+                AP::logger().Write( "WOM", "TimeUS, TEnable, CCWell, PozType, OldPoz, TSAlt",
+                    "s---mm",
+                    "F-----",
+                    "QBBBff",
                     AP_HAL::micros64(),
-                    uint8_t(copter.resetted_target_poz),
-                    copter.reset_target_type,
+                    uint8_t(copter.terrain_tracking_enabled),
+                    uint8_t(copter.cc_well_detected_flag),
                     copter.poz_branch_num,
                     copter.pos_offset_z_cm_past * 0.01f,
-                    copter.curr_dsalt * 0.01f,
-                    copter.reset_surface_alt_cm_val * 0.01f,
                     copter.salt_target * 0.01f
                     );
             }

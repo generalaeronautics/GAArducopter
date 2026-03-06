@@ -1437,29 +1437,13 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @Increment: 0.1
     AP_GROUPINFO("EC_VEL_ACCL_LIM", 34, ParametersG2, ec_vel_accl_lim, 0.8),
 
-    // @Param: WS_TAR_RST_H_THR
-    // @DisplayName: Maximum distance from the Well at which position offset target is reset
-    // @Description: Maximum distance from the Well at which position offset target is reset. (Units: centimeters). Disabled = 0
-    // @Range: 10 1000
+    // @Param: ORCHARD_ENABLE
+    // @DisplayName: The enable controls whether the terrain tracking is enabled/disabled. 
+    // @Description: The enable controls whether the terrain tracking is enabled/disabled. When enabled terrain tracking is turned-off and drone stops correcting for Altimeter reading changes. Disabled = 0
+    // @Range: 0 1
     // @Increment: 1
     // @User: Advanced
-    AP_GROUPINFO("WS_TAR_RST_H_THR", 35, ParametersG2, ws_tar_reset_dist, 0),
-
-    // @Param: WS_TAR_RST_V_THR
-    // @DisplayName: Maximum altitude difference wrt the Well detection altitude for which position offset target is reset
-    // @Description: Maximum altitude difference wrt the Well detection altitude for which position offset target is reset. (Units: centimeters). Disabled = 0
-    // @Range: 10 1000
-    // @Increment: 1
-    // @User: Advanced
-    AP_GROUPINFO("WS_TAR_RST_V_THR", 36, ParametersG2, ws_tar_reset_vdist, 0),
-
-    // @Param: WS_TAR_RST_OBJ
-    // @DisplayName: Controls whether to reset the position offset target on object detection
-    // @Description: Controls whether to reset the position offset target on object detection (has dependency on WS_TAR_RST_V_THR too). Disabled = 0
-    // @Range: 0 2
-    // @Increment: 1
-    // @User: Advanced
-    AP_GROUPINFO("WS_TAR_RST_OBJ", 37, ParametersG2, ws_tar_reset_obj, 0),
+    AP_GROUPINFO("ORCHARD_ENABLE", 35, ParametersG2, orchard_enable, 0),
 
     AP_GROUPEND
 };
