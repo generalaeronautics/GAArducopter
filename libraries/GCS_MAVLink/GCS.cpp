@@ -390,6 +390,21 @@ void GCS::notify_cc_that(const char* instruct_id, const char* instruct_val)
     }
 }
 
+void GCS::update_orchard_values(bool use_orm, int16_t relative_alt)
+{
+    for (uint8_t i=0; i<num_gcs(); i++) {
+        GCS_MAVLINK &c = *chan(i);
+        if (c.is_private()) {
+            continue;
+        }
+        if (!c.is_active()) {
+            continue;
+        }
+        c.orm_relative_alt = relative_alt * 10.0f; // cm to mm
+        c.use_orm_relative_alt = use_orm;
+    }
+}
+
 // send GA_PARAM message to App(GCS)
 void GCS::notify_app_that(const char* instruct_id, const char* instruct_val)
 {

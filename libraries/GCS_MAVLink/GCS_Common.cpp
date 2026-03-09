@@ -5088,12 +5088,14 @@ void GCS_MAVLINK::send_attitude_quaternion() const
 int32_t GCS_MAVLINK::global_position_int_alt() const {
     return global_position_current_loc.alt * 10UL;
 }
+
 int32_t GCS_MAVLINK::global_position_int_relative_alt() const {
     float posD;
     AP::ahrs().get_relative_position_D_home(posD);
     posD *= -1000.0f; // change from down to up and metres to millimeters
     return posD;
 }
+
 void GCS_MAVLINK::send_global_position_int()
 {
     AP_AHRS &ahrs = AP::ahrs();
@@ -5105,13 +5107,15 @@ void GCS_MAVLINK::send_global_position_int()
         vel.zero();
     }
 
+    int32_t rel_alt = use_orm_relative_alt ? orm_relative_alt : global_position_int_relative_alt();
+
     mavlink_msg_global_position_int_send(
         chan,
         AP_HAL::millis(),
         global_position_current_loc.lat, // in 1E7 degrees
         global_position_current_loc.lng, // in 1E7 degrees
         global_position_int_alt(),       // millimeters above ground/sea level
-        global_position_int_relative_alt(), // millimeters above home
+        rel_alt,                         // millimeters above home
         vel.x * 100,                     // X speed cm/s (+ve North)
         vel.y * 100,                     // Y speed cm/s (+ve East)
         vel.z * 100,                     // Z speed cm/s (+ve Down)

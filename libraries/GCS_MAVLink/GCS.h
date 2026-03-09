@@ -546,6 +546,10 @@ protected:
     virtual bool try_send_message(enum ap_message id);
     virtual void send_global_position_int();
 
+    // orchard-mode parameters
+    int32_t orm_relative_alt = 0.0f;
+    bool use_orm_relative_alt = false;
+
     // message sending functions:
     bool try_send_mission_message(enum ap_message id);
     void send_hwstatus();
@@ -1017,6 +1021,8 @@ public:
     void request_for(const char* request_id); // broadcast message
     void instruct_that(const char* instruct_id, const char* instruct_val); // broadcast message
     void notify_that(const char* instruct_id, const char* instruct_val); // broadcast message
+
+    void update_orchard_values(bool use_orm, int16_t relative_alt);
 
     void send_error_code(const char *error_code, const char *fmt, ...) FMT_PRINTF(3, 4);
 

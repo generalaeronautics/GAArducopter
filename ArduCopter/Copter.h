@@ -668,6 +668,8 @@ private:
     uint8_t poz_branch_num = 0;
     bool terrain_tracking_enabled = true;
     bool cc_well_detected_flag = false;
+    bool is_init_rel_alt = false;
+    float init_rel_alt = 0.0f;
 
     bool standby_active;
 

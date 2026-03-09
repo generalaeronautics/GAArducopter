@@ -430,13 +430,23 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
         poz_branch_num = 0;
         prev_mode_num = mode_number;
         terrain_tracking_enabled = (orchard_mode_enable == 0);
+        is_init_rel_alt = false;
+        init_rel_alt = 0.0f;
+        gcs().update_orchard_values(!terrain_tracking_enabled, 0);
 
     } else if (!terrain_tracking_enabled) {
         if (rfnd_epoch.initialised) {
-            rangefinder_alt_cm = delta.alt;
+            rangefinder_alt_cm = (int16_t)delta.alt;
         } else {
-            rangefinder_alt_cm = inertial_altitude;
+            if (!is_init_rel_alt) {
+                init_rel_alt = inertial_altitude;
+                is_init_rel_alt = true;
+                rangefinder_alt_cm = 0;
+            } else {
+                rangefinder_alt_cm = (int16_t)(inertial_altitude - init_rel_alt);
+            }
         }
+        gcs().update_orchard_values(!terrain_tracking_enabled, rangefinder_alt_cm);
 
     } else {
         Vector3f curr_pos = inertial_position;
