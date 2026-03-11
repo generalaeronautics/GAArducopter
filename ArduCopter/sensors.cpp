@@ -544,7 +544,7 @@ void Copter::orchard_alt_init(float ekf_alt_cm, float phys_alti_cm, uint32_t now
     orchard_alt_correction_target_cm = 0.0f;
 
     // Reset anchor buffer.
-    memset(orchard_anchors, 0, sizeof(orchard_anchors));
+    for (auto &a : orchard_anchors) { a = {}; }
     orchard_protected_count       = 0;
     orchard_rolling_filled        = 0;
     orchard_rolling_phase         = 1;   // first overwrite cycle targets even slots
@@ -815,7 +815,7 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
         // since orchard_correction_ramp() is never called in mode 2.
         orchard_alt_correction_cm        = 0.0f;
         orchard_alt_correction_target_cm = 0.0f;
-        memset(orchard_anchors, 0, sizeof(orchard_anchors));
+        for (auto &a : orchard_anchors) { a = {}; }
         orchard_protected_count          = 0;
         orchard_rolling_filled           = 0;
         orchard_rolling_phase            = 1;
