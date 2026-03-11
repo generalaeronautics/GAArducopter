@@ -469,11 +469,11 @@ float Copter::orchard_alt_get_phys(int16_t rfnd_cm, uint32_t now_ms)
     const float ALTI_MAX_CM        = 5000.0f;
     const float ALTI_RATE_MAX_CM_S = 200.0f;
 
-    const float cm = (float)rfnd_cm;
+    const float rfalti_cm = (float)rfnd_cm;
 
     // Bounds check — if it fails, do NOT update prev (the reading is
     // meaningless and must not corrupt future rate calculations).
-    if (!rangefinder_state.alt_healthy || (cm <= ALTI_MIN_CM) || (cm >= ALTI_MAX_CM)) {
+    if (!rangefinder_state.alt_healthy || (rfalti_cm <= ALTI_MIN_CM) || (rfalti_cm >= ALTI_MAX_CM)) {
         return NAN;
     }
 
@@ -483,7 +483,7 @@ float Copter::orchard_alt_get_phys(int16_t rfnd_cm, uint32_t now_ms)
     if (orchard_alti_prev_ms != 0) {
         const float elapsed_s = (now_ms - orchard_alti_prev_ms) / 1000.0f;
         if (elapsed_s > 0.0f) {
-            rate_cm_s = fabsf(cm - orchard_alti_prev_cm) / elapsed_s;
+            rate_cm_s = fabsf(rfalti_cm - orchard_alti_prev_cm) / elapsed_s;
         }
         // elapsed_s == 0: two calls within the same millisecond at 20Hz —
         // should not occur (50ms period >> 1ms timer resolution), but if it
@@ -494,7 +494,7 @@ float Copter::orchard_alt_get_phys(int16_t rfnd_cm, uint32_t now_ms)
     // ones. This ensures the next sample computes rate from the current
     // terrain position. Without this, the tree-exit sample would compute rate
     // against the pre-tree value and produce a false block.
-    orchard_alti_prev_cm = cm;
+    orchard_alti_prev_cm = rfalti_cm;
     orchard_alti_prev_ms = now_ms;
 
     if (rate_cm_s >= ALTI_RATE_MAX_CM_S) {
@@ -504,7 +504,7 @@ float Copter::orchard_alt_get_phys(int16_t rfnd_cm, uint32_t now_ms)
         return NAN;
     }
 
-    return cm;
+    return rfalti_cm;
 }
 
 // ── orchard_alt_init() ────────────────────────────────────────────────────
