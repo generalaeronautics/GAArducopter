@@ -847,17 +847,41 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
             rangefinder_alt_cm = 0;
 
         } else {
-            // Layer 1: EKF-Baro CF — always active for mode 1 and mode 2.
-            orchard_cf_update(ekf_alt_cm);
+            // All correction layers are gated on altimeter height.
+            // ALTI_BARO_GATE_CM = 100cm (1.0m): below this threshold rotor
+            // wash contaminates the barometer, so CF and corrections are
+            // frozen regardless of whether phys_alti_cm is valid or NAN.
+            // Note: ALTI_MIN_CM = 50cm so phys_alti_cm can be valid (>=50cm)
+            // yet still below the baro gate — hence the explicit < 100 check.
+            // While frozen, orchard_ekf_prev_cm is kept in sync so that on
+            // resume the first CF increment is d_ekf = 0 (no spike).
+            const float ALTI_BARO_GATE_CM = 100.0f;
+            const bool baro_ok = !isnan(phys_alti_cm) && (phys_alti_cm >= ALTI_BARO_GATE_CM);
+            if (baro_ok) {
+                // Layer 1: EKF-Baro CF — active when altimeter >= 1.0m.
+                orchard_cf_update(ekf_alt_cm);
 
-            if (orchard_mode_enable == 1) {
-                // Layer 2: GPS revisit drift corrector — mode 1 only.
-                // phys_alti_cm=NAN is handled inside (returns immediately).
-                orchard_anchor_update(phys_alti_cm, now_ms);
+                if (orchard_mode_enable == 1) {
+                    // Layer 2: GPS revisit drift corrector — mode 1 only.
+                    orchard_anchor_update(phys_alti_cm, now_ms);
 
-                // Layer 3: EMA correction ramp — mode 1 only.
-                // orchard_alt_correction_cm stays 0 in mode 2 (never modified).
-                orchard_correction_ramp();
+                    // Layer 3: EMA correction ramp — mode 1 only.
+                    // orchard_alt_correction_cm stays 0 in mode 2 (never modified).
+                    orchard_correction_ramp();
+                }
+            } else {
+                // Altimeter < 1.0m or invalid: baro LP anchor and corrections
+                // are frozen, but the EKF increment is still integrated into
+                // orchard_cf_alt_cm so the output continues to track real
+                // altitude changes (e.g. drone descending from 1.5m to 0.5m).
+                // Without this, orchard_alt_output() would return a stale
+                // frozen value while the drone is actually moving.
+                // orchard_ekf_prev_cm is updated inside this block so that
+                // when baro_ok resumes, orchard_cf_update() computes a
+                // correct first increment (no spike).
+                const float d_ekf_cm    = ekf_alt_cm - orchard_ekf_prev_cm;
+                orchard_ekf_prev_cm     = ekf_alt_cm;
+                orchard_cf_alt_cm      += d_ekf_cm;   // pure EKF integration, no baro pull
             }
 
             // Output: CF + correction (correction=0 in mode 2).
