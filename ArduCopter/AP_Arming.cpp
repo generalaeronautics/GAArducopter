@@ -9,6 +9,7 @@ void AP_Arming_Copter::update(void)
 {
     // perform pre-arm checks & display failures every 30 seconds
     static uint8_t pre_arm_display_counter = PREARM_DISPLAY_PERIOD/2;
+    static uint32_t last_armed_time = 0;
     pre_arm_display_counter++;
     bool display_fail = false;
     // Don't post any failure messages until 2-minutes of power-ON
@@ -25,6 +26,7 @@ void AP_Arming_Copter::update(void)
     static uint8_t arm_reset_send_counter = 3;
     if (copter.motors->armed()) {
         arm_ready_display_counter = 3;
+        last_armed_time = AP_HAL::millis();
         if (arm_reset_send_counter > 0) {
             // Send "reset ready to arm" 3 times, to prepare for the next "ready to arm"
             gcs().instruct_that("READY_TO_ARM", "0");
@@ -43,7 +45,7 @@ void AP_Arming_Copter::update(void)
     }
 
     if (pre_arm_display_counter == 0 && pre_arms_passed && gps_check_passed && ready_to_arm_checks()) {
-        if (!copter.motors->armed() && (arm_ready_display_counter > 0)) {
+        if (!copter.motors->armed() && (arm_ready_display_counter > 0) && ((AP_HAL::millis() - last_armed_time) > 60000)) {
             // makes sure it is printed only 3 times
             gcs().send_text(MAV_SEVERITY_WARNING, "Ready to Arm!");
             gcs().instruct_that("READY_TO_ARM", "1");

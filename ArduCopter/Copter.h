@@ -671,6 +671,35 @@ private:
     bool is_init_rel_alt = false;
     float init_rel_alt = 0.0f;
 
+    // Orchard mode: EKF-Baro complementary filter
+    float    orchard_baro_at_init_cm;
+    float    orchard_cf_alt_cm;
+    float    orchard_ekf_prev_cm;
+    float    orchard_alti_prev_cm;
+    uint32_t orchard_alti_prev_ms;
+
+    // Orchard mode: GPS revisit drift corrector
+    struct OrchardTerrainAnchor {
+        Vector2f pos_cm;
+        float    alti_cm;
+        float    cf_cm;
+    };
+    OrchardTerrainAnchor orchard_anchors[32];
+    uint8_t  orchard_protected_count;
+    uint8_t  orchard_rolling_filled;
+    uint8_t  orchard_rolling_phase;
+    uint8_t  orchard_rolling_phase_idx;
+    float    orchard_alt_correction_cm;
+    float    orchard_alt_correction_target_cm;
+    uint32_t orchard_last_anchor_store_ms;
+
+    float   orchard_alt_get_phys(int16_t rfnd_cm, uint32_t now_ms);
+    void    orchard_alt_init(float ekf_alt_cm, float phys_alti_cm, uint32_t now_ms);
+    void    orchard_cf_update(float ekf_alt_cm);
+    void    orchard_anchor_update(float phys_alti_cm, uint32_t now_ms);
+    void    orchard_correction_ramp();
+    int16_t orchard_alt_output();
+
     bool standby_active;
 
     static const AP_Scheduler::Task scheduler_tasks[];

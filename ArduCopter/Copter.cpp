@@ -937,7 +937,7 @@ void Copter::one_hz_check()
     }
     well_snubber_enable = (uint8_t)g2.ws_enable;
 
-    check_val = constrain_int16(g2.orchard_enable.get(), 0, 1); // controls whether terrain tracking is disabled/enabled. If 0, then terrain tracking is enabled.
+    check_val = constrain_int16(g2.orchard_enable.get(), 0, 3); // controls whether terrain tracking is disabled/enabled. If 0, then terrain tracking is enabled.
     if (check_val != (int16_t)g2.orchard_enable.get()) {
         // setting the parameter back within contraints if greater than the range defined
         g2.orchard_enable.set_and_notify(check_val);

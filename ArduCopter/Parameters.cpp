@@ -1440,7 +1440,7 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @Param: ORCHARD_ENABLE
     // @DisplayName: The enable controls whether the terrain tracking is enabled/disabled. 
     // @Description: The enable controls whether the terrain tracking is enabled/disabled. When enabled terrain tracking is turned-off and drone stops correcting for Altimeter reading changes. Disabled = 0
-    // @Range: 0 1
+    // @Range: 0 3
     // @Increment: 1
     // @User: Advanced
     AP_GROUPINFO("ORCHARD_ENABLE", 35, ParametersG2, orchard_enable, 0),
