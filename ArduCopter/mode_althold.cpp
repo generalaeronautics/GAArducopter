@@ -127,9 +127,7 @@ void ModeAltHold::run()
     // Ensure we include negative excursions and the base parameter max
     int16_t max_roll_excursion = MAX(roll_max_cdeg, -roll_min_cdeg);
     int16_t max_pitch_excursion = MAX(pitch_max_cdeg, -pitch_min_cdeg);
-    const int16_t althold_angle_max_cdeg = constrain_float(MAX(angle_max_alth_cdeg, MAX(max_roll_excursion, max_pitch_excursion)),
-                                                                angle_max_alth_cdeg,
-                                                                global_angle_max_cdeg);
+    const int16_t althold_angle_max_cdeg = (int16_t)constrain_float(MAX(max_roll_excursion, max_pitch_excursion), angle_max_alth_cdeg, global_angle_max_cdeg);
 
     // get pilot's desired yaw rate
     float target_yaw_rate = get_pilot_desired_yaw_rate(channel_yaw->get_control_in());
