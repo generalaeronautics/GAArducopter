@@ -285,7 +285,7 @@ public:
     void update_angle_history_buffer(bool in_althold_mode, float angle_max_cdeg);
 
     // Get minimum and maximum angles from history for roll and pitch separately
-    void get_historical_min_max_angles(float &roll_min_rad, float &roll_max_rad, float &pitch_min_rad, float &pitch_max_rad) const;
+    void get_historical_min_max_angles(float &roll_min_rad, float &roll_max_rad, float &pitch_min_rad, float &pitch_max_rad, float &roll_sum_rad, float &pitch_sum_rad) const;
 
     // Return configured tilt angle limit in centidegrees
     float lean_angle_max() const { return _aparm.angle_max; }

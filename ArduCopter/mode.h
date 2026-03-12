@@ -360,7 +360,7 @@ protected:
     const char *name4() const override { return "ALTH"; }
 
 private:
-
+    uint32_t _althold_start_ms;  // timestamp when AltHold was entered, for time-limited braking multiplier
 };
 
 

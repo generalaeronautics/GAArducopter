@@ -20,6 +20,9 @@ bool ModeAltHold::init(bool ignore_checks)
     pos_control->set_max_speed_accel_z(-get_pilot_speed_dn(), g.pilot_speed_up, g.pilot_accel_z);
     pos_control->set_correction_speed_accel_z(-get_pilot_speed_dn(), g.pilot_speed_up, g.pilot_accel_z);
 
+    // Record AltHold entry time for time-limited braking multiplier
+    _althold_start_ms = AP_HAL::millis();
+
     return true;
 }
 
@@ -38,15 +41,44 @@ void ModeAltHold::run()
     // global max lean angle
     const int16_t global_angle_max_cdeg = copter.aparm.angle_max;
 
-    // Get minimum and maximum angles from history for roll and pitch separately
+    // Get minimum and maximum angles from history for roll and pitch separately (with buffer sums)
     float roll_min_rad, roll_max_rad, pitch_min_rad, pitch_max_rad;
-    attitude_control->get_historical_min_max_angles(roll_min_rad, roll_max_rad, pitch_min_rad, pitch_max_rad);
+    float roll_sum_rad, pitch_sum_rad;
+    attitude_control->get_historical_min_max_angles(roll_min_rad, roll_max_rad, pitch_min_rad, pitch_max_rad, roll_sum_rad, pitch_sum_rad);
 
-    // Convert to centidegrees and add a 50% margin
-    int16_t roll_min_cdeg = degrees(roll_min_rad) * 100.0f * 1.5f;
-    int16_t roll_max_cdeg = degrees(roll_max_rad) * 100.0f * 1.5f;
-    int16_t pitch_min_cdeg = degrees(pitch_min_rad) * 100.0f * 1.5f;
-    int16_t pitch_max_cdeg = degrees(pitch_max_rad) * 100.0f * 1.5f;
+    // Apply braking multiplier only for 8 seconds after entering AltHold,
+    // and only in the braking direction (opposite to buffer sum sign)
+    const float braking_multiplier = 1.5f;
+    const uint32_t braking_duration_ms = 8000;
+    bool apply_multiplier = (AP_HAL::millis() - _althold_start_ms) < braking_duration_ms;
+
+    // Determine per-axis multipliers: apply 1.5x only in the braking direction
+    // NOTE: upper (positive) limit = -roll_min, lower (negative) limit = -roll_max
+    //   So to widen positive limit → multiply roll_min (makes it more negative → -min becomes larger)
+    //   To widen negative limit → multiply roll_max (makes it larger → -max becomes more negative)
+    float roll_min_mult = 1.0f, roll_max_mult = 1.0f;
+    float pitch_min_mult = 1.0f, pitch_max_mult = 1.0f;
+    if (apply_multiplier) {
+        if (roll_sum_rad < 0.0f) {
+            // Buffer net negative → widen positive (braking) side → multiply roll_min
+            roll_min_mult = braking_multiplier;
+        } else if (roll_sum_rad > 0.0f) {
+            // Buffer net positive → widen negative (braking) side → multiply roll_max
+            roll_max_mult = braking_multiplier;
+        }
+        if (pitch_sum_rad < 0.0f) {
+            pitch_min_mult = braking_multiplier;
+        } else if (pitch_sum_rad > 0.0f) {
+            pitch_max_mult = braking_multiplier;
+        }
+    }
+
+    // Convert to centidegrees with directional multipliers
+    int16_t roll_min_cdeg = degrees(roll_min_rad) * 100.0f * roll_min_mult;
+    int16_t roll_max_cdeg = degrees(roll_max_rad) * 100.0f * roll_max_mult;
+    int16_t pitch_min_cdeg = degrees(pitch_min_rad) * 100.0f * pitch_min_mult;
+    int16_t pitch_max_cdeg = degrees(pitch_max_rad) * 100.0f * pitch_max_mult;
+
 
     // uint32_t now_ms = AP_HAL::millis();
     // // DEBUG: Print historical min/max angles from buffer (throttled to 1Hz)

@@ -1160,7 +1160,7 @@ void AC_AttitudeControl::update_angle_history_buffer(bool in_althold_mode, float
 }
 
 // Calculate minimum and maximum angles from history for roll and pitch separately
-void AC_AttitudeControl::get_historical_min_max_angles(float &roll_min_rad, float &roll_max_rad, float &pitch_min_rad, float &pitch_max_rad) const
+void AC_AttitudeControl::get_historical_min_max_angles(float &roll_min_rad, float &roll_max_rad, float &pitch_min_rad, float &pitch_max_rad, float &roll_sum_rad, float &pitch_sum_rad) const
 {
     // If buffer is not full, use current parameter value
     if (!_angle_history.buffer_full) {
@@ -1169,6 +1169,8 @@ void AC_AttitudeControl::get_historical_min_max_angles(float &roll_min_rad, floa
         roll_max_rad = param_value;
         pitch_min_rad = -param_value;
         pitch_max_rad = param_value;
+        roll_sum_rad = 0.0f;
+        pitch_sum_rad = 0.0f;
         return;
     }
     
@@ -1184,8 +1186,14 @@ void AC_AttitudeControl::get_historical_min_max_angles(float &roll_min_rad, floa
     roll_min_rad = 0.0f;  // Min of negative values (most negative)
     pitch_max_rad = 0.0f;
     pitch_min_rad = 0.0f;
+    roll_sum_rad = 0.0f;
+    pitch_sum_rad = 0.0f;
     
     for (uint8_t i = 0; i < 16; i++) {
+        // Accumulate sums for direction detection
+        roll_sum_rad += _angle_history.roll_buffer[i];
+        pitch_sum_rad += _angle_history.pitch_buffer[i];
+
         // Roll: separate positive and negative
         if (_angle_history.roll_buffer[i] >= 0.0f) {
             // Positive value: find max
