@@ -804,7 +804,10 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
         terrain_tracking_enabled = (orchard_mode_enable == 0);
         is_init_rel_alt = false;
         init_rel_alt = 0.0f;
-        gcs().update_orchard_values(!terrain_tracking_enabled, 0);
+        if (!terrain_tracking_enabled) {
+            rangefinder_alt_cm = 0;
+        }
+        gcs().update_orchard_values(!terrain_tracking_enabled, rangefinder_alt_cm);
 
         // ── Orchard mode drift correction: reset all state ────────────────
         // inertial_altitude is in cm (inertial_nav.get_altitude() returns cm).
