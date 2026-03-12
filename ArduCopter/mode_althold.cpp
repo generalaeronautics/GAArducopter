@@ -42,23 +42,23 @@ void ModeAltHold::run()
     float roll_min_rad, roll_max_rad, pitch_min_rad, pitch_max_rad;
     attitude_control->get_historical_min_max_angles(roll_min_rad, roll_max_rad, pitch_min_rad, pitch_max_rad);
 
-    // Convert to centidegrees
-    int16_t roll_min_cdeg = degrees(roll_min_rad) * 100.0f;
-    int16_t roll_max_cdeg = degrees(roll_max_rad) * 100.0f;
-    int16_t pitch_min_cdeg = degrees(pitch_min_rad) * 100.0f;
-    int16_t pitch_max_cdeg = degrees(pitch_max_rad) * 100.0f;
+    // Convert to centidegrees and add a 50% margin
+    int16_t roll_min_cdeg = degrees(roll_min_rad) * 100.0f * 1.5f;
+    int16_t roll_max_cdeg = degrees(roll_max_rad) * 100.0f * 1.5f;
+    int16_t pitch_min_cdeg = degrees(pitch_min_rad) * 100.0f * 1.5f;
+    int16_t pitch_max_cdeg = degrees(pitch_max_rad) * 100.0f * 1.5f;
 
-    // DEBUG: Print historical min/max angles from buffer (throttled to 1Hz)
-    static uint32_t last_debug_print_ms = 0;
-    uint32_t now_ms = AP_HAL::millis();
-    if (now_ms - last_debug_print_ms >= 1000) {
-        last_debug_print_ms = now_ms;
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Historical: roll(max_pos=%.2f, min_neg=%.2f) pitch(max_pos=%.2f, min_neg=%.2f) deg", 
-                      (double)(roll_max_cdeg * 0.01f),
-                      (double)(roll_min_cdeg * 0.01f),
-                      (double)(pitch_max_cdeg * 0.01f),
-                      (double)(pitch_min_cdeg * 0.01f));
-    }
+    // uint32_t now_ms = AP_HAL::millis();
+    // // DEBUG: Print historical min/max angles from buffer (throttled to 1Hz)
+    // static uint32_t last_debug_print_ms = 0;
+    // if (now_ms - last_debug_print_ms >= 1000) {
+    //     last_debug_print_ms = now_ms;
+    //     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Historical: roll(max_pos=%.2f, min_neg=%.2f) pitch(max_pos=%.2f, min_neg=%.2f) deg", 
+    //                   (double)(roll_max_cdeg * 0.01f),
+    //                   (double)(roll_min_cdeg * 0.01f),
+    //                   (double)(pitch_max_cdeg * 0.01f),
+    //                   (double)(pitch_min_cdeg * 0.01f));
+    // }
     
     // DEBUG: Print final angle limits being used (throttled to 1Hz)
     // if (now_ms - last_debug_print_ms < 100) {  // Only print if we just printed the historical values
@@ -106,28 +106,30 @@ void ModeAltHold::run()
     target_roll = constrain_float(target_roll, roll_limit_lower, roll_limit_upper);
     target_pitch = constrain_float(target_pitch, pitch_limit_lower, pitch_limit_upper);
     
-    // Use separate static timer for this debug block
-    static uint32_t last_limit_print_ms = 0;
-    // update now_ms if needed or just use the one from earlier
-    now_ms = AP_HAL::millis();
-    if (now_ms - last_limit_print_ms >= 1000) {
-        last_limit_print_ms = now_ms;
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Limits: roll(%.2f to %.2f) pitch(%.2f to %.2f) deg", 
-                        (double)(roll_limit_lower * 0.01f),
-                        (double)(roll_limit_upper * 0.01f),
-                        (double)(pitch_limit_lower * 0.01f),
-                        (double)(pitch_limit_upper * 0.01f));
+    // // Use separate static timer for this debug block
+    // static uint32_t last_limit_print_ms = 0;
+    // // update now_ms if needed or just use the one from earlier
+    // now_ms = AP_HAL::millis();
+    // if (now_ms - last_limit_print_ms >= 1000) {
+    //     last_limit_print_ms = now_ms;
+    //     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Limits: roll(%.2f to %.2f) pitch(%.2f to %.2f) deg", 
+    //                     (double)(roll_limit_lower * 0.01f),
+    //                     (double)(roll_limit_upper * 0.01f),
+    //                     (double)(pitch_limit_lower * 0.01f),
+    //                     (double)(pitch_limit_upper * 0.01f));
         
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Target: roll(%.2f) pitch(%.2f) deg", 
-                        (double)(target_roll * 0.01f),
-                        (double)(target_pitch * 0.01f));
-    }
+    //     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Target: roll(%.2f) pitch(%.2f) deg", 
+    //                     (double)(target_roll * 0.01f),
+    //                     (double)(target_pitch * 0.01f));
+    // }
     
     // Use the maximum of the excursions for avoidance adjustments
     // Ensure we include negative excursions and the base parameter max
     int16_t max_roll_excursion = MAX(roll_max_cdeg, -roll_min_cdeg);
     int16_t max_pitch_excursion = MAX(pitch_max_cdeg, -pitch_min_cdeg);
-    const int16_t althold_angle_max_cdeg = MAX(angle_max_alth_cdeg, MAX(max_roll_excursion, max_pitch_excursion));
+    const int16_t althold_angle_max_cdeg = constrain_float(MAX(angle_max_alth_cdeg, MAX(max_roll_excursion, max_pitch_excursion)),
+                                                                angle_max_alth_cdeg,
+                                                                global_angle_max_cdeg);
 
     // get pilot's desired yaw rate
     float target_yaw_rate = get_pilot_desired_yaw_rate(channel_yaw->get_control_in());

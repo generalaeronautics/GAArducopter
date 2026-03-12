@@ -1127,11 +1127,11 @@ void AC_AttitudeControl::update_angle_history_buffer(bool in_althold_mode, float
         _angle_history.roll_buffer[_angle_history.next_index] = param_value;
         _angle_history.pitch_buffer[_angle_history.next_index] = param_value;
         
-        // DEBUG: Print what's being stored in AltHold mode (in degrees)
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "AltHold buffer[%d]: roll=%.2f pitch=%.2f deg", 
-                      _angle_history.next_index,
-                      (double)degrees(_angle_history.roll_buffer[_angle_history.next_index]),
-                      (double)degrees(_angle_history.pitch_buffer[_angle_history.next_index]));
+        // // DEBUG: Print what's being stored in AltHold mode (in degrees)
+        // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "AltHold buffer[%d]: roll=%.2f pitch=%.2f deg", 
+        //               _angle_history.next_index,
+        //               (double)degrees(_angle_history.roll_buffer[_angle_history.next_index]),
+        //               (double)degrees(_angle_history.pitch_buffer[_angle_history.next_index]));
     } else {
         // In other modes: use actual roll and pitch angles
         Quaternion attitude_body;
@@ -1144,11 +1144,11 @@ void AC_AttitudeControl::update_angle_history_buffer(bool in_althold_mode, float
         _angle_history.roll_buffer[_angle_history.next_index] = euler.x;
         _angle_history.pitch_buffer[_angle_history.next_index] = euler.y;
         
-        // DEBUG: Print what's being stored in non-AltHold mode (in degrees)
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Non-AltHold buffer[%d]: roll=%.2f pitch=%.2f deg", 
-                      _angle_history.next_index,
-                      (double)degrees(_angle_history.roll_buffer[_angle_history.next_index]),
-                      (double)degrees(_angle_history.pitch_buffer[_angle_history.next_index]));
+        // // DEBUG: Print what's being stored in non-AltHold mode (in degrees)
+        // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Non-AltHold buffer[%d]: roll=%.2f pitch=%.2f deg", 
+        //               _angle_history.next_index,
+        //               (double)degrees(_angle_history.roll_buffer[_angle_history.next_index]),
+        //               (double)degrees(_angle_history.pitch_buffer[_angle_history.next_index]));
     }
     
     // Move to next index
@@ -1172,10 +1172,10 @@ void AC_AttitudeControl::get_historical_min_max_angles(float &roll_min_rad, floa
         return;
     }
     
-    // Get the latest entry (previous index since we incremented after storing)
-    uint8_t latest_index = (_angle_history.next_index == 0) ? 15 : (_angle_history.next_index - 1);
-    float latest_roll = _angle_history.roll_buffer[latest_index];
-    float latest_pitch = _angle_history.pitch_buffer[latest_index];
+    // // Get the latest entry (previous index since we incremented after storing)
+    // uint8_t latest_index = (_angle_history.next_index == 0) ? 15 : (_angle_history.next_index - 1);
+    // float latest_roll = _angle_history.roll_buffer[latest_index];
+    // float latest_pitch = _angle_history.pitch_buffer[latest_index];
     
     // Separate positive and negative values
     // For positive values: find MAX
@@ -1213,18 +1213,18 @@ void AC_AttitudeControl::get_historical_min_max_angles(float &roll_min_rad, floa
         }
     }
     
-    // DEBUG: Print latest entry, min and max values (throttled to 1Hz to avoid spam)
-    static uint32_t last_print_ms = 0;
-    uint32_t now_ms = AP_HAL::millis();
-    if (now_ms - last_print_ms >= 1000) {
-        last_print_ms = now_ms;
-        GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Buffer[%d]: latest=%.2f/%.2f | max_pos=%.2f/%.2f | min_neg=%.2f/%.2f deg",
-                      latest_index,
-                      (double)degrees(latest_roll),
-                      (double)degrees(latest_pitch),
-                      (double)degrees(roll_max_rad),
-                      (double)degrees(pitch_max_rad),
-                      (double)degrees(roll_min_rad),
-                      (double)degrees(pitch_min_rad));
-    }
+    // // DEBUG: Print latest entry, min and max values (throttled to 1Hz to avoid spam)
+    // static uint32_t last_print_ms = 0;
+    // uint32_t now_ms = AP_HAL::millis();
+    // if (now_ms - last_print_ms >= 1000) {
+    //     last_print_ms = now_ms;
+    //     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Buffer[%d]: latest=%.2f/%.2f | max_pos=%.2f/%.2f | min_neg=%.2f/%.2f deg",
+    //                   latest_index,
+    //                   (double)degrees(latest_roll),
+    //                   (double)degrees(latest_pitch),
+    //                   (double)degrees(roll_max_rad),
+    //                   (double)degrees(pitch_max_rad),
+    //                   (double)degrees(roll_min_rad),
+    //                   (double)degrees(pitch_min_rad));
+    // }
 }
