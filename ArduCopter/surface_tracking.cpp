@@ -149,17 +149,29 @@ void Copter::SurfaceTracking::log_surface_tracking()
                     copter.del_dist_since_l_step * 0.01f
                     );
 
-                AP::logger().Write( "WOM", "TimeUS, TEnable, CCWell, InitRel, PozType, OldPoz, TSAlt",
-                    "s----mm",
-                    "F------",
-                    "QBBBBff",
+                AP::logger().Write( "WST", "TimeUS, TEnable, CCWell, PozType, OldPoz, TSAlt",
+                    "s---mm",
+                    "F-----",
+                    "QBBBff",
                     AP_HAL::micros64(),
                     uint8_t(copter.terrain_tracking_enabled),
                     uint8_t(copter.cc_well_detected_flag),
-                    uint8_t(copter.is_init_rel_alt),
                     copter.poz_branch_num,
                     copter.pos_offset_z_cm_past * 0.01f,
                     copter.salt_target * 0.01f
+                    );
+
+                AP::logger().Write( "ORM", "TimeUS, InitRel, OrcMode, UpdAnc, VisAnc, AltCorr, CFAlt",
+                    "s----mm",
+                    "F------",
+                    "QBBbbff",
+                    AP_HAL::micros64(),
+                    uint8_t(copter.is_init_rel_alt),
+                    copter.orchard_mode_enable,
+                    copter.last_updated_anchor_id,
+                    copter.last_visited_anchor_id,
+                    copter.orchard_alt_correction_target_cm,
+                    copter.orchard_cf_alt_cm
                     );
             }
     }

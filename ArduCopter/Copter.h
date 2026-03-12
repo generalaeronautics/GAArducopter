@@ -693,6 +693,9 @@ private:
     float    orchard_alt_correction_target_cm;
     uint32_t orchard_last_anchor_store_ms;
 
+    int8_t last_visited_anchor_id = -1;
+    int8_t last_updated_anchor_id = -1;
+ 
     float   orchard_alt_get_phys(int16_t rfnd_cm, uint32_t now_ms);
     void    orchard_alt_init(float ekf_alt_cm, float phys_alti_cm, uint32_t now_ms);
     void    orchard_cf_update(float ekf_alt_cm);

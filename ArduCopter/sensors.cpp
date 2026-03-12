@@ -669,9 +669,11 @@ void Copter::orchard_anchor_update(float phys_alti_cm, uint32_t now_ms)
             orchard_anchors[i].cf_cm   = orchard_cf_alt_cm;
 
             revisit_found = true;
+            last_visited_anchor_id = i;
             break;
         }
     }
+    last_visited_anchor_id = last_visited_anchor_id * (uint8_t)revisit_found;
 
     // ── Anchor store ──────────────────────────────────────────────────────
     // Do not store if: a revisit was just processed, or time guard has not elapsed.
@@ -742,6 +744,7 @@ void Copter::orchard_anchor_update(float phys_alti_cm, uint32_t now_ms)
     orchard_anchors[write_slot].alti_cm = phys_alti_cm;
     orchard_anchors[write_slot].cf_cm   = orchard_cf_alt_cm;
     orchard_last_anchor_store_ms        = now_ms;
+    last_updated_anchor_id = write_slot;
 }
 
 // ── orchard_correction_ramp() ────────────────────────────────────────────
