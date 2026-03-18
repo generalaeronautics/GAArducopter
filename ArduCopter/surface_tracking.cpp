@@ -170,8 +170,8 @@ void Copter::SurfaceTracking::log_surface_tracking()
                     copter.orchard_mode_enable,
                     copter.last_updated_anchor_id,
                     copter.last_visited_anchor_id,
-                    copter.orchard_alt_correction_target_cm,
-                    copter.orchard_cf_alt_cm
+                    copter.orchard_alt_correction_target_cm * 0.01f,
+                    copter.orchard_cf_alt_cm * 0.01f
                     );
             }
     }
