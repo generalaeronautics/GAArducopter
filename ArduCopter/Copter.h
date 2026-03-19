@@ -691,10 +691,15 @@ private:
     uint8_t  orchard_rolling_phase_idx;
     float    orchard_alt_correction_cm;
     float    orchard_alt_correction_target_cm;
+    float    orchard_baro_ground_ema_cm;   // 5-sample baro EMA updated while landed; read at takeoff
+    float    orchard_gps_init_cm;           // GPS MSL alt EMA (cm) captured while landed; GPS_init reference
+    float    orchard_drift_corrected_gps_cm;// GPS_init + CF_EMA: drift-corrected absolute GPS alt (cm MSL)
     uint32_t orchard_last_anchor_store_ms;
 
-    int8_t last_visited_anchor_id = -1;
-    int8_t last_updated_anchor_id = -1;
+    // 0xFF = sentinel meaning "no revisit/write this cycle".
+    // Must be uint8_t so 0xFF fits (int8_t max is 127).
+    uint8_t last_visited_anchor_id = 0xFF;
+    uint8_t last_updated_anchor_id = 0xFF;
  
     float   orchard_alt_get_phys(int16_t rfnd_cm, uint32_t now_ms);
     void    orchard_alt_init(float ekf_alt_cm, float phys_alti_cm, uint32_t now_ms);

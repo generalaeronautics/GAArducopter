@@ -405,6 +405,24 @@ void GCS::update_orchard_values(bool use_orm, int16_t relative_alt)
     }
 }
 
+// Store drift-corrected GPS MSL altitude (cm) for use in send_global_position_int().
+// Converts cm → mm (MAVLink GLOBAL_POSITION_INT alt field is in mm).
+// Called each flying cycle when orchard/well mode is active so GCS_MAVLINK
+// always has a fresh value before the next scheduled message send.
+void GCS::update_orchard_gps_alt(float gps_alt_cm)
+{
+    for (uint8_t i=0; i<num_gcs(); i++) {
+        GCS_MAVLINK &c = *chan(i);
+        if (c.is_private()) {
+            continue;
+        }
+        if (!c.is_active()) {
+            continue;
+        }
+        c.orm_gps_alt_mm = static_cast<int32_t>(gps_alt_cm * 10.0f);  // cm to mm
+    }
+}
+
 // send GA_PARAM message to App(GCS)
 void GCS::notify_app_that(const char* instruct_id, const char* instruct_val)
 {

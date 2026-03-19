@@ -5109,12 +5109,19 @@ void GCS_MAVLINK::send_global_position_int()
 
     int32_t rel_alt = use_orm_relative_alt ? orm_relative_alt : global_position_int_relative_alt();
 
+    // When orchard/well mode is active, replace the MSL altitude field with the
+    // CF-based drift-corrected GPS altitude (GPS_init + CF_delta, in mm MSL).
+    // orm_gps_alt_mm is set each flying cycle by GCS::update_orchard_gps_alt().
+    // Fall back to the standard EKF-based MSL altitude when mode is off or the
+    // value has not yet been initialised (orm_gps_alt_mm == 0).
+    const int32_t msl_alt = (use_orm_relative_alt && (orm_gps_alt_mm != 0)) ? orm_gps_alt_mm : global_position_int_alt();
+
     mavlink_msg_global_position_int_send(
         chan,
         AP_HAL::millis(),
         global_position_current_loc.lat, // in 1E7 degrees
         global_position_current_loc.lng, // in 1E7 degrees
-        global_position_int_alt(),       // millimeters above ground/sea level
+        msl_alt,                         // mm MSL: CF-corrected when orchard/well active
         rel_alt,                         // millimeters above home
         vel.x * 100,                     // X speed cm/s (+ve North)
         vel.y * 100,                     // Y speed cm/s (+ve East)

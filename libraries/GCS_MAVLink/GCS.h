@@ -1,4 +1,3 @@
-
 /// @file	GCS.h
 /// @brief	Interface definition for the various Ground Control System
 // protocols.
@@ -547,8 +546,10 @@ protected:
     virtual void send_global_position_int();
 
     // orchard-mode parameters
-    int32_t orm_relative_alt = 0.0f;
+    int32_t orm_relative_alt = 0;
     bool use_orm_relative_alt = false;
+
+    int32_t orm_gps_alt_mm = 0;   // CF-based drift-corrected GPS MSL alt (mm); 0 = not yet set
 
     // message sending functions:
     bool try_send_mission_message(enum ap_message id);
@@ -1023,6 +1024,7 @@ public:
     void notify_that(const char* instruct_id, const char* instruct_val); // broadcast message
 
     void update_orchard_values(bool use_orm, int16_t relative_alt);
+    void update_orchard_gps_alt(float gps_alt_cm);  // sets orm_gps_alt_mm on all active GCS_MAVLINK channels
 
     void send_error_code(const char *error_code, const char *fmt, ...) FMT_PRINTF(3, 4);
 

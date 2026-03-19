@@ -518,10 +518,14 @@ float Copter::orchard_alt_get_phys(int16_t rfnd_cm, uint32_t now_ms)
 void Copter::orchard_alt_init(float ekf_alt_cm, float phys_alti_cm, uint32_t now_ms)
 {
     // Capture altitude references at takeoff.
-    init_rel_alt            = ekf_alt_cm;       // retained for compatibility
-    orchard_baro_at_init_cm = baro_alt;         // cm — baro reference at takeoff
-    orchard_cf_alt_cm       = 0.0f;             // CF output starts at 0 (relative)
-    orchard_ekf_prev_cm     = ekf_alt_cm;       // seed EKF prev for first increment
+    init_rel_alt            = ekf_alt_cm;            // retained for compatibility
+    // Use the ground baro EMA (continuously updated while land_complete = true)
+    // rather than a single raw baro sample.  The EMA (alpha=0.8, tau=0.25s)
+    // has converged over the entire landed period, smoothing out arming noise
+    // and any momentary spike at the exact NOT_LANDED transition.
+    orchard_baro_at_init_cm = orchard_baro_ground_ema_cm;  // cm — noise-averaged ground baro
+    orchard_cf_alt_cm       = 0.0f;                  // CF output starts at 0 (relative)
+    orchard_ekf_prev_cm     = ekf_alt_cm;             // seed EKF prev for first increment
 
     // Seed altimeter prev state.
     // phys_alti_cm will be NAN on the init cycle because orchard_alti_prev_ms
@@ -673,7 +677,9 @@ void Copter::orchard_anchor_update(float phys_alti_cm, uint32_t now_ms)
             break;
         }
     }
-    last_visited_anchor_id = last_visited_anchor_id * (uint8_t)revisit_found;
+    // Use 0xFF as "no revisit this cycle" sentinel.
+    // Slot 0 is a valid anchor, so zeroing on no-revisit would be ambiguous.
+    last_visited_anchor_id = revisit_found ? last_visited_anchor_id : 0xFF;
 
     // ── Anchor store ──────────────────────────────────────────────────────
     // Do not store if: a revisit was just processed, or time guard has not elapsed.
@@ -812,7 +818,31 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
         // ── Orchard mode drift correction: reset all state ────────────────
         // inertial_altitude is in cm (inertial_nav.get_altitude() returns cm).
         // baro_alt is in cm (read_barometer: get_altitude() * 100).
-        orchard_baro_at_init_cm          = baro_alt;
+        //
+        // baro_at_init is NOT set here directly.  Instead, every landed cycle
+        // updates a running EMA of the barometer so that by takeoff it holds a
+        // clean, noise-averaged ground reference.  orchard_alt_init() reads
+        // orchard_baro_ground_ema_cm into orchard_baro_at_init_cm.
+        // alpha = 0.8 → tau = dt/(1-α) = 0.05/0.2 = 0.25 s;
+        // after 1 s on the ground (~20 cycles at 20 Hz) the EMA is ≥98 %
+        // converged. The member is zero-initialised at construction; the drone
+        // always sits landed for several seconds before arming so convergence
+        // is complete well before the first orchard_alt_init() call.
+        {
+            constexpr float ORCHARD_BARO_EMA_ALPHA = 0.8f;
+            orchard_baro_ground_ema_cm = ORCHARD_BARO_EMA_ALPHA * orchard_baro_ground_ema_cm + (1.0f - ORCHARD_BARO_EMA_ALPHA) * baro_alt;
+        }
+        // GPS MSL altitude EMA — updated every landed cycle when 3D fix available.
+        // orchard_gps_init_cm is the GPS_init reference for drift-corrected altitude:
+        //   GPS_init + CF_delta  →  sent to GCS/CC during flight.
+        // AP::gps().location().alt is in cm MSL (ArduPilot AP_GPS convention).
+        // If GPS fix is absent the EMA holds its last valid value unchanged.
+        if (AP::gps().status() >= AP_GPS::GPS_OK_FIX_3D) {
+            constexpr float ORCHARD_GPS_EMA_ALPHA = 0.8f;
+            const float gps_alt_cm = static_cast<float>(AP::gps().location().alt);  // cm MSL
+            orchard_gps_init_cm = ORCHARD_GPS_EMA_ALPHA * orchard_gps_init_cm + (1.0f - ORCHARD_GPS_EMA_ALPHA) * gps_alt_cm;
+        }
+        orchard_drift_corrected_gps_cm   = 0.0f;  // cleared on landing; valid only in flight
         orchard_cf_alt_cm                = 0.0f;
         orchard_ekf_prev_cm              = inertial_altitude;  // cm, NO *100
         orchard_alti_prev_cm             = 0.0f;
@@ -828,12 +858,19 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
         orchard_rolling_phase_idx        = 0;
         orchard_last_anchor_store_ms     = 0;
 
-    } else if (!terrain_tracking_enabled) {
-        // ── Orchard mode: constant-altitude flight, terrain ignored ───────
+    } else {
+        // ── CF computation runs every flying cycle, regardless of orchard mode ─
         //
-        // Both orchard_mode_enable=1 and orchard_mode_enable=2 enter here.
-        // terrain_tracking_enabled = false when orchard_mode_enable > 0
-        // (set in the land_complete block above).
+        // When orchard mode is disabled (terrain_tracking_enabled = true) the CF
+        // still maintains orchard_cf_alt_cm as a drift-corrected altitude delta.
+        // The caller can add this delta to the GPS altitude captured at takeoff
+        // (orchard_ekf_prev_cm / init_rel_alt) to obtain a drift-corrected GPS
+        // altitude at any point in time, without overriding rangefinder_alt_cm.
+        //
+        // When orchard mode is active (terrain_tracking_enabled = false):
+        //   rangefinder_alt_cm = orchard_alt_output()
+        //   gcs().update_orchard_values(true, rangefinder_alt_cm)
+        // are called so the output is used for altitude hold as before.
         //
         // inertial_altitude is cm — inertial_nav.get_altitude() returns cm.
         // All internal variables are in cm.
@@ -844,13 +881,18 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
         // Validate physical altimeter and compute terrain-change rate.
         // Must be called every cycle to keep prev state current.
         // Returns NAN if sensor unhealthy, out of range, or rate too high.
+        // NOTE: rangefinder_alt_cm is read here before the well snubber can
+        // modify it, so phys_alti_cm always reflects the raw sensor value.
         const float phys_alti_cm = orchard_alt_get_phys(rangefinder_alt_cm, now_ms);
 
         if (!is_init_rel_alt) {
             // First cycle after takeoff: capture all references.
             // Sets is_init_rel_alt = true so this runs exactly once per flight.
             orchard_alt_init(ekf_alt_cm, phys_alti_cm, now_ms);
-            rangefinder_alt_cm = 0;
+            // Zero rangefinder output only when orchard mode is controlling it.
+            if (!terrain_tracking_enabled) {
+                rangefinder_alt_cm = 0;
+            }
 
         } else {
             // All correction layers are gated on altimeter height.
@@ -890,135 +932,152 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
                 orchard_cf_alt_cm      += d_ekf_cm;   // pure EKF integration, no baro pull
             }
 
-            // Output: CF + correction (correction=0 in mode 2).
-            rangefinder_alt_cm = orchard_alt_output();
-        }
-
-        gcs().update_orchard_values(!terrain_tracking_enabled, rangefinder_alt_cm);
-
-    } else {
-        Vector3f curr_pos = inertial_position;
-        prev_alt = curr_alt;
-        curr_alt = inertial_altitude;
-
-        salt_mod_past = salt_mod;
-        salt_mod = rangefinder_alt_cm;
-
-        prev_well_detected = well_detected;
-
-        poz_branch_num = 0;
-        const float poz = copter.pos_control->get_pos_offset_z_cm();
-        const bool poz_is_zero = (is_zero(poz) || (abs(poz) <= 10.0f));
-        if (!well_detected && !poz_is_zero && !surface_tracking.get_reset_target()) {
-            pos_offset_z_cm_past = poz;
-            poz_branch_num = 1;
-        } else if (!well_detected && poz_is_zero) {
-            float origin_terr_offset;
-            if (wp_nav->get_terrain_offset(origin_terr_offset, true) && !is_zero(origin_terr_offset)) {
-                pos_offset_z_cm_past = origin_terr_offset;
-                poz_branch_num = 2;
+            // Output CF result to rangefinder only when orchard mode is active.
+            if (!terrain_tracking_enabled) {
+                rangefinder_alt_cm = orchard_alt_output();
             }
         }
-        if (well_detected && !poz_is_zero && !surface_tracking.get_reset_target()) {
-            pos_offset_z_cm_past = poz;
-            poz_branch_num = 3;
-        } else if (well_detected && (poz_is_zero || surface_tracking.get_reset_target())) {
-            // pos_offset_z_cm_past is retained
-            poz_branch_num = 4;
-        }
 
-        add_alt_offset = 0;
-        float del_dist = (curr_pos - ws_ref.pos).xy().length();
-        if (del_dist >= DIST_LIM) {
-            terr_change = (rangefinder_alt_cm - ws_ref.rfnd_alt) - (curr_alt - ws_ref.alt);
-            terr_change_per_m = terr_change/(del_dist/100);
-            float prev_actual_terr = actual_terr;
-            actual_terr = actual_terr - terr_change;
-            enable_well_detect = true;
+        // Drift-corrected absolute GPS altitude — computed every flying cycle.
+        // GPS_init (cm MSL, EMA-averaged while landed) + CF delta (altitude change
+        // since takeoff) = GPS-scale absolute altitude that resists EKF/GPS drift.
+        // Stored in orchard_drift_corrected_gps_cm for logging and GCS transmission.
+        orchard_drift_corrected_gps_cm = orchard_gps_init_cm + orchard_cf_alt_cm;
 
-            if (!well_detected && (terr_change <= -ws_obj_threshold)) {
-                if (!l_step_detected) {
-                    l_step_detected = true;
-                    l_step_pos = ws_ref.pos;
-                    l_step_terr = prev_actual_terr;
-                    // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Object detected");
-                } else {
-                    // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Object detected again");
-                }
-            } else if (l_step_detected) {
-                del_dist_since_l_step = (curr_pos - l_step_pos).xy().length();
-                if (del_dist_since_l_step >= ws_obj_hexit_threshold) {
-                    l_step_detected = false;
-                    // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Object exited (h)");
-                }
-                if (abs(actual_terr - l_step_terr) <= ws_obj_vexit_threshold) {
-                    l_step_detected = false;
-                    // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Object exited (v)");
-                }
-                if (!l_step_detected) {
-                    well_snubber_update_ref(inertial_position, inertial_altitude, rangefinder_alt_cm);
-                    enable_well_detect = false;
-                }
-            }
-
-            if (enable_well_detect) {
-                if (terr_change_per_m > ws_pit_slope_threshold) {
-                    if (!well_detected) {
-                        if (l_step_detected && actual_terr >= (l_step_terr + ws_obj_vexit_threshold)) {
-                            // do nothing
-                        } else {
-                            well_detected = true;
-                            well_pos = ws_ref.pos;
-                            well_terr = prev_actual_terr;
-                            if (l_step_detected) {
-                                well_terr = l_step_terr;
-                                l_step_detected = false;
-                            }
-                            // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well detected");
-                            // gcs().notify_cc_that((char*)"WELL_FUNCTION", (char*)"DETECTED");
-                        }
-                    } else {
-                        // well_salt = ws_ref.rfnd_alt;
-                        // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well detected again");
-                    }
-                } else if (well_detected) {
-                    del_dist_since_well = (curr_pos - well_pos).xy().length();
-                    if (del_dist_since_well >= ws_pit_hexit_threshold) {
-                        well_detected = false;
-                        // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well exited (h)");
-                        // gcs().notify_cc_that((char*)"WELL_FUNCTION", (char*)"EXITED");
-                    }
-                    float act_terr_diff = actual_terr - well_terr;
-                    if ((abs(act_terr_diff) <= ws_pit_vexit_threshold) || (act_terr_diff >= ws_pit_vexit_threshold)) {
-                        well_detected = false;
-                        // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well exited (v)");
-                        // gcs().notify_cc_that((char*)"WELL_FUNCTION", (char*)"EXITED");
-                    }
-                }
-                well_snubber_update_ref(inertial_position, inertial_altitude, rangefinder_alt_cm);
-            }
-
-            if (!l_step_detected) {
-                del_dist_since_l_step = 0;
-            }
-            if (!well_detected) {
-                del_dist_since_well = 0;
-            }
-        } else if (((salt_mod - salt_mod_past) - (curr_alt - prev_alt)) >= ws_hvr_terr_vchnge_threshold) {
-            add_alt_offset = curr_alt - prev_alt;
-            salt_mod = salt_mod_past;
-            curr_alt = prev_alt;
-        }
-
-        actual_salt = rangefinder_alt_cm;
-        if (well_detected) {
-            salt_target = (copter.pos_control->get_pos_target_z_cm() - pos_offset_z_cm_past);
-            rangefinder_alt_cm = salt_target;
+        if (!terrain_tracking_enabled) {
+            // GCS orchard telemetry: rangefinder alt + drift-corrected GPS alt, and
+            // sends drift-corrected GPS alt to GCS_MAVLINK so that
+            // send_global_position_int() can replace the MSL alt field
+            // with the CF-based GPS altitude when orchard/well mode is active.
+            gcs().update_orchard_values(true, rangefinder_alt_cm);
+            gcs().update_orchard_gps_alt(orchard_drift_corrected_gps_cm);
         } else {
-            rangefinder_alt_cm = salt_mod + add_alt_offset;
-        }
+            // ── Well snubber: runs only in terrain tracking mode ──────────────
+            // When orchard mode is active the well snubber is bypassed; the CF
+            // output above already owns rangefinder_alt_cm in that case.
+            Vector3f curr_pos = inertial_position;
+            prev_alt = curr_alt;
+            curr_alt = inertial_altitude;
 
-        prev_mode_num = mode_number;
+            salt_mod_past = salt_mod;
+            salt_mod = rangefinder_alt_cm;
+
+            prev_well_detected = well_detected;
+
+            poz_branch_num = 0;
+            const float poz = copter.pos_control->get_pos_offset_z_cm();
+            const bool poz_is_zero = (is_zero(poz) || (abs(poz) <= 10.0f));
+            if (!well_detected && !poz_is_zero && !surface_tracking.get_reset_target()) {
+                pos_offset_z_cm_past = poz;
+                poz_branch_num = 1;
+            } else if (!well_detected && poz_is_zero) {
+                float origin_terr_offset;
+                if (wp_nav->get_terrain_offset(origin_terr_offset, true) && !is_zero(origin_terr_offset)) {
+                    pos_offset_z_cm_past = origin_terr_offset;
+                    poz_branch_num = 2;
+                }
+            }
+            if (well_detected && !poz_is_zero && !surface_tracking.get_reset_target()) {
+                pos_offset_z_cm_past = poz;
+                poz_branch_num = 3;
+            } else if (well_detected && (poz_is_zero || surface_tracking.get_reset_target())) {
+                // pos_offset_z_cm_past is retained
+                poz_branch_num = 4;
+            }
+
+            add_alt_offset = 0;
+            float del_dist = (curr_pos - ws_ref.pos).xy().length();
+            if (del_dist >= DIST_LIM) {
+                terr_change = (rangefinder_alt_cm - ws_ref.rfnd_alt) - (curr_alt - ws_ref.alt);
+                terr_change_per_m = terr_change/(del_dist/100);
+                float prev_actual_terr = actual_terr;
+                actual_terr = actual_terr - terr_change;
+                enable_well_detect = true;
+
+                if (!well_detected && (terr_change <= -ws_obj_threshold)) {
+                    if (!l_step_detected) {
+                        l_step_detected = true;
+                        l_step_pos = ws_ref.pos;
+                        l_step_terr = prev_actual_terr;
+                        // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Object detected");
+                    } else {
+                        // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Object detected again");
+                    }
+                } else if (l_step_detected) {
+                    del_dist_since_l_step = (curr_pos - l_step_pos).xy().length();
+                    if (del_dist_since_l_step >= ws_obj_hexit_threshold) {
+                        l_step_detected = false;
+                        // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Object exited (h)");
+                    }
+                    if (abs(actual_terr - l_step_terr) <= ws_obj_vexit_threshold) {
+                        l_step_detected = false;
+                        // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Object exited (v)");
+                    }
+                    if (!l_step_detected) {
+                        well_snubber_update_ref(inertial_position, inertial_altitude, rangefinder_alt_cm);
+                        enable_well_detect = false;
+                    }
+                }
+
+                if (enable_well_detect) {
+                    if (terr_change_per_m > ws_pit_slope_threshold) {
+                        if (!well_detected) {
+                            if (l_step_detected && actual_terr >= (l_step_terr + ws_obj_vexit_threshold)) {
+                                // do nothing
+                            } else {
+                                well_detected = true;
+                                well_pos = ws_ref.pos;
+                                well_terr = prev_actual_terr;
+                                if (l_step_detected) {
+                                    well_terr = l_step_terr;
+                                    l_step_detected = false;
+                                }
+                                // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well detected");
+                                // gcs().notify_cc_that((char*)"WELL_FUNCTION", (char*)"DETECTED");
+                            }
+                        } else {
+                            // well_salt = ws_ref.rfnd_alt;
+                            // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well detected again");
+                        }
+                    } else if (well_detected) {
+                        del_dist_since_well = (curr_pos - well_pos).xy().length();
+                        if (del_dist_since_well >= ws_pit_hexit_threshold) {
+                            well_detected = false;
+                            // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well exited (h)");
+                            // gcs().notify_cc_that((char*)"WELL_FUNCTION", (char*)"EXITED");
+                        }
+                        float act_terr_diff = actual_terr - well_terr;
+                        if ((abs(act_terr_diff) <= ws_pit_vexit_threshold) || (act_terr_diff >= ws_pit_vexit_threshold)) {
+                            well_detected = false;
+                            // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Well exited (v)");
+                            // gcs().notify_cc_that((char*)"WELL_FUNCTION", (char*)"EXITED");
+                        }
+                    }
+                    well_snubber_update_ref(inertial_position, inertial_altitude, rangefinder_alt_cm);
+                }
+
+                if (!l_step_detected) {
+                    del_dist_since_l_step = 0;
+                }
+                if (!well_detected) {
+                    del_dist_since_well = 0;
+                }
+            } else if (((salt_mod - salt_mod_past) - (curr_alt - prev_alt)) >= ws_hvr_terr_vchnge_threshold) {
+                add_alt_offset = curr_alt - prev_alt;
+                salt_mod = salt_mod_past;
+                curr_alt = prev_alt;
+            }
+
+            actual_salt = rangefinder_alt_cm;
+            if (well_detected) {
+                salt_target = (copter.pos_control->get_pos_target_z_cm() - pos_offset_z_cm_past);
+                rangefinder_alt_cm = salt_target;
+            } else {
+                rangefinder_alt_cm = salt_mod + add_alt_offset;
+            }
+
+            prev_mode_num = mode_number;
+        }
     }
     cc_well_detected_flag = (uint8_t)(well_detected || !terrain_tracking_enabled);
     gcs().well_detected = cc_well_detected_flag;

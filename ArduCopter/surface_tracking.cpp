@@ -161,18 +161,22 @@ void Copter::SurfaceTracking::log_surface_tracking()
                     copter.salt_target * 0.01f
                     );
 
-                AP::logger().Write( "ORM", "TimeUS, InitRel, OrcMode, UpdAnc, VisAnc, AltCorr, CFAlt",
-                    "s----mm",
-                    "F------",
-                    "QBBbbff",
+                AP::logger().Write( "ORM", "TimeUS,OMode,Init,BInit,GInit,UpdAnc,VisAnc,Corr,Alt,GPSAlt",
+                    "s--mm--mmm",
+                    "F---------",
+                    "QBBffBBfff",
                     AP_HAL::micros64(),
-                    uint8_t(copter.is_init_rel_alt),
-                    copter.orchard_mode_enable,
-                    copter.last_updated_anchor_id,
-                    copter.last_visited_anchor_id,
-                    copter.orchard_alt_correction_target_cm * 0.01f,
-                    copter.orchard_cf_alt_cm * 0.01f
+                    copter.orchard_mode_enable,                           // B
+                    uint8_t(copter.is_init_rel_alt),                      // B  ← was in wrong position
+                    copter.orchard_baro_ground_ema_cm * 0.01f,            // f  BInit
+                    copter.orchard_gps_init_cm * 0.01f,                   // f  GInit
+                    copter.last_updated_anchor_id,                        // B  UpdAnc
+                    copter.last_visited_anchor_id,                        // B  VisAnc
+                    copter.orchard_alt_correction_target_cm * 0.01f,      // f  AltCorr
+                    copter.orchard_cf_alt_cm * 0.01f,                     // f  Alt
+                    copter.orchard_drift_corrected_gps_cm * 0.01f         // f  GPSAlt
                     );
+
             }
     }
 }
