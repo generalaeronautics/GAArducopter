@@ -665,7 +665,19 @@ MAV_RESULT GCS_MAVLINK_Copter::handle_command_int_do_reposition(const mavlink_co
     if (!mavlink_coordinate_frame_to_location_alt_frame((MAV_FRAME)packet.frame, frame)) {
         return MAV_RESULT_DENIED; // failed as the location is not valid
     }
-    request_location.set_alt_cm((int32_t)(packet.z * 100.0f), frame);
+    int32_t target_alt_cm = (int32_t)(packet.z * 100.0f);
+
+    // Orchard mode altitude injection
+    if (!copter.terrain_tracking_enabled && frame == Location::AltFrame::ABSOLUTE) {
+        int32_t diff = target_alt_cm - copter.orchard_drift_corrected_gps_cm;
+        Location current_loc;
+        if (copter.ahrs.get_location(current_loc)) {
+            current_loc.change_alt_frame(Location::AltFrame::ABSOLUTE);
+            target_alt_cm = current_loc.alt + diff;
+        }
+    }
+
+    request_location.set_alt_cm(target_alt_cm, frame);
 
     if (request_location.sanitize(copter.current_loc)) {
         // if the location wasn't already sane don't load it
@@ -1234,7 +1246,19 @@ void GCS_MAVLINK_Copter::handleMessage(const mavlink_message_t &msg)
                 copter.mode_guided.init(true);
                 break;
             }
-            loc = {packet.lat_int, packet.lon_int, int32_t(packet.alt*100), frame};
+            int32_t target_alt_cm = int32_t(packet.alt*100);
+
+            // Orchard mode altitude injection
+            if (!copter.terrain_tracking_enabled && frame == Location::AltFrame::ABSOLUTE) {
+                int32_t diff = target_alt_cm - copter.orchard_drift_corrected_gps_cm;
+                Location current_loc;
+                if (copter.ahrs.get_location(current_loc)) {
+                    current_loc.change_alt_frame(Location::AltFrame::ABSOLUTE);
+                    target_alt_cm = current_loc.alt + diff;
+                }
+            }
+
+            loc = {packet.lat_int, packet.lon_int, target_alt_cm, frame};
         }
 
         // prepare velocity
