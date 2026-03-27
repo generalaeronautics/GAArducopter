@@ -894,6 +894,13 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
                 rangefinder_alt_cm = 0;
             }
 
+            char orchard_gps_init_cm_str[12];
+            snprintf(orchard_gps_init_cm_str, sizeof(orchard_gps_init_cm_str), "%0.3f", (float)orchard_gps_init_cm/100.0f);
+            gcs().send_text(MAV_SEVERITY_INFO, "GPS_INIT_ORCHARD = %s", orchard_gps_init_cm_str);
+            for (uint8_t i = 0; i < 3; i++) {
+                gcs().instruct_cc_that("GPS_INIT_ORCHARD", orchard_gps_init_cm_str);
+            }
+
         } else {
             // All correction layers are gated on altimeter height.
             // ALTI_BARO_GATE_CM = 100cm (1.0m): below this threshold rotor
