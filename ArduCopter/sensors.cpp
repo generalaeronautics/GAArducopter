@@ -1086,7 +1086,13 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
             prev_mode_num = mode_number;
         }
     }
-    cc_well_detected_flag = (uint8_t)(well_detected || !terrain_tracking_enabled);
+    if (orchard_mode_enable > 0) {
+        cc_well_detected_flag = 2; // Orchard Mode (matches ORM log condition)
+    } else if (well_detected) {
+        cc_well_detected_flag = 1; // Normal Well Mode
+    } else {
+        cc_well_detected_flag = 0;
+    }
     gcs().well_detected = cc_well_detected_flag;
 }
 
