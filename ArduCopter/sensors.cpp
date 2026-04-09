@@ -228,6 +228,10 @@ void Copter::read_rangefinder(void)
                 rf_state.glitch_count = 0;
                 rf_state.alt_cm_glitch_protected = rf_state.alt_cm;
             }
+        } else {
+            // FIX: Ensure flag drops when snubber/orchard mode is bypassed!
+            cc_well_detected_flag = 0;
+            gcs().well_detected = 0;
         }
 
         if (abs(rf_state.glitch_count) != 0) {
