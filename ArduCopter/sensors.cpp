@@ -219,19 +219,22 @@ void Copter::read_rangefinder(void)
 
         // Well solution works in all modes if well_snubber_enable=1, and works only in AUTO mode if well_snubber_enable=2
         process_well_snubber = (well_snubber_enable == 1) || ((well_snubber_enable == 2) && autonomous_mode) || (orchard_mode_enable > 0);
-        if (process_rfnd_down && process_well_snubber) {
-            well_snubber(inertial_nav.get_position(), inertial_nav.get_altitude(), rf_state.alt_cm, mode_num); // rf_state.alt_cm is modified by this function
-            if (do_rfnd_glitch_rejection_tkoff) {
-                rf_state.alt_cm = rf_tmp_state.alt_cm;
+        
+        if (process_rfnd_down) {
+            if (process_well_snubber) {
+                well_snubber(inertial_nav.get_position(), inertial_nav.get_altitude(), rf_state.alt_cm, mode_num); // rf_state.alt_cm is modified by this function
+                if (do_rfnd_glitch_rejection_tkoff) {
+                    rf_state.alt_cm = rf_tmp_state.alt_cm;
+                } else {
+                    // rf_state.alt_cm is updated by well_snubber()
+                    rf_state.glitch_count = 0;
+                    rf_state.alt_cm_glitch_protected = rf_state.alt_cm;
+                }
             } else {
-                // rf_state.alt_cm is updated by well_snubber()
-                rf_state.glitch_count = 0;
-                rf_state.alt_cm_glitch_protected = rf_state.alt_cm;
+                // FIX: Ensure flag drops when snubber/orchard mode is bypassed!
+                cc_well_detected_flag = 0;
+                gcs().well_detected = 0;
             }
-        } else {
-            // FIX: Ensure flag drops when snubber/orchard mode is bypassed!
-            cc_well_detected_flag = 0;
-            gcs().well_detected = 0;
         }
 
         if (abs(rf_state.glitch_count) != 0) {
