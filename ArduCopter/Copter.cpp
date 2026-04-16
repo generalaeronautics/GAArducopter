@@ -581,6 +581,22 @@ void Copter::three_hz_loop()
     // check if we've lost proper GPS data & Pilot has still not switched to AltHold
     failsafe_gps_check();
 
+    // check if radio failsafe active in Auto mode needs escalation to RTL
+    if (failsafe.radio &&
+        failsafe.radio_start_ms != 0 &&
+        motors->armed() &&
+        !ap.land_complete &&
+        flightmode->mode_number() == Mode::Number::AUTO) {
+        const uint32_t auto_timeout_ms = uint32_t(constrain_float(g2.fs_thr_auto_timeout * 1000.0f, 0.0f, UINT32_MAX));
+        if (auto_timeout_ms > 0 && (millis() - failsafe.radio_start_ms) >= auto_timeout_ms) {
+            failsafe.radio_start_ms = 0; // one-shot: prevent repeated triggering
+            gcs().send_text(MAV_SEVERITY_CRITICAL, "Radio Failsafe %.0fs Auto - RTL", g2.fs_thr_auto_timeout.get());
+            gcs().send_error_code("0x1533", "Radio Failsafe Auto - Triggering RTL");
+            AP::logger().Write_Error(LogErrorSubsystem::FAILSAFE_RADIO, LogErrorCode::FAILSAFE_OCCURRED);
+            do_failsafe_action(Failsafe_Action_RTL, ModeReason::RADIO_FAILSAFE);
+        }
+    }
+
     // check if we've lost terrain data
     failsafe_terrain_check();
 

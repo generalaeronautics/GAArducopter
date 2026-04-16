@@ -11,34 +11,59 @@ bool Copter::failsafe_option(FailsafeOption opt) const
     return (g2.fs_options & (uint32_t)opt);
 }
 
+// failsafe_radio_on_event - actions to take when RC/throttle signal is lost
+// Mode-aware action determination:
+//   Guided  → RTL (at existing radio timeout)
+//   Auto    → no immediate action; 10s escalation to RTL via FS_THR_AUTO_TMOUT
+//   Manual  → RTL (at existing radio timeout)
+//   Emergency (GPS pos/heading bad) → Land
+//   Emergency (baro fallback only, pos OK) → RTL
 void Copter::failsafe_radio_on_event()
 {
     AP::logger().Write_Error(LogErrorSubsystem::FAILSAFE_RADIO, LogErrorCode::FAILSAFE_OCCURRED);
+    failsafe.radio_start_ms = millis(); // record when failsafe started for Auto mode escalation
 
-    // set desired action based on FS_THR_ENABLE parameter
+    // --- GPS emergency handling (highest priority after disarm/landing checks) ---
+    // Check if GPS has actual position/velocity/yaw issues (not just altitude fallback)
+    const bool gps_unreliable = (failsafe.gps || failsafe.gps_minor);
+    const bool baro_fallback_only = copter.gps.gps_fallback_failsafe_triggered() && !gps_unreliable;
+
+    // --- Determine action based on GPS state and flight mode ---
     Failsafe_Action desired_action;
-    switch (g.failsafe_throttle) {
-        case FS_THR_DISABLED:
-            desired_action = Failsafe_Action_None;
-            break;
-        case FS_THR_ENABLED_ALWAYS_RTL:
-        case FS_THR_ENABLED_CONTINUE_MISSION:
-            desired_action = Failsafe_Action_RTL;
-            break;
-        case FS_THR_ENABLED_ALWAYS_SMARTRTL_OR_RTL:
-            desired_action = Failsafe_Action_SmartRTL;
-            break;
-        case FS_THR_ENABLED_ALWAYS_SMARTRTL_OR_LAND:
-            desired_action = Failsafe_Action_SmartRTL_Land;
-            break;
-        case FS_THR_ENABLED_ALWAYS_LAND:
-            desired_action = Failsafe_Action_Land;
-            break;
-        default:
-            desired_action = Failsafe_Action_Land;
+    const Mode::Number cur_mode = flightmode->mode_number();
+    const bool in_auto = (cur_mode == Mode::Number::AUTO);
+
+    if (gps_unreliable) {
+        // GPS has position/velocity/yaw issues → Land (unsafe to navigate)
+        desired_action = Failsafe_Action_Land;
+    } else if (in_auto) {
+        // Auto mode: no immediate action; 10s escalation handled in three_hz_loop
+        desired_action = Failsafe_Action_None;
+    } else {
+        // All other modes (Guided, Manual, Loiter, etc.): use FS_THR_ENABLE parameter
+        switch (g.failsafe_throttle) {
+            case FS_THR_DISABLED:
+                desired_action = Failsafe_Action_None;
+                break;
+            case FS_THR_ENABLED_ALWAYS_RTL:
+            case FS_THR_ENABLED_CONTINUE_MISSION:
+                desired_action = Failsafe_Action_RTL;
+                break;
+            case FS_THR_ENABLED_ALWAYS_SMARTRTL_OR_RTL:
+                desired_action = Failsafe_Action_SmartRTL;
+                break;
+            case FS_THR_ENABLED_ALWAYS_SMARTRTL_OR_LAND:
+                desired_action = Failsafe_Action_SmartRTL_Land;
+                break;
+            case FS_THR_ENABLED_ALWAYS_LAND:
+                desired_action = Failsafe_Action_Land;
+                break;
+            default:
+                desired_action = Failsafe_Action_Land;
+        }
     }
 
-    // Conditions to deviate from FS_THR_ENABLE selection and send specific GCS warning
+    // --- Priority overrides (disarm, battery, landing) ---
     if (should_disarm_on_failsafe()) {
         // should immediately disarm when we're on the ground
         gcs().send_text(MAV_SEVERITY_WARNING, "Radio Failsafe - Disarming");
@@ -58,26 +83,33 @@ void Copter::failsafe_radio_on_event()
         gcs().send_error_code("0x150B", "Radio Failsafe - Continuing Landing");
         desired_action = Failsafe_Action_Land;
 
-    } else if (flightmode->mode_number() == Mode::Number::AUTO && failsafe_option(FailsafeOption::RC_CONTINUE_IF_AUTO)) {
-        // Allow mission to continue when FS_OPTIONS is set to continue mission
-        gcs().send_text(MAV_SEVERITY_WARNING, "Radio Failsafe - Continuing Auto Mode");
-        gcs().send_error_code("0x150C", "Radio Failsafe - Continuing Auto Mode");       
-        desired_action = Failsafe_Action_None;
+    } else if (in_auto && !gps_unreliable) {
+        // Auto mode with good GPS: start escalation timer, no immediate mode change
+        gcs().send_text(MAV_SEVERITY_WARNING, "Radio Failsafe - Auto %.0fs timer", g2.fs_thr_auto_timeout.get());
+        gcs().send_error_code("0x1530", "Radio Failsafe - Auto timer started");
 
-    } else if ((flightmode->in_guided_mode()) &&
-      (failsafe_option(FailsafeOption::RC_CONTINUE_IF_GUIDED)) && (g.failsafe_gcs != FS_GCS_DISABLED)) {
-        // Allow guided mode to continue when FS_OPTIONS is set to continue in guided mode.  Only if the GCS failsafe is enabled.
-        gcs().send_text(MAV_SEVERITY_WARNING, "Radio Failsafe - Continuing Guided Mode");
-        gcs().send_error_code("0x150D", "Radio Failsafe - Continuing Guided Mode");
-        desired_action = Failsafe_Action_None;
+    } else if (gps_unreliable) {
+        // GPS unreliable: landing for safety
+        gcs().send_text(MAV_SEVERITY_CRITICAL, "Radio Failsafe - Landing (GPS unreliable)");
+        gcs().send_error_code("0x1531", "Radio Failsafe - Landing (GPS unreliable)");
 
     } else {
+        // Log the action
         gcs().send_text(MAV_SEVERITY_WARNING, "Radio Failsafe");
         gcs().send_error_code("0x150E", "Radio Failsafe");
     }
 
-    // Call the failsafe action handler
-    do_failsafe_action(desired_action, ModeReason::RADIO_FAILSAFE);
+    // Execute action — special handling for baro fallback
+    // Baro fallback has good position/heading, so RTL is safe.
+    // do_failsafe_action() normally blocks RTL during baro fallback,
+    // so we bypass it when baro fallback is the only GPS issue.
+    if (baro_fallback_only && desired_action != Failsafe_Action_None && desired_action != Failsafe_Action_Land) {
+        gcs().send_text(MAV_SEVERITY_WARNING, "Radio Failsafe - RTL (baro fallback, GPS pos OK)");
+        gcs().send_error_code("0x1532", "Radio Failsafe - RTL in baro fallback");
+        set_mode_RTL_or_land_with_pause(ModeReason::RADIO_FAILSAFE);
+    } else {
+        do_failsafe_action(desired_action, ModeReason::RADIO_FAILSAFE);
+    }
 }
 
 // failsafe_off_event - respond to radio contact being regained
@@ -85,6 +117,7 @@ void Copter::failsafe_radio_off_event()
 {
     // no need to do anything except log the error as resolved
     // user can now override roll, pitch, yaw and throttle and even use flight mode switch to restore previous flight mode
+    failsafe.radio_start_ms = 0; // clear escalation timer
     AP::logger().Write_Error(LogErrorSubsystem::FAILSAFE_RADIO, LogErrorCode::FAILSAFE_RESOLVED);
     gcs().send_text(MAV_SEVERITY_WARNING, "Radio Failsafe Cleared");
     gcs().send_error_code("0x150F", "Radio Failsafe Cleared");

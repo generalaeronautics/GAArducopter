@@ -436,6 +436,7 @@ private:
         uint32_t terrain_first_failure_ms;  // the first time terrain data access failed - used to calculate the duration of the failure
         uint32_t terrain_last_failure_ms;   // the most recent time terrain data access failed
         uint32_t gcs_start_ms;             // time (ms) when GCS failsafe first became active; 0 when not in GCS failsafe
+        uint32_t radio_start_ms;           // time (ms) when Radio failsafe first became active; 0 when not in Radio failsafe
 
         int8_t radio_counter;            // number of iterations with throttle below throttle_fs_value
 
