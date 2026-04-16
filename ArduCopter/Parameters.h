@@ -635,6 +635,9 @@ public:
 #endif
 
     AP_Float fs_gcs_timeout;
+    AP_Float fs_gcs_guided_timeout;   // GCS failsafe timeout for Guided mode (seconds)
+    AP_Float fs_gcs_auto_timeout;     // GCS failsafe timeout for Auto mode with NED cal (seconds)
+    AP_Float fs_gcs_manual_timeout;   // GCS failsafe timeout for Manual modes (seconds)
 
 #if MODE_RTL_ENABLED == ENABLED
     AP_Int32 rtl_options;

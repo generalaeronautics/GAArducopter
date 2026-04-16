@@ -120,6 +120,11 @@ void Copter::handle_battery_failsafe(const char *type_str, const int8_t action)
 }
 
 // failsafe_gcs_check - check for ground station failsafe
+// Implements mode-aware GCS failsafe with per-mode configurable timeouts:
+//   Guided  : FS_GCS_GUID_TMOUT (default 0.5 s) → RTL
+//   Auto    : FS_GCS_AUTO_TMOUT (default 10 s)  → RTL only when NED-cal Z ≠ 0; else continue mission
+//   Manual  : FS_GCS_TIMEOUT detects loss, then FS_GCS_MAN_TMOUT (default 60 s) escalation → RTL
+//   Other   : FS_GCS_TIMEOUT → action per FS_GCS_ENABLE
 void Copter::failsafe_gcs_check()
 {
     // Bypass GCS failsafe checks if disabled or GCS never connected
@@ -135,21 +140,64 @@ void Copter::failsafe_gcs_check()
     // calc time since last gcs update
     // note: this only looks at the heartbeat from the device id set by g.sysid_my_gcs
     const uint32_t last_gcs_update_ms = millis() - gcs_last_seen_ms;
-    const uint32_t gcs_timeout_ms = uint32_t(constrain_float(g2.fs_gcs_timeout * 1000.0f, 0.0f, UINT32_MAX));
 
-    // Determine which event to trigger
-    if (last_gcs_update_ms < gcs_timeout_ms && failsafe.gcs) {
+    // --- Determine effective timeout based on current flight mode ---
+    const Mode::Number cur_mode = flightmode->mode_number();
+    const bool in_guided = flightmode->in_guided_mode();
+    const bool in_auto   = (cur_mode == Mode::Number::AUTO);
+    const bool is_manual_mode = (cur_mode == Mode::Number::STABILIZE ||
+                                  cur_mode == Mode::Number::ALT_HOLD ||
+                                  cur_mode == Mode::Number::LOITER ||
+                                  cur_mode == Mode::Number::POSHOLD ||
+                                  cur_mode == Mode::Number::SPORT ||
+                                  cur_mode == Mode::Number::ACRO ||
+                                  cur_mode == Mode::Number::DRIFT);
+
+    // Default timeout from FS_GCS_TIMEOUT parameter
+    const uint32_t default_timeout_ms = uint32_t(constrain_float(g2.fs_gcs_timeout * 1000.0f, 0.0f, UINT32_MAX));
+
+    // Select per-mode timeout for initial GCS failsafe trigger
+    uint32_t effective_timeout_ms = default_timeout_ms;
+    if (in_guided) {
+        const uint32_t guided_timeout_ms = uint32_t(constrain_float(g2.fs_gcs_guided_timeout * 1000.0f, 0.0f, UINT32_MAX));
+        if (guided_timeout_ms > 0) {
+            effective_timeout_ms = guided_timeout_ms;
+        }
+    } else if (in_auto) {
+        const uint32_t auto_timeout_ms = uint32_t(constrain_float(g2.fs_gcs_auto_timeout * 1000.0f, 0.0f, UINT32_MAX));
+        if (auto_timeout_ms > 0) {
+            effective_timeout_ms = auto_timeout_ms;
+        }
+    }
+    // Manual modes: use the default FS_GCS_TIMEOUT for initial detection,
+    // then escalate to RTL after FS_GCS_MAN_TMOUT seconds (handled below when already in failsafe)
+
+    // --- Determine which event to trigger ---
+    if (last_gcs_update_ms < effective_timeout_ms && failsafe.gcs) {
         // Recovery from a GCS failsafe
         set_failsafe_gcs(false);
         failsafe_gcs_off_event();
 
-    } else if (last_gcs_update_ms < gcs_timeout_ms && !failsafe.gcs) {
+    } else if (last_gcs_update_ms < effective_timeout_ms && !failsafe.gcs) {
         // No problem, do nothing
 
-    } else if (last_gcs_update_ms > gcs_timeout_ms && failsafe.gcs) {
-        // Already in failsafe, do nothing
+    } else if (last_gcs_update_ms > effective_timeout_ms && failsafe.gcs) {
+        // Already in GCS failsafe — check for manual-mode escalation to RTL
+        if (failsafe.gcs_start_ms != 0 &&
+            motors->armed() &&
+            !ap.land_complete &&
+            is_manual_mode) {
+            const uint32_t man_timeout_ms = uint32_t(constrain_float(g2.fs_gcs_manual_timeout * 1000.0f, 0.0f, UINT32_MAX));
+            if (man_timeout_ms > 0 && (millis() - failsafe.gcs_start_ms) >= man_timeout_ms) {
+                failsafe.gcs_start_ms = 0; // one-shot: prevent repeated triggering
+                gcs().send_text(MAV_SEVERITY_CRITICAL, "GCS Failsafe %.0fs Manual - RTL", g2.fs_gcs_manual_timeout.get());
+                gcs().send_error_code("0x1523", "GCS Failsafe Manual - Triggering RTL");
+                AP::logger().Write_Error(LogErrorSubsystem::FAILSAFE_GCS, LogErrorCode::FAILSAFE_OCCURRED);
+                do_failsafe_action(Failsafe_Action_RTL, ModeReason::GCS_FAILSAFE);
+            }
+        }
 
-    } else if (last_gcs_update_ms > gcs_timeout_ms && !failsafe.gcs) {
+    } else if (last_gcs_update_ms > effective_timeout_ms && !failsafe.gcs) {
         // New GCS failsafe event, trigger events
         set_failsafe_gcs(true);
         failsafe_gcs_on_event();
@@ -157,35 +205,70 @@ void Copter::failsafe_gcs_check()
 }
 
 // failsafe_gcs_on_event - actions to take when GCS contact is lost
+// Mode-aware action determination:
+//   Guided  → immediate RTL (0.5s timeout already applied above)
+//   Auto    → RTL if NED cal Z ≠ 0; else continue mission (no action)
+//   Manual  → no immediate action; 60s escalation handled in failsafe_gcs_check()
+//   Other   → action per FS_GCS_ENABLE parameter
 void Copter::failsafe_gcs_on_event(void)
 {
     AP::logger().Write_Error(LogErrorSubsystem::FAILSAFE_GCS, LogErrorCode::FAILSAFE_OCCURRED);
     RC_Channels::clear_overrides();
+    failsafe.gcs_start_ms = millis(); // record when failsafe started for escalation timers
 
-    // convert the desired failsafe response to the Failsafe_Action enum
+    // --- Mode-aware action selection ---
     Failsafe_Action desired_action;
-    switch (g.failsafe_gcs) {
-        case FS_GCS_DISABLED:
+    const Mode::Number cur_mode = flightmode->mode_number();
+    const bool in_guided = flightmode->in_guided_mode();
+    const bool in_auto   = (cur_mode == Mode::Number::AUTO);
+    const bool is_manual_mode = (cur_mode == Mode::Number::STABILIZE ||
+                                  cur_mode == Mode::Number::ALT_HOLD ||
+                                  cur_mode == Mode::Number::LOITER ||
+                                  cur_mode == Mode::Number::POSHOLD ||
+                                  cur_mode == Mode::Number::SPORT ||
+                                  cur_mode == Mode::Number::ACRO ||
+                                  cur_mode == Mode::Number::DRIFT);
+
+    if (in_guided) {
+        // Guided: immediate RTL (0.5s timeout triggers this event rapidly)
+        desired_action = Failsafe_Action_RTL;
+    } else if (in_auto) {
+        // Auto mode: check NED calibration Z offset
+        if (gcs()._gps_offset_info.gps_offset_down != 0) {
+            // With Z-axis NED calibration: RTL
+            desired_action = Failsafe_Action_RTL;
+        } else {
+            // Without Z-axis NED calibration: continue mission, RTL at mission end
             desired_action = Failsafe_Action_None;
-            break;
-        case FS_GCS_ENABLED_ALWAYS_RTL:
-        case FS_GCS_ENABLED_CONTINUE_MISSION:
-            desired_action = Failsafe_Action_RTL;
-            break;
-        case FS_GCS_ENABLED_ALWAYS_SMARTRTL_OR_RTL:
-            desired_action = Failsafe_Action_SmartRTL;
-            break;
-        case FS_GCS_ENABLED_ALWAYS_SMARTRTL_OR_LAND:
-            desired_action = Failsafe_Action_SmartRTL_Land;
-            break;
-        case FS_GCS_ENABLED_ALWAYS_LAND:
-            desired_action = Failsafe_Action_Land;
-            break;
-        default: // if an invalid parameter value is set, the fallback is RTL
-            desired_action = Failsafe_Action_RTL;
+        }
+    } else if (is_manual_mode) {
+        // Manual modes: no immediate action; escalation to RTL after FS_GCS_MAN_TMOUT
+        desired_action = Failsafe_Action_None;
+    } else {
+        // All other modes (RTL, Land, etc.): use FS_GCS_ENABLE parameter for action
+        switch (g.failsafe_gcs) {
+            case FS_GCS_DISABLED:
+                desired_action = Failsafe_Action_None;
+                break;
+            case FS_GCS_ENABLED_ALWAYS_RTL:
+            case FS_GCS_ENABLED_CONTINUE_MISSION:
+                desired_action = Failsafe_Action_RTL;
+                break;
+            case FS_GCS_ENABLED_ALWAYS_SMARTRTL_OR_RTL:
+                desired_action = Failsafe_Action_SmartRTL;
+                break;
+            case FS_GCS_ENABLED_ALWAYS_SMARTRTL_OR_LAND:
+                desired_action = Failsafe_Action_SmartRTL_Land;
+                break;
+            case FS_GCS_ENABLED_ALWAYS_LAND:
+                desired_action = Failsafe_Action_Land;
+                break;
+            default:
+                desired_action = Failsafe_Action_RTL;
+        }
     }
 
-    // Conditions to deviate from FS_GCS_ENABLE parameter setting
+    // --- Priority overrides (disarm, battery, landing) ---
     if (!motors->armed()) {
         desired_action = Failsafe_Action_None;
         gcs().send_text(MAV_SEVERITY_WARNING, "GCS Failsafe");
@@ -210,20 +293,26 @@ void Copter::failsafe_gcs_on_event(void)
         gcs().send_error_code("0x1516", "GCS Failsafe - Continuing Landing");
         desired_action = Failsafe_Action_Land;
 
-    } else if (flightmode->mode_number() == Mode::Number::AUTO && failsafe_option(FailsafeOption::GCS_CONTINUE_IF_AUTO)) {
-        // Allow mission to continue when FS_OPTIONS is set to continue mission
-        gcs().send_text(MAV_SEVERITY_WARNING, "GCS Failsafe - Continuing Auto Mode");
-        gcs().send_error_code("0x1517", "GCS Failsafe - Continuing Auto Mode");
-        desired_action = Failsafe_Action_None;
-
-    } else if (failsafe_option(FailsafeOption::GCS_CONTINUE_IF_PILOT_CONTROL) && !flightmode->is_autopilot()) {
-        // should continue when in a pilot controlled mode because FS_OPTIONS is set to continue in pilot controlled modes
-        gcs().send_text(MAV_SEVERITY_WARNING, "GCS Failsafe - Continuing Pilot Control");
-        gcs().send_error_code("0x1518", "GCS Failsafe - Continuing Pilot Control");
-        desired_action = Failsafe_Action_None;
     } else {
-        gcs().send_text(MAV_SEVERITY_WARNING, "GCS Failsafe");
-        gcs().send_error_code("0x1519", "GCS Failsafe");
+        // Log the mode-specific action
+        if (in_guided) {
+            gcs().send_text(MAV_SEVERITY_WARNING, "GCS Failsafe - Guided RTL");
+            gcs().send_error_code("0x1524", "GCS Failsafe - Guided RTL");
+        } else if (in_auto) {
+            if (desired_action == Failsafe_Action_RTL) {
+                gcs().send_text(MAV_SEVERITY_WARNING, "GCS Failsafe - Auto RTL (NED cal)");
+                gcs().send_error_code("0x1525", "GCS Failsafe - Auto RTL (NED cal)");
+            } else {
+                gcs().send_text(MAV_SEVERITY_WARNING, "GCS Failsafe - Auto Continue (no NED cal)");
+                gcs().send_error_code("0x1526", "GCS Failsafe - Auto Continue (no NED cal)");
+            }
+        } else if (is_manual_mode) {
+            gcs().send_text(MAV_SEVERITY_WARNING, "GCS Failsafe - Manual %.0fs timer", g2.fs_gcs_manual_timeout.get());
+            gcs().send_error_code("0x1527", "GCS Failsafe - Manual timer started");
+        } else {
+            gcs().send_text(MAV_SEVERITY_WARNING, "GCS Failsafe");
+            gcs().send_error_code("0x1519", "GCS Failsafe");
+        }
     }
 
     // Call the failsafe action handler
@@ -233,6 +322,7 @@ void Copter::failsafe_gcs_on_event(void)
 // failsafe_gcs_off_event - actions to take when GCS contact is restored
 void Copter::failsafe_gcs_off_event(void)
 {
+    failsafe.gcs_start_ms = 0; // clear escalation timer
     gcs().send_text(MAV_SEVERITY_WARNING, "GCS Failsafe Cleared");
     gcs().send_error_code("0x151A", "GCS Failsafe Cleared");
     AP::logger().Write_Error(LogErrorSubsystem::FAILSAFE_GCS, LogErrorCode::FAILSAFE_RESOLVED);

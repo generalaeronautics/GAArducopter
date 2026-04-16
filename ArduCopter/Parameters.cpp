@@ -1445,6 +1445,33 @@ const AP_Param::GroupInfo ParametersG2::var_info2[] = {
     // @User: Advanced
     AP_GROUPINFO("ORCHARD_ENABLE", 35, ParametersG2, orchard_enable, 0),
 
+    // @Param: FS_GCS_GUID_TMOUT
+    // @DisplayName: GCS failsafe Guided mode timeout
+    // @Description: If GCS communication is lost for this many seconds while in Guided mode, RTL is triggered. Set to 0 to disable.
+    // @Units: s
+    // @Range: 0 120
+    // @Increment: 0.1
+    // @User: Standard
+    AP_GROUPINFO("FS_GCS_GUID_TMOUT", 36, ParametersG2, fs_gcs_guided_timeout, 0.5),
+
+    // @Param: FS_GCS_AUTO_TMOUT
+    // @DisplayName: GCS failsafe Auto mode timeout
+    // @Description: If GCS communication is lost for this many seconds while in Auto mode (with Z-axis NED calibration), RTL is triggered. Without NED calibration the mission continues to completion. Set to 0 to disable.
+    // @Units: s
+    // @Range: 0 120
+    // @Increment: 1
+    // @User: Standard
+    AP_GROUPINFO("FS_GCS_AUTO_TMOUT", 37, ParametersG2, fs_gcs_auto_timeout, 10),
+
+    // @Param: FS_GCS_MAN_TMOUT
+    // @DisplayName: GCS failsafe Manual mode timeout
+    // @Description: If GCS communication is lost for this many seconds while in a manual mode (Stabilize, AltHold, Loiter, PosHold, Sport, Acro, Drift), RTL is triggered. Set to 0 to disable.
+    // @Units: s
+    // @Range: 0 120
+    // @Increment: 1
+    // @User: Standard
+    AP_GROUPINFO("FS_GCS_MAN_TMOUT", 38, ParametersG2, fs_gcs_manual_timeout, 60),
+
     AP_GROUPEND
 };
 
