@@ -9,6 +9,92 @@ This document includes highlights of custom changes done over and above 4.1.1 fo
 ============================================================================================================
 
 
+GA Copter 4.1.1 v21
+------------------------------------------------------------------------------------------------------------
+Functionality:
+1. Implemented mode-aware GCS failsafe with per-mode configurable timeouts. On GCS heartbeat loss:
+	a. Guided mode: RTL is triggered after FS_GCS_GUID_TMO seconds (default 0.5s).
+	b. Auto mode: RTL is triggered after FS_GCS_AUTO_TMO seconds (default 10s), but only when NED 
+		calibration Z-offset is non-zero. If NED calibration is not applied, the mission continues 
+		to completion without RTL.
+	c. Manual modes (Stabilize, AltHold, Loiter, PosHold, Sport, Acro, Drift): No immediate action on 
+		GCS loss detection (at FS_GCS_TIMEOUT = 5s). After FS_GCS_MAN_TMO seconds (default 60s) of 
+		sustained GCS loss, RTL is triggered. Total time from heartbeat loss = 5s + 60s = 65s.
+	d. Other modes: Action per FS_GCS_ENABLE parameter.
+2. Implemented mode-aware Radio (RC/Throttle) failsafe. On RC signal loss:
+	a. Guided mode: RTL at existing radio timeout (~0.5s), per FS_THR_ENABLE parameter.
+	b. Manual modes: RTL at existing radio timeout (~0.5s), per FS_THR_ENABLE parameter.
+	c. Auto mode: No immediate action; mission continues. After FS_THR_AUTO_TMO seconds (default 10s), 
+		RTL is triggered. The 10s escalation is checked periodically in the 3Hz loop.
+	d. GPS emergency (position/velocity/yaw unreliable, i.e. failsafe.gps or failsafe.gps_minor active): 
+		Forced Land mode, regardless of flight mode. RTL is unsafe when GPS navigation data is unreliable.
+	e. Baro fallback only (GPS altitude bad but position/heading OK): RTL is allowed. The 
+		do_failsafe_action() gate that normally blocks RTL during baro fallback is bypassed, since 
+		position and heading are still valid for navigation.
+	f. If already landing when RC is lost and FS_OPTIONS bit 3 is set: Landing continues.
+3. Changed FS_GCS_ENABLE default from 0 (Disabled) to 1 (Always RTL), so that the mode-aware GCS failsafe 
+	logic is active by default.
+4. Changed FS_OPTIONS default from 16 to 24 (added CONTINUE_IF_LANDING bit). If the drone is already in a 
+	landing sequence when any failsafe fires, it continues landing instead of switching modes.
+
+Controls:
+1. Added Orchard Mode altitude drift correction. When terrain tracking is disabled (ORCHARD_ENABLE > 0), 
+	the rangefinder altitude is replaced with an EKF-Baro complementary filter output that is immune to 
+	terrain changes below the drone. This allows the drone to maintain a constant altitude above orchard 
+	tree canopy (or any terrain) without the altitude controller correcting for altimeter reading changes.
+	The system uses a multi-layer architecture:
+	a. Layer 1 — EKF-Baro Complementary Filter (modes 1 and 2): 
+		Blends EKF altitude increments (high-frequency dynamics) with barometer delta from takeoff 
+		(low-frequency anchor). Crossover frequency at ~0.016 Hz (tau=10s). Baro drifts ~4x less 
+		than EKF alone over 20-minute flights. Expected residual drift ≤ 2.4m over 20 min.
+	b. Layer 2 — GPS Revisit Drift Corrector (mode 1 only):
+		When the drone revisits a previously-stored GPS position, terrain height at that point is 
+		identical, so the altimeter difference equals the true altitude change while the CF difference 
+		includes accumulated drift. The measured drift is used to compute a correction. Uses a 32-slot 
+		anchor buffer: 12 protected (never overwritten) + 20 rolling (cyclic even/odd phase overwrite).
+		Expected residual drift ≤ 0.5m with revisit interval ≤ 90s.
+	c. Layer 3 — Rate-limited Correction Ramp (mode 1 only):
+		Applies Layer 2 correction via EMA (tau=5s) to prevent abrupt changes in the rangefinder output 
+		that would cause controller transients. 63% of correction applied after ~5s, 99% after ~23s.
+	d. Physical altimeter validation:
+		Readings are bounds-checked (50cm–5000cm) and terrain-rate-gated (200 cm/s max) to reject 
+		tree edges, rotor wash near ground, and sensor glitches. Rate is computed using actual elapsed 
+		time since the last valid reading, correctly handling re-acquisition after out-of-range periods.
+	e. Drift-corrected GPS altitude:
+		A drift-corrected absolute GPS altitude (GPS_init + CF_delta) is continuously computed and 
+		made available to GCS/CC for display. GPS_init is captured as an EMA average while landed.
+	"ORCHARD_ENABLE" : =0 disables orchard mode (terrain tracking remains active)
+					   =1 enables Layer 1 (CF) + Layer 2 (GPS revisit) + Layer 3 (correction ramp)
+					   =2 enables Layer 1 (CF) only
+					   Range is [0, 3]
+
+Parameters:
+1. Added:
+	FS_GCS_GUID_TMO  -> 0.5	GCS failsafe timeout for Guided mode (seconds). Set to 0 to disable.
+	FS_GCS_AUTO_TMO  -> 10		GCS failsafe timeout for Auto mode with NED calibration (seconds). 
+								Set to 0 to disable.
+	FS_GCS_MAN_TMO   -> 60		GCS failsafe escalation timeout for Manual modes (seconds). Timer starts 
+								after FS_GCS_TIMEOUT detection. Set to 0 to disable.
+	FS_THR_AUTO_TMO  -> 10		Radio failsafe Auto mode escalation to RTL (seconds). Mission continues 
+								during the delay. Set to 0 to disable (mission continues to completion).
+	ORCHARD_ENABLE   -> 0		Orchard mode altitude drift correction control. 
+								0=disabled, 1=CF+GPS revisit+ramp, 2=CF only.
+2. Modified:
+	Common: FS_GCS_ENABLE -> 1		(was 0; enables GCS failsafe by default)
+			FS_OPTIONS    -> 24		(was 16; added CONTINUE_IF_LANDING bit)
+
+Error Codes:
+	0x1520 - GCS Failsafe (Guided mode)
+	0x1521 - GCS Failsafe (Auto mode - RTL due to NED cal)
+	0x1522 - GCS Failsafe (Auto mode - Continue, no NED cal)
+	0x1523 - GCS Failsafe Manual - Triggering RTL (after 60s)
+	0x1524 - GCS Failsafe (Manual mode - timer started)
+	0x1530 - Radio Failsafe - Auto timer started
+	0x1531 - Radio Failsafe - Landing (GPS unreliable)
+	0x1532 - Radio Failsafe - RTL in baro fallback
+	0x1533 - Radio Failsafe Auto - Triggering RTL (after 10s)
+
+
 GA Copter 4.1.1 v18c
 ------------------------------------------------------------------------------------------------------------
 Functionality:
