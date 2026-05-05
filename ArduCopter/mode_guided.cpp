@@ -368,7 +368,9 @@ bool ModeGuided::set_destination(const Vector3f& destination, bool use_yaw, floa
         float origin_terr_offset;
         // Use raw rangefinder data (matches companion-computer/GCS view)
         // This ensures CC and AP use the same terrain reference (and not well-snubber corrected data at any point)
-        if (!wp_nav->get_terrain_offset(origin_terr_offset, true)) {
+        // unless orchard mode is active, in which case we must use the Orchard Altitude to prevent tree jumps.
+        const bool use_raw_terrain = (copter.orchard_mode_enable == 0);
+        if (!wp_nav->get_terrain_offset(origin_terr_offset, use_raw_terrain)) {
             // if we don't have terrain altitude then stop
             init(true);
             copter.Log_Write_GuidedTarget(SubMode::Failed, dest_loc, terrain_alt, Vector3f(), Vector3f());
@@ -483,7 +485,9 @@ bool ModeGuided::set_destination(const Location& dest_loc, bool use_yaw, float y
         float origin_terr_offset;
         // Use raw rangefinder data (matches companion-computer/GCS view)
         // This ensures CC and AP use the same terrain reference (and not well-snubber corrected data at any point)
-        if (!wp_nav->get_terrain_offset(origin_terr_offset, true)) {
+        // unless orchard mode is active, in which case we must use the Orchard Altitude to prevent tree jumps.
+        const bool use_raw_terrain = (copter.orchard_mode_enable == 0);
+        if (!wp_nav->get_terrain_offset(origin_terr_offset, use_raw_terrain)) {
             // if we don't have terrain altitude then stop
             init(true);
             gcs().send_text(MAV_SEVERITY_WARNING,"Failed: Missing Terrain Data");
@@ -741,7 +745,9 @@ void ModeGuided::pos_control_run()
     float terr_offset = 0.0f;
     // Use raw rangefinder data (matches companion-computer/GCS view)
     // This ensures consistent terrain reference throughout flight
-    if (guided_pos_terrain_alt && !wp_nav->get_terrain_offset(terr_offset, true)) {
+    // unless orchard mode is active, in which case we must use the Orchard Altitude to prevent tree jumps.
+    const bool use_raw_terrain = (copter.orchard_mode_enable == 0);
+    if (guided_pos_terrain_alt && !wp_nav->get_terrain_offset(terr_offset, use_raw_terrain)) {
         // failure to set destination can only be because of missing terrain data
         copter.failsafe_terrain_on_event();
         return;

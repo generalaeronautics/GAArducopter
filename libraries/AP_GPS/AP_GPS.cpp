@@ -528,6 +528,15 @@ const AP_Param::GroupInfo AP_GPS::var_info[] = {
     // @User: Advanced
     AP_GROUPINFO("_BFB_FIL_ALP", 49, AP_GPS, _baro_alpha, 0.4f),
 
+    // @Param: _BFB_PWR_TOUT
+    // @DisplayName: GPS power failure timeout
+    // @Description: Time in milliseconds with no GPS data before triggering a power-loss glitch and entering baro fallback. Lower values react faster but may cause false triggers on brief interruptions.
+    // @Units: ms
+    // @Range: 100 5000
+    // @Increment: 100
+    // @User: Advanced
+    AP_GROUPINFO("_BFB_PWR_TOUT", 50, AP_GPS, _baro_fallback_pwr_timeout, 1500),
+
     AP_GROUPEND
 };
 
@@ -1033,7 +1042,7 @@ void AP_GPS::update_instance(uint8_t instance)
         uint32_t no_data_ms = tnow - timing[instance].last_message_time_ms;
         
         // Detect power loss and upgrade glitch type
-        if ((no_data_ms > 500) && (no_data_ms < GPS_TIMEOUT_MS) && (drivers[instance] != nullptr) && is_fallback_enabled(instance)) {  // Only if takeoff detected
+        if ((no_data_ms > (uint32_t)_baro_fallback_pwr_timeout) && (no_data_ms < GPS_TIMEOUT_MS) && (drivers[instance] != nullptr) && is_fallback_enabled(instance)) {  // Only if takeoff detected
             
             // Upgrade to power loss glitch
             auto& fb = drivers[instance]->gps_baro_fallback;           
