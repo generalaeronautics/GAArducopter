@@ -986,7 +986,8 @@ void Copter::well_snubber(Vector3f inertial_position, float inertial_altitude, i
                 poz_branch_num = 1;
             } else if (!well_detected && poz_is_zero) {
                 float origin_terr_offset;
-                if (wp_nav->get_terrain_offset(origin_terr_offset, true) && !is_zero(origin_terr_offset)) {
+                const bool use_raw_terrain = (orchard_mode_enable == 0);
+                if (wp_nav->get_terrain_offset(origin_terr_offset, use_raw_terrain) && !is_zero(origin_terr_offset)) {
                     pos_offset_z_cm_past = origin_terr_offset;
                     poz_branch_num = 2;
                 }

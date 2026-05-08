@@ -22,6 +22,7 @@ bool ModeAltHold::init(bool ignore_checks)
 
     // Record AltHold entry time for time-limited braking multiplier
     _althold_start_ms = AP_HAL::millis();
+    gcs().send_text(MAV_SEVERITY_INFO, "AltHold Initiated: 5x Braking Active for 8s");
 
     return true;
 }
@@ -48,68 +49,82 @@ void ModeAltHold::run()
 
     // Apply braking multiplier only for 8 seconds after entering AltHold,
     // and only in the braking direction (opposite to buffer sum sign)
-    const float braking_multiplier = 1.5f;
+    const float braking_multiplier = 5.0f;
     const uint32_t braking_duration_ms = 8000;
+    const int16_t accelerating_limit_window_cdeg = 1000; // 10 degrees
     bool apply_multiplier = (AP_HAL::millis() - _althold_start_ms) < braking_duration_ms;
 
-    // Determine per-axis multipliers: apply 1.5x only in the braking direction
-    // NOTE: upper (positive) limit = -roll_min, lower (negative) limit = -roll_max
-    //   So to widen positive limit → multiply roll_min (makes it more negative → -min becomes larger)
-    //   To widen negative limit → multiply roll_max (makes it larger → -max becomes more negative)
-    float roll_min_mult = 1.0f, roll_max_mult = 1.0f;
-    float pitch_min_mult = 1.0f, pitch_max_mult = 1.0f;
+    // Get ANGLE_MAX_ALTH parameter (with fallback to global max)
+    int16_t angle_max_alth_cdeg = (copter.g2.angle_max_althold > 0) ? copter.g2.angle_max_althold : global_angle_max_cdeg;
+
+    // ---- Direct symmetric braking limit calculation ----
+    // Use fabsf() on the historical excursion magnitude to avoid sign-chain bugs.
+    // The braking direction is determined by the sign of the buffer sum.
+    // The braking limit = fabsf(historical_excursion_in_braking_direction) * 5x,
+    // capped at global_angle_max_cdeg (no lower floor, so 5x always takes effect).
+    // The acceleration side is restricted to accelerating_limit_window_cdeg (10 deg).
+    // Default limits (no multiplier / buffer neutral): symmetric at angle_max_alth.
+
+    // Compute excursion magnitudes in centidegrees (always positive)
+    float roll_pos_excursion_cdeg  = fabsf(degrees(roll_max_rad)) * 100.0f;  // rightward history
+    float roll_neg_excursion_cdeg  = fabsf(degrees(roll_min_rad)) * 100.0f;  // leftward history
+    float pitch_pos_excursion_cdeg = fabsf(degrees(pitch_max_rad)) * 100.0f; // nose-up history
+    float pitch_neg_excursion_cdeg = fabsf(degrees(pitch_min_rad)) * 100.0f; // nose-down (forward) history
+
+    // Default limits based on historical excursions, clamped to [angle_max_alth, global_max].
+    // Upper (positive) limit is proportional to the negative-direction excursion (forward flight history),
+    // enabling appropriate braking capacity when returning from forward flight.
+    // Lower (negative) limit is proportional to the positive-direction excursion, and vice versa.
+    // The floor ensures limits never fall below angle_max_alth even with a neutral buffer.
+    float roll_limit_upper  =  constrain_float(roll_neg_excursion_cdeg,  (float)angle_max_alth_cdeg, (float)global_angle_max_cdeg);
+    float roll_limit_lower  = -constrain_float(roll_pos_excursion_cdeg,  (float)angle_max_alth_cdeg, (float)global_angle_max_cdeg);
+    float pitch_limit_upper =  constrain_float(pitch_neg_excursion_cdeg, (float)angle_max_alth_cdeg, (float)global_angle_max_cdeg);
+    float pitch_limit_lower = -constrain_float(pitch_pos_excursion_cdeg, (float)angle_max_alth_cdeg, (float)global_angle_max_cdeg);
+
     if (apply_multiplier) {
+        // ROLL braking direction
+        // Excursion values are always positive (fabsf applied above).
+        // Braking limit = excursion * 5, capped at ANGLE_MAX. No lower floor.
+        // Example: buffer roll_min = -5deg → excursion = 5deg → 5x = 25deg
+        //          → roll range becomes [-10, +25] for 8s.
+        //          After 8s, buffer fills with ±15 from AltHold → limits become ±15.
         if (roll_sum_rad < 0.0f) {
-            // Buffer net negative → widen positive (braking) side → multiply roll_min
-            roll_min_mult = braking_multiplier;
+            // Was rolling left (negative). Brake = positive roll (right).
+            float braking_limit = MIN(roll_neg_excursion_cdeg * braking_multiplier,
+                                      (float)global_angle_max_cdeg);
+            roll_limit_upper = braking_limit;
+            roll_limit_lower = -(float)accelerating_limit_window_cdeg;
         } else if (roll_sum_rad > 0.0f) {
-            // Buffer net positive → widen negative (braking) side → multiply roll_max
-            roll_max_mult = braking_multiplier;
+            // Was rolling right (positive). Brake = negative roll (left).
+            float braking_limit = MIN(roll_pos_excursion_cdeg * braking_multiplier,
+                                      (float)global_angle_max_cdeg);
+            roll_limit_lower = -braking_limit;
+            roll_limit_upper = (float)accelerating_limit_window_cdeg;
         }
+
+        // PITCH braking direction
         if (pitch_sum_rad < 0.0f) {
-            pitch_min_mult = braking_multiplier;
+            // Was moving forward (negative pitch = nose down). Brake = positive pitch (nose up).
+            float braking_limit = MIN(pitch_neg_excursion_cdeg * braking_multiplier,
+                                      (float)global_angle_max_cdeg);
+            pitch_limit_upper = braking_limit;
+            pitch_limit_lower = -(float)accelerating_limit_window_cdeg;
         } else if (pitch_sum_rad > 0.0f) {
-            pitch_max_mult = braking_multiplier;
+            // Was moving backward (positive pitch = nose up). Brake = negative pitch (nose down).
+            float braking_limit = MIN(pitch_pos_excursion_cdeg * braking_multiplier,
+                                      (float)global_angle_max_cdeg);
+            pitch_limit_lower = -braking_limit;
+            pitch_limit_upper = (float)accelerating_limit_window_cdeg;
         }
     }
 
-    // Convert to centidegrees with directional multipliers
-    int16_t roll_min_cdeg = degrees(roll_min_rad) * 100.0f * roll_min_mult;
-    int16_t roll_max_cdeg = degrees(roll_max_rad) * 100.0f * roll_max_mult;
-    int16_t pitch_min_cdeg = degrees(pitch_min_rad) * 100.0f * pitch_min_mult;
-    int16_t pitch_max_cdeg = degrees(pitch_max_rad) * 100.0f * pitch_max_mult;
+    // For the avoidance excursion tracking (used below), derive centidegree min/max values
+    // from the raw (unmultiplied) historical data.
+    int16_t roll_min_cdeg  = (int16_t)(degrees(roll_min_rad)  * 100.0f);
+    int16_t roll_max_cdeg  = (int16_t)(degrees(roll_max_rad)  * 100.0f);
+    int16_t pitch_min_cdeg = (int16_t)(degrees(pitch_min_rad) * 100.0f);
+    int16_t pitch_max_cdeg = (int16_t)(degrees(pitch_max_rad) * 100.0f);
 
-
-    // uint32_t now_ms = AP_HAL::millis();
-    // // DEBUG: Print historical min/max angles from buffer (throttled to 1Hz)
-    // static uint32_t last_debug_print_ms = 0;
-    // if (now_ms - last_debug_print_ms >= 1000) {
-    //     last_debug_print_ms = now_ms;
-    //     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Historical: roll(max_pos=%.2f, min_neg=%.2f) pitch(max_pos=%.2f, min_neg=%.2f) deg", 
-    //                   (double)(roll_max_cdeg * 0.01f),
-    //                   (double)(roll_min_cdeg * 0.01f),
-    //                   (double)(pitch_max_cdeg * 0.01f),
-    //                   (double)(pitch_min_cdeg * 0.01f));
-    // }
-    
-    // DEBUG: Print final angle limits being used (throttled to 1Hz)
-    // if (now_ms - last_debug_print_ms < 100) {  // Only print if we just printed the historical values
-    //     int16_t angle_max_alth_cdeg_debug = (copter.g2.angle_max_althold > 0) ? copter.g2.angle_max_althold : global_angle_max_cdeg;
-        
-        // Calculate the actual limits that will be applied
-        // Upper = -min_neg (constrained by +angle_max_alth and +global_max)
-        // Lower = -max_pos (constrained by -global_max and -angle_max_alth)
-        // float roll_limit_upper = constrain_float(-roll_min_cdeg, angle_max_alth_cdeg_debug, global_angle_max_cdeg);
-        // float roll_limit_lower = constrain_float(-roll_max_cdeg, -global_angle_max_cdeg, -angle_max_alth_cdeg_debug);
-        // float pitch_limit_upper = constrain_float(-pitch_min_cdeg, angle_max_alth_cdeg_debug, global_angle_max_cdeg);
-        // float pitch_limit_lower = constrain_float(-pitch_max_cdeg, -global_angle_max_cdeg, -angle_max_alth_cdeg_debug);
-        
-        // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Limits: roll(%.2f to %.2f) pitch(%.2f to %.2f) deg", 
-        //               (double)(roll_limit_lower * 0.01f),
-        //               (double)(roll_limit_upper * 0.01f),
-        //               (double)(pitch_limit_lower * 0.01f),
-        //               (double)(pitch_limit_upper * 0.01f));
-    // }
 
     // get pilot desired lean angles using the global max (for input scaling)
     // Use global_angle_max for input scaling so pilot stick can access the full calculated range
@@ -117,44 +132,11 @@ void ModeAltHold::run()
     float target_roll, target_pitch;
     get_pilot_desired_lean_angles(target_roll, target_pitch, global_angle_max_cdeg, global_angle_max_cdeg);
 
-    // Get ANGLE_MAX_ALTH parameter (with fallback to global max)
-    int16_t angle_max_alth_cdeg = (copter.g2.angle_max_althold > 0) ? copter.g2.angle_max_althold : global_angle_max_cdeg;
-    
-
-
-    // Implement asymmetric angle limits using negative of min/max:
-    // - Upper limit = constrain(-min_neg, +angle_max_alth, +global_angle_max)
-    // - Lower limit = constrain(-max_pos, -global_angle_max, -angle_max_alth)
-    
-    // Calculate Roll Limits (Buffer + Global Cap)
-    float roll_limit_upper = constrain_float(-roll_min_cdeg, angle_max_alth_cdeg, global_angle_max_cdeg);
-    float roll_limit_lower = constrain_float(-roll_max_cdeg, -global_angle_max_cdeg, -angle_max_alth_cdeg);
-    
-    // Calculate Pitch Limits (Buffer + Global Cap)
-    float pitch_limit_upper = constrain_float(-pitch_min_cdeg, angle_max_alth_cdeg, global_angle_max_cdeg);
-    float pitch_limit_lower = constrain_float(-pitch_max_cdeg, -global_angle_max_cdeg, -angle_max_alth_cdeg);
-
     // Apply Final Constraints to Target
-    target_roll = constrain_float(target_roll, roll_limit_lower, roll_limit_upper);
+    // roll/pitch limits are already computed directly above (symmetric braking block)
+    target_roll  = constrain_float(target_roll,  roll_limit_lower,  roll_limit_upper);
     target_pitch = constrain_float(target_pitch, pitch_limit_lower, pitch_limit_upper);
-    
-    // // Use separate static timer for this debug block
-    // static uint32_t last_limit_print_ms = 0;
-    // // update now_ms if needed or just use the one from earlier
-    // now_ms = AP_HAL::millis();
-    // if (now_ms - last_limit_print_ms >= 1000) {
-    //     last_limit_print_ms = now_ms;
-    //     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Limits: roll(%.2f to %.2f) pitch(%.2f to %.2f) deg", 
-    //                     (double)(roll_limit_lower * 0.01f),
-    //                     (double)(roll_limit_upper * 0.01f),
-    //                     (double)(pitch_limit_lower * 0.01f),
-    //                     (double)(pitch_limit_upper * 0.01f));
-        
-    //     GCS_SEND_TEXT(MAV_SEVERITY_INFO, "Target: roll(%.2f) pitch(%.2f) deg", 
-    //                     (double)(target_roll * 0.01f),
-    //                     (double)(target_pitch * 0.01f));
-    // }
-    
+
     // Use the maximum of the excursions for avoidance adjustments
     // Ensure we include negative excursions and the base parameter max
     int16_t max_roll_excursion = MAX(roll_max_cdeg, -roll_min_cdeg);

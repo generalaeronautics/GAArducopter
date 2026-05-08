@@ -1122,16 +1122,13 @@ void AC_AttitudeControl::update_angle_history_buffer(bool in_althold_mode, float
     
     
     if (in_althold_mode) {
-        // In AltHold mode: use the passed angle_max parameter value for both roll and pitch
-        float param_value = radians(angle_max_cdeg * 0.01f);
-        _angle_history.roll_buffer[_angle_history.next_index] = param_value;
-        _angle_history.pitch_buffer[_angle_history.next_index] = param_value;
-        
-        // // DEBUG: Print what's being stored in AltHold mode (in degrees)
-        // GCS_SEND_TEXT(MAV_SEVERITY_INFO, "AltHold buffer[%d]: roll=%.2f pitch=%.2f deg", 
-        //               _angle_history.next_index,
-        //               (double)degrees(_angle_history.roll_buffer[_angle_history.next_index]),
-        //               (double)degrees(_angle_history.pitch_buffer[_angle_history.next_index]));
+        // In AltHold mode: store zeros to gradually neutralize the buffer.
+        // - Preserves real flight excursion during 8s braking window (min/max
+        //   stay at original values until those specific entries are overwritten)
+        // - Sum moves toward zero without positive bias (old bug: +15° flipped sum)
+        // - After 8s (full buffer cycle), all zeros → excursion=0 → ±15° via floor
+        _angle_history.roll_buffer[_angle_history.next_index] = 0.0f;
+        _angle_history.pitch_buffer[_angle_history.next_index] = 0.0f;
     } else {
         // In other modes: use actual roll and pitch angles
         Quaternion attitude_body;
