@@ -1,4 +1,4 @@
-> ### Proprietary Derivative of ArduPilot
+> ### GA ArduCopter — Based on ArduPilot
 >
 > This codebase is maintained by **General Aeronautics Pvt. Ltd.** and is based on the
 > [ArduPilot](https://github.com/ArduPilot/ardupilot) open-source autopilot project.
@@ -12,9 +12,9 @@
 > | GA firmware version | GA ArduCopter V4.1.1 v21 |
 >
 > General Aeronautics has extended and modified this codebase beyond the upstream release.
-> All original ArduPilot code remains subject to the
-> [GNU General Public License v3](https://github.com/ArduPilot/ardupilot/blob/master/COPYING.txt).
-> GA-specific additions are the intellectual property of General Aeronautics Pvt. Ltd.
+> This codebase, including all General Aeronautics modifications and additions, is licensed
+> under the [GNU General Public License v3](https://github.com/ArduPilot/ardupilot/blob/master/COPYING.txt).
+> Copyright © General Aeronautics Pvt. Ltd. for GA-authored contributions.
 
 ---
 
@@ -67,7 +67,7 @@ It is continually being expanded to provide support for new emerging vehicle typ
 
 - Developer chat: <https://discord.com/channels/ardupilot>
 
-## Top Contributors ##
+## ArduPilot Top Contributors (as of Copter-4.1.1, Nov 2021) ##
 
 - [Flight code contributors](https://github.com/ArduPilot/ardupilot/graphs/contributors)
 - [Wiki contributors](https://github.com/ArduPilot/ardupilot_wiki/graphs/contributors)
@@ -97,7 +97,7 @@ License, version 3.
 
 - [Full Text](https://github.com/ArduPilot/ardupilot/blob/master/COPYING.txt)
 
-## Maintainers ##
+## ArduPilot Maintainers (as of Copter-4.1.1, Nov 2021) ##
 
 ArduPilot is comprised of several parts, vehicles and boards. The list below
 contains the people that regularly contribute to the project and are responsible
