@@ -1,3 +1,6 @@
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2026-02-26
+
 #include "Copter.h"
 
 #if MODE_RTL_ENABLED == ENABLED

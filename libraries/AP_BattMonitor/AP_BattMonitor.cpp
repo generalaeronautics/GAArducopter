@@ -1,3 +1,6 @@
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2021-11-19
+
 #include "AP_BattMonitor.h"
 #include "AP_BattMonitor_Analog.h"
 #include "AP_BattMonitor_SMBus.h"

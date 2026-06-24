@@ -1,3 +1,6 @@
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2026-03-19
+
 /// @file	GCS.h
 /// @brief	Interface definition for the various Ground Control System
 // protocols.

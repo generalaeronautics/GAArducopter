@@ -1,5 +1,8 @@
 #pragma once
 
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2026-05-08
+
 #ifndef FORCE_VERSION_H_INCLUDE
 #error version.h should never be included directly. You probably want to include AP_Common/AP_FWVersion.h
 #endif

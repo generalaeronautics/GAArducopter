@@ -1,3 +1,6 @@
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2022-09-01
+
 #include "Copter.h"
 
 // land_init - initialise land controller

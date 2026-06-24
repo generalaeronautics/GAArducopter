@@ -14,6 +14,9 @@
  *
  * Code by Andrew Tridgell and Siddharth Bharat Purohit
  */
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2025-12-02
+
 #include "GPIO.h"
 
 #include <AP_BoardConfig/AP_BoardConfig.h>

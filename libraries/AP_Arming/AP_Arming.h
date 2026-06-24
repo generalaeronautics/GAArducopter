@@ -1,5 +1,8 @@
 #pragma once
 
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2026-02-05
+
 #include <AP_HAL/AP_HAL.h>
 #include <AP_Param/AP_Param.h>
 #include <AP_InertialSensor/AP_InertialSensor.h>

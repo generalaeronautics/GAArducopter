@@ -1,3 +1,23 @@
+> ### Proprietary Derivative of ArduPilot
+>
+> This codebase is maintained by **General Aeronautics Pvt. Ltd.** and is based on the
+> [ArduPilot](https://github.com/ArduPilot/ardupilot) open-source autopilot project.
+>
+> | Attribute | Value |
+> |---|---|
+> | Upstream project | ArduPilot |
+> | Upstream release tag | [`Copter-4.1.1`](https://github.com/ArduPilot/ardupilot/releases/tag/Copter-4.1.1) |
+> | Upstream commit | `01d1aa1e92d53bf4443888ad94692bb47aaa0839` |
+> | Upstream release date | 2021-11-09 |
+> | GA firmware version | GA ArduCopter V4.1.1 v21 |
+>
+> General Aeronautics has extended and modified this codebase beyond the upstream release.
+> All original ArduPilot code remains subject to the
+> [GNU General Public License v3](https://github.com/ArduPilot/ardupilot/blob/master/COPYING.txt).
+> GA-specific additions are the intellectual property of General Aeronautics Pvt. Ltd.
+
+---
+
 # ArduPilot Project
 
 <a href="https://ardupilot.org/discord"><img src="https://img.shields.io/discord/674039678562861068.svg" alt="Discord">

@@ -1,3 +1,6 @@
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2026-03-11
+
 #include "Copter.h"
 
 #if HAL_MAX_CAN_PROTOCOL_DRIVERS

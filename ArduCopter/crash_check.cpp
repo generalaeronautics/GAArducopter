@@ -1,3 +1,6 @@
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2026-02-04
+
 #include "Copter.h"
 
 // Code to detect a crash main ArduCopter code

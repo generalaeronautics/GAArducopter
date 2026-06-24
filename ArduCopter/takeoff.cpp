@@ -1,3 +1,6 @@
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2023-11-30
+
 #include "Copter.h"
 
 Mode::_TakeOff Mode::takeoff;

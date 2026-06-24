@@ -14,6 +14,9 @@
  *
  * Code by Andrew Tridgell and Siddharth Bharat Purohit
  */
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2023-10-06
+
 #pragma once
 
 #include <AP_HAL/AP_HAL.h>

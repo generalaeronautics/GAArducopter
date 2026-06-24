@@ -1,3 +1,6 @@
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2026-03-19
+
 #include "Copter.h"
 
 // update_surface_offset - manages the vertical offset of the position controller to follow the measured ground or ceiling

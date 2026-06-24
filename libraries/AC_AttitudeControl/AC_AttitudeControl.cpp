@@ -1,3 +1,6 @@
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2026-05-08
+
 #include "AC_AttitudeControl.h"
 #include <AP_HAL/AP_HAL.h>
 

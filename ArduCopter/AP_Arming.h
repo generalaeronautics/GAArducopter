@@ -1,5 +1,8 @@
 #pragma once
 
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2025-07-08
+
 #include <AP_Arming/AP_Arming.h>
 
 class AP_Arming_Copter : public AP_Arming

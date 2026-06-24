@@ -1,3 +1,6 @@
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2026-02-25
+
 #include <AP_HAL/AP_HAL.h>
 #include "AC_WPNav.h"
 #include "../GCS_MAVLink/GCS.h" // for MAV_CMD_NAV_RETURN_TO_LAUNCH

@@ -1,4 +1,7 @@
 #pragma once
+
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2025-03-14
 /*
   driver for the invensensev3 range of IMUs
   These are the ICM-4 series of IMUs

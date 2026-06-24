@@ -1,3 +1,6 @@
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2022-05-13
+
 #include "Copter.h"
 
 #if MODE_BRAKE_ENABLED == ENABLED

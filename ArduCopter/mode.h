@@ -1,5 +1,8 @@
 #pragma once
 
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2026-03-12
+
 #include "Copter.h"
 class Parameters;
 class ParametersG2;

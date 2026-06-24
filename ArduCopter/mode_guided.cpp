@@ -1,3 +1,6 @@
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2026-05-05
+
 #include "Copter.h"
 
 #if MODE_GUIDED_ENABLED == ENABLED

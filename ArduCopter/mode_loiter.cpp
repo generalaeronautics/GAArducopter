@@ -1,3 +1,6 @@
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2026-03-18
+
 #include "Copter.h"
 
 #if MODE_LOITER_ENABLED == ENABLED

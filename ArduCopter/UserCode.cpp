@@ -1,3 +1,6 @@
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2025-03-19
+
 #include "Copter.h"
 
 #if CONFIG_HAL_BOARD != HAL_BOARD_SITL

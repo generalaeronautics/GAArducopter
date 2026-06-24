@@ -1,3 +1,6 @@
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2025-12-09
+
 #include <AP_HAL/AP_HAL.h>
 #include <AP_Math/AP_Math.h>
 

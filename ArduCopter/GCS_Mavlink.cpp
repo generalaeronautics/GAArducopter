@@ -1,3 +1,6 @@
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2026-03-27
+
 #include "Copter.h"
 
 #include "GCS_Mavlink.h"

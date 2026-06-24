@@ -1,5 +1,8 @@
 #pragma once
 
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2026-03-12
+
 /// @file    AC_AttitudeControl.h
 /// @brief   ArduCopter attitude control library
 

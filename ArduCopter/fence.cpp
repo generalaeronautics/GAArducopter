@@ -1,3 +1,6 @@
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2025-12-24
+
 #include "Copter.h"
 
 // Code to integrate AC_Fence library with main ArduCopter code

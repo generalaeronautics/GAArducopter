@@ -14,6 +14,9 @@
  *
  * Code by Andrew Tridgell and Siddharth Bharat Purohit
  */
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2023-03-09
+
 #include <AP_HAL/AP_HAL.h>
 
 #if CONFIG_HAL_BOARD == HAL_BOARD_CHIBIOS && !defined(HAL_NO_UARTDRIVER)

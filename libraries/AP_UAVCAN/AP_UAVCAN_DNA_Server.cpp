@@ -15,6 +15,9 @@
  *
  * Author: Siddharth Bharat Purohit
  */
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2025-11-29
+
 
 #include <AP_HAL/AP_HAL.h>
 

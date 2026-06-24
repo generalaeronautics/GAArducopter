@@ -1,3 +1,6 @@
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2026-01-09
+
 #include "AP_InertialSensor.h"
 #include "AP_InertialSensor_Backend.h"
 

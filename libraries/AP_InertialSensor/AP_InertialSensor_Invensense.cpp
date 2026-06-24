@@ -12,6 +12,9 @@
    You should have received a copy of the GNU General Public License
    along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
+// Modified by General Aeronautics Pvt. Ltd.
+// Date: 2025-11-29
+
 /*
   driver for all supported Invensense IMUs, including MPU6000, MPU9250
   ICM-20608 and ICM-20602
